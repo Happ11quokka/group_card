@@ -53,7 +53,7 @@
 .flag.here { outline: 4px solid var(--brick); outline-offset: 4px; box-shadow: 0 0 0 4px #fff6e6; }
 .flag.here b { bottom: calc(100% + 8px); background: var(--brick); }
 
-.hand .hand-note, .hand .hand-row button { font-size: 1.0625rem; } .hand .hand-row .metoo:not(.done) { font-size: 1.3125rem; }
+.hand .hand-note, .hand .hand-row button { font-size: 1.0625rem; } .hand .hand-row .metoo { font-size: 1.3125rem; } .hand .hand-row .metoo.done { font-size: 1.0625rem; }
 .hand .hand-row:focus { outline: none; }
 
 .instead { max-width: 40rem; margin-inline: auto; padding: 2.5rem 1.25rem; font-size: 1.125rem; line-height: 1.6; }
