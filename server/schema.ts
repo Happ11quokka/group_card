@@ -5,7 +5,7 @@
  */
 export const STEPS: string[] = [
   // Everything that is kept about a line, and nothing about who wrote it but two hashes. `at` in ms. Only server/lines.ts reads and
-  // writes it. The place on the wall comes with its own step (#21).
+  // writes it.
   `create table lines (
     id text primary key,
     key_hash text not null unique,
@@ -21,6 +21,11 @@ export const STEPS: string[] = [
   );
   create index lines_newest on lines (status, at desc, id desc);
   create index lines_answers on lines (reply_to);`,
+  // The place on the wall (#21): places are counted on over all folding screens, from 0. A hidden line has none, but remembers the one it
+  // had. Lines from before get theirs in the order in which they came.
+  `alter table lines add column place int check (place >= 0);
+  update lines set place = p.n from (select id, row_number() over (order by at, id) - 1 as n from lines where status <> 'hidden') p where p.id = lines.id;
+  create unique index lines_places on lines (place) where status <> 'hidden';`,
   // What the admin has set while the server runs (server/writing.ts), and the way to find the same words from the same device.
   `create table settings (name text primary key, value jsonb not null);
   create index lines_by_device on lines (device_hash);`,

@@ -1,6 +1,6 @@
 // Whether lines are taken now, and until when. What the admin has set counts, and before that what the server was started with. It is
 // read from the database every time: so it holds at once, for every server that is running, and after the next start.
-import type { AdminState, State } from '../src/shared/api';
+import type { AdminState } from '../src/shared/api';
 import type { Config } from './config';
 import type { Db } from './db';
 
@@ -14,7 +14,7 @@ export function openWriting(db: Db, { season, contact, storedIn }: Config) {
   return {
     /** why lines cannot be taken, whatever the admin wants; for the admin */
     why,
-    async now(): Promise<Omit<State, 'lines'> & Pick<AdminState, 'paused' | 'why'>> {
+    async now(): Promise<AdminState> {
       const kept: Kept = Object.fromEntries((await db.query<{ name: string; value: unknown }>('select name, value from settings')).map(r => [r.name, r.value]));
       const { from } = season, until = kept.until ?? season.until, paused = kept.paused ?? false, now = Date.now();
       const closed = from !== undefined && now < from ? 'before' : now >= until ? 'after' : paused || why ? 'paused' : undefined;

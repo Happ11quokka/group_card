@@ -5,7 +5,7 @@ import { expect, test } from './test';
 
 /** Every column of every table, with the words on the page that tell of it. null: nothing of a visitor. A new column needs its words there. */
 const KEPT: Record<string, Record<string, string | null>> = {
-  lines: { id: '글의 번호', key_hash: '열쇠', device_hash: '기기 번호', text: '쓴 글', mind: '고른 종류', paper: '종이의 색', form: '모양', stickers: '스티커의 종류와 위치', reply_to: '이어 썼다면 그 글의 번호', status: '지금 상태', at: '쓴 시각' },
+  lines: { id: '글의 번호', key_hash: '열쇠', device_hash: '기기 번호', text: '쓴 글', mind: '고른 종류', paper: '종이의 색', form: '모양', stickers: '스티커의 종류와 위치', reply_to: '이어 썼다면 그 글의 번호', status: '지금 상태', at: '쓴 시각', place: '병풍에서 글이 붙은 자리' },
   schema_steps: { step: null, at: null }, settings: { name: null, value: null },
 };
 

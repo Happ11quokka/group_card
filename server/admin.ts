@@ -3,7 +3,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
-import type { AdminState, Status } from '../src/shared/api';
+import type { Status } from '../src/shared/api';
 import { endOf, KEPT_UNTIL, spoken } from '../src/shared/season';
 import type { Config } from './config';
 import { type Counts, later, placeOf } from './counts';
@@ -42,15 +42,14 @@ export function admin({ config, counts, lines, writing }: { config: Config; coun
     const line = isId(id) ? await lines.decide(id, to) : undefined; return line ? c.json(line) : refuse(c, { error: 'missing', message: '이 글은 이미 지워졌어요.' });
   });
 
-  const state = async (): Promise<AdminState> => ({ ...await writing.now(), lines: await lines.shown() });
-  app.get('/writing', async c => c.json(await state()));
+  app.get('/writing', async c => c.json(await writing.now()));
   app.post('/writing', async c => {
     const { on, lastDay } = await jsonOf(c) ?? {}, until = typeof lastDay === 'string' ? endOf(lastDay) : undefined;
     if (on === undefined && lastDay === undefined || on !== undefined && typeof on !== 'boolean' || lastDay !== undefined && !until) return refuse(c, { error: 'invalid', message: '글 받기를 켜거나 멈추고, 마지막 날을 고를 수 있어요. 날짜를 다시 봐 주세요.' });
     if (on && writing.why) return refuse(c, { error: 'closed', message: writing.why });
     if (until && until > endOf(KEPT_UNTIL)!) return refuse(c, { error: 'invalid', message: `글을 늦어도 ${spoken(KEPT_UNTIL)}에 모두 지운다고 안내하고 있어요. 그날이나 그보다 이른 날을 골라 주세요.` });
     if (until && config.season.from !== undefined && until <= config.season.from) return refuse(c, { error: 'invalid', message: '글을 받기 시작하는 날보다 빨라요. 더 늦은 날을 골라 주세요.' });
-    await writing.set({ paused: on === undefined ? undefined : !on, until }); return c.json(await state());
+    await writing.set({ paused: on === undefined ? undefined : !on, until }); return c.json(await writing.now());
   });
   return app;
 }

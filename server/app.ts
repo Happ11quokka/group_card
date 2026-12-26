@@ -1,7 +1,8 @@
 // What the server answers: the API below /api/, and the built pages for everything else.
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import type { Mine, State } from '../src/shared/api';
+import { compress } from 'hono/compress';
+import type { Mine, ScreenLines, State } from '../src/shared/api';
 import { wrongWith } from '../src/shared/check';
 import { admin } from './admin';
 import type { Config } from './config';
@@ -9,7 +10,7 @@ import type { Counts } from './counts';
 import type { Db } from './db';
 import { HEADERS } from './headers';
 import { isId, isNumber, jsonOf, keys, newLine, search } from './incoming';
-import { Nowhere, openLines } from './lines';
+import { Nowhere, openLines, PER_SCREEN } from './lines';
 import { pages } from './pages';
 import { mayWrite } from './permit';
 import { refuse } from './refuse';
@@ -35,7 +36,7 @@ export function api({ db, config, counts }: Parts) {
   app.get('/health', async c => { await db.query('select 1'); return c.json({ ok: true }); });
 
   app.get('/state', async c => {
-    const { open, closed, from, until, contact, storedIn } = await writing.now(); return c.json<State>({ open, closed, from, until, lines: await lines.shown(), contact, storedIn });
+    const { paused, why, ...now } = await writing.now(); return c.json<State>({ ...now, lines: await lines.shown(), screens: await lines.screens(), perScreen: PER_SCREEN });
   });
 
   app.get('/lines', async c => {
@@ -68,6 +69,12 @@ export function api({ db, config, counts }: Parts) {
       if (await lines.repeats(line, device)) return refuse(c, { error: 'too-many', message: '이미 붙인 글과 똑같아요. 다른 이야기를 적어 주세요.' });
       const added = await lines.add(line, device); fresh = added.fresh; return c.json(added.line, fresh ? 201 : 200);
     } finally { if (!fresh) may.undo(); }
+  });
+
+  // a full one has many hundred lines
+  app.get('/screens/:screen', compress(), async c => {
+    const screen = Number(c.req.param('screen')); if (!Number.isInteger(screen) || screen < 1 || screen > await lines.screens()) return refuse(c, { error: 'missing', message: '그런 병풍은 아직 없어요.' });
+    return c.json<ScreenLines>({ screen, lines: await lines.screen(screen) });
   });
 
   app.route('/admin', admin({ config, counts, lines, writing }));

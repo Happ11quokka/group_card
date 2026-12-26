@@ -1,6 +1,6 @@
 // The only way from the pages to the server, and what this browser remembers about its own public lines.
 import { MINDS, tidy, type Mind } from '../line';
-import { MOST_KEYS, type AdminLine, type AdminPage, type AdminState, type Failure, type Mine, type NewLine, type OwnLine, type Page, type Problem, type PublicLine, type Query, type Reason, type State, type Status } from './api';
+import { MOST_KEYS, type AdminLine, type AdminPage, type AdminState, type Failure, type Mine, type NewLine, type OwnLine, type Page, type Problem, type PublicLine, type Query, type Reason, type ScreenLines, type State, type Status } from './api';
 
 export class Refused extends Error {
   constructor(readonly failure: Failure, readonly status: number) { super(failure.message); }
@@ -81,11 +81,13 @@ export const own = (): Own[] => read().own;
 export const saidMetoo = (id: string) => read().metoo.includes(id);
 
 export const getState = () => ask<State>('state');
-export const getScreen = (screen: number) => ask<{ screen: number; lines: PublicLine[] }>(`screens/${screen}`);
+export const getScreen = (screen: number) => ask<ScreenLines>(`screens/${screen}`);
 export function getLines(query: Query = {}) {
   const p = new URLSearchParams(); for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== '') p.set(k, String(v));
   return ask<Page>(`lines?${p}`);
 }
+/** any line that everybody can read */
+export const getLine = (id: string) => ask<PublicLine>(`lines/${id}`);
 export const getOwn = (o: Own) => ask<OwnLine>(`lines/${o.id}`, { headers: { 'X-Line-Key': o.key } });
 
 const remember = (k: Kept, line: OwnLine, key: string): Kept => ({ ...k, own: [...k.own.filter(o => o.id !== line.id), { id: line.id, key, at: line.at }], sent: k.sent.filter(s => s.key !== key) });

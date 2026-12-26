@@ -1,7 +1,7 @@
 // What this browser has written: what became of every line, and a way to take it back.
 import type { OwnLine, Status } from '../shared/api';
 import { getMine, own, Refused, takeBack, unanswered } from '../shared/client';
-import { card } from './card';
+import { placed } from './card';
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** so many are shown at first, and so many more each time */
@@ -40,8 +40,8 @@ export class Mine {
   }
 
   private item(line: OwnLine) {
-    const li = card(line, line.status), words = li.querySelector('.words')!, row = document.createElement('div'), wrong = document.createElement('p'), means = MEANING[line.status];
-    if (means) { const p = document.createElement('p'); p.className = 'about'; p.textContent = means; li.append(p); }
+    const li = placed(line, line.status), words = li.querySelector('.words')!, row = document.createElement('div'), wrong = document.createElement('p'), means = MEANING[line.status];
+    if (means) { const p = document.createElement('p'); p.className = 'about'; p.textContent = means; li.insertBefore(p, li.querySelector('.to-picture')); }
     words.id = `mine-${line.id}`; row.className = 'row'; wrong.className = 'wrong'; wrong.setAttribute('role', 'alert');
     const first = button('지우기', () => {
       const sure = document.createElement('p'), stay = button('그만두기', () => { wrong.textContent = ''; row.replaceChildren(first); first.focus(); }); sure.id = `sure-${line.id}`; sure.textContent = '정말 지울까요? 되돌릴 수 없어요.';
