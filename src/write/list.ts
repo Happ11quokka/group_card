@@ -26,7 +26,7 @@ export class List<T> {
       // whoever reads with the keyboard goes on with the first new line, not behind all of them
       if (focused && items[0]) { items[0].tabIndex = -1; items[0].focus(); }
       return true;
-    } catch (e) { if (turn === this.turn) this.failed(e); return false; }
+    } catch (e) { if (turn === this.turn) { if (first) this.more.hidden = true; this.failed(e); } return false; }
     finally { if (turn === this.turn) this.more.ariaDisabled = 'false'; }
   }
 }

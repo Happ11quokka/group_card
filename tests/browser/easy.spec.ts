@@ -87,7 +87,7 @@ test('one line, however often it is sent', async ({ page, request }) => {
   await page.goto('/write/'); let lost = false;
   await page.route('**/api/lines', async r => { if (r.request().method() !== 'POST' || lost) return r.continue(); lost = true; await r.fetch(); await r.abort(); });
   await text(page).fill('접수했다는 말을 듣고 싶어요'); await go(page).click(); await expect(wrong(page)).toContainText('서버와 연결하지 못했어요'); await expect(text(page)).toHaveValue('접수했다는 말을 듣고 싶어요');
-  await go(page).dblclick(); await expect(done(page)).toBeVisible(); await expect(mine(page)).toHaveCount(1);
+  await button(page, '다시 시도').dblclick(); await expect(done(page)).toBeVisible(); await expect(mine(page)).toHaveCount(1);
   await signIn(request); expect((await (await request.get('/api/admin/lines')).json()).waiting).toBe(2);
 });
 
@@ -119,8 +119,8 @@ test('keeps nothing about the person, and tells nobody what only the writer know
 
 test('after the season nobody can write, and everybody can still read', async ({ request, server, page }) => {
   const before = randomUUID(), old = await write(request, '주차장이 모자라요', { key: before }); await signIn(request); await decide(request, old.id, 'shown');
-  await server.restart({ OPEN_UNTIL: '2020-01-01T00:00:00+09:00' });
-  await page.goto('/write/'); await expect(all(page)).toContainText('주차장이 모자라요'); await text(page).fill('너무 늦게 왔어요'); await go(page).click();
+  await page.goto('/write/'); await server.restart({ OPEN_UNTIL: '2020-01-01T00:00:00+09:00' });                            // it ends while somebody is writing
+  await expect(all(page)).toContainText('주차장이 모자라요'); await text(page).fill('너무 늦게 왔어요'); await go(page).click();
   await expect(wrong(page)).toContainText('글 받는 기간이 끝났어요'); await expect(text(page)).toHaveValue('너무 늦게 왔어요');
   expect((await send(request, { text: '주차장이 모자라요', key: before })).status()).toBe(200);                      // was taken in time, only the answer got lost
   expect(await (await request.get('/api/state')).json()).toMatchObject({ open: false, lines: 1 });
