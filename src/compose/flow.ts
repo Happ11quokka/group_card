@@ -5,7 +5,6 @@ import { lineFrom, newDraft, type Draft, type Line } from '../line';
 import type { Taken } from '../placing';
 import type { LineRef } from '../ref';
 import { panelAt } from '../screen';
-import { photosOf } from '../photo/photos';
 import type { Look, Loose } from '../tie';
 import type { LineStore } from '../store';
 import type { Reader } from '../read/reader';
@@ -40,7 +39,8 @@ export class WritingFlow {
       press: () => this.onNoise?.('pin'),
       hit: spot => {
         const line = lineFrom(this.draft, spot, this.at);
-        this.last = { line, kept: this.store.add(line) }; this.saving = this.savePhotos(this.last);
+        const e: Pinned = this.last = { line, kept: this.store.add(line) };
+        this.saving = this.mine.keepPhotos(line).then(note => { if (note) { e.note = note; e.kept &&= line.form !== 'photo'; } });
       },
       done: note => this.pinned(note),
     });
@@ -89,17 +89,12 @@ export class WritingFlow {
     this.desk.refuse(no); return true;
   }
 
-  /** Photos take a moment longer than words, and more room. */
-  private async savePhotos(e: Pinned) {
-    if (!photosOf(e.line).length || await this.scene.photos.keep(e.line)) return;
-    e.note = '저장 공간이 모자라서 사진은 지금만 보여요. 새로고침하면 사라져요.';
-    if (e.line.form === 'photo') { this.store.remove(e.line.id); e.kept = false; }         // without its photo there is nothing to hang up again
-  }
-
   private async pinned(note: OwnNote) {
-    const e = this.last!; await Promise.race([this.saving, new Promise(ok => setTimeout(ok, 2500))]); this.last = undefined; this.draft = { ...newDraft(), paper: this.draft.paper };
+    const e = this.last!, { saving } = this; await Promise.race([saving, new Promise(ok => setTimeout(ok, 2500))]); const known = e.note; this.last = undefined; this.draft = { ...newDraft(), paper: this.draft.paper };
     this.mine.adopt(e.line, note); this.finish();
     this.listeners.forEach(f => f(e));
+    // the scene does not wait for ever, but what it has said about keeping the line must not stay wrong
+    if (!known) void saving?.then(() => { if (e.note) this.mine.onLost?.(e.line, e.note); });
   }
 
   private end() { this.desk.close(); this.finish(); this.opener.focus({ preventScroll: true }); }

@@ -52,10 +52,11 @@ export class Lamp {
     this.topic = topic; this.glowing = true; this.clock = 0;
     Object.assign(scene.wall.lamp, { x: o ? o.x + at.x : camera.view.x, y: o ? o.y + at.y : camera.view.y, reach: 0 });
     this.gather();
-    const alone = this.stops.length < 2;
-    this.leave = !alone && !scene.calm(); this.last = undefined;
+    this.last = undefined;
     // the one that has just been read does not come again at once
     this.start = at && { panel: at.panel, x: at.x, y: at.y, words: '' }; const first = at && this.stops.find(s => s.panel === at.panel && Math.hypot(s.x - at.x, s.y - at.y) < 0.01); if (first) this.seen.add(first);
+    // a line on a roll is not on the wall itself: whatever is lit there is another one
+    const alone = this.stops.every(s => s === first); this.leave = !alone && !scene.calm();
     el(this.box, '#lamp-topic').textContent = `#${topic}`; el(this.box, '#lamp-words').textContent = alone ? '이야기는 아직 이 한 줄뿐이에요' : '이야기가 빛나고 있어요';
     el(this.box, '#lamp-next').hidden = el(this.box, '#lamp-whole').hidden = alone;
     this.box.hidden = false; scene.app.classList.add('lit'); el(this.box, '#lamp-off').focus({ preventScroll: true });

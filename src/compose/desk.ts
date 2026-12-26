@@ -1,6 +1,6 @@
 // The desk: a sheet of paper on a patchwork cloth, three seals and five colours. The visitor writes
 // straight onto the paper; what lies here is what will hang on the wall.
-import { formOf, FORMS, letters, MINDS, paperOf, PAPERS, tidy, type Draft, type LineForm, type Mind, type PaperKey } from '../line';
+import { capped, formOf, FORMS, letters, MINDS, paperOf, PAPERS, tidy, type Draft, type LineForm, type Mind, type PaperKey } from '../line';
 import { TOPICS } from '../data/scrolls';
 import type { Refusal } from '../gate';
 import type { Photos } from '../photo/photos';
@@ -305,9 +305,7 @@ export class Desk {
 
   // ---- words
   private typed() {
-    const most = formOf(this.draft.form).letters;
-    let v = this.text.value.replace(/\s*\n\s*/g, ' ');
-    const all = letters(v); if (all.length > most * 2) v = all.slice(0, most * 2).join('');       // a whole pasted letter
+    const v = capped(this.text.value.replace(/\s*\n\s*/g, ' '), this.draft.text);
     if (v !== this.text.value) this.text.value = v;
     this.draft.text = v; if (this.mending) this.mended(); else { this.warn(''); this.mark(); }
     this.write(); this.offerTopics();

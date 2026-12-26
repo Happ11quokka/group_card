@@ -142,3 +142,16 @@ test('works without movement, and tells when the browser does not keep the stamp
   expect(await written()).not.toMatch(/\d|명이|참여/);
   await button(page, '제자리로').click(); await expect(button(page, `${text} (나도요 도장을 찍은 글)`)).toHaveCount(1);
 });
+
+test('the print of a paper in the hand does not stay behind on the wall when another paper lands beside it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'on a phone the paper in the hand hides nearly the whole wall');
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); await rest(page);
+  // one that is not hidden by the paper in the hand
+  const { width, height } = page.viewportSize()!, all = await examples(page).evaluate(list => [...list.children].filter(li => !li.hasAttribute('aria-hidden')).map(li => ({ text: li.textContent!, r: li.getBoundingClientRect() })).map(({ text, r }) => ({ text, box: { x: r.x, y: r.y, width: r.width, height: r.height } })));
+  const free = all.filter(({ box: b }) => b.width > 60 && b.height > 60 && b.x > 0 && b.x + b.width < width && b.y > 100 && b.y + b.height < height - 90 && Math.abs(middle(b).x - width / 2) > 330);
+  const open1 = (text: string) => button(page, new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\(|$)`)).first();
+  expect(free.length).toBeGreaterThan(0); const { text, box } = free[0], other = all.find(o => o.text !== text && Math.hypot(middle(o.box).x - width / 2, middle(o.box).y - height / 2) < 260)!;
+  await open1(text).press('Enter'); await button(page, '나도요 도장 찍기').click(); await rest(page); const gap = shrink(await rest(page), box, 16, 16); await page.keyboard.press('Escape'); await expect(hand(page)).toBeHidden(); await rest(page);
+  await open1(other.text).press('Enter'); await said(hand(page), other.text); await paper(page); await open1(text).press('Enter'); await said(hand(page), text); await page.waitForTimeout(700);
+  expect(colorGap(gap, shrink(await rest(page), box, 16, 16))).toBeLessThan(0.004);
+});

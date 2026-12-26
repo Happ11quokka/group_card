@@ -39,9 +39,12 @@ export class OwnNote {
   set pin(v: number) { this.knobs.uPinIn.value = v; }
   /** 1 = takes on the painting from afar like every other paper */
   set soak(v: number) { this.knobs.uSoak.value = v; }
+  get soak() { return this.knobs.uSoak.value; }
   /** 1 = keeps its light while a topic is lit */
   set lit(v: number) { this.knobs.uLit.value = v; }
+  /** 0 = not there, for example because it is in the visitor's hand */
   set fade(v: number) { this.knobs.uFade.value = v; }
+  get fade() { return this.knobs.uFade.value; }
   set order(v: number) { this.mesh.renderOrder = v; }
 
   /** Call after changing x, y, rot or scale. */

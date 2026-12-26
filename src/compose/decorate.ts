@@ -119,12 +119,14 @@ export class Decorator {
     this.knob.style.transform = `translate(-50%, -50%) translate(${this.corner[0] * 12}px, ${this.corner[1] * 12}px)`;
   }
 
-  /** The corner for the knob: lower right, unless that is off the screen. */
+  /** The corner for the knob: lower right, unless that is off the screen or on the names of the steps. */
   private reachable(p: Sticker): number[] {
     const r = this.frameOf(), { w, h } = this.corners(p), c = Math.cos(p.rot), s = Math.sin(p.rot), room = visualViewport?.height ?? innerHeight;
+    const steps = [...this.paper.closest('.desk')!.querySelectorAll('.tabs button')].map(b => b.getBoundingClientRect()), near = 19;
     return [[1, 1], [1, -1], [-1, 1], [-1, -1]].find(([a, b]) => {
       const x = a * (w * r.px + 12), y = b * (h * r.px + 12), at = { x: r.x + (p.x - 0.5) * r.px + x * c - y * s, y: r.y + (p.y - 0.5) * this.high * r.px + x * s + y * c };
-      return at.x > 22 && at.x < innerWidth - 22 && at.y > 22 && at.y < room - 22;
+      return at.x > 22 && at.x < innerWidth - 22 && at.y > 22 && at.y < room - 22
+        && steps.every(s => at.x < s.left - near || at.x > s.right + near || at.y < s.top - near || at.y > s.bottom + near);
     }) ?? [1, 1];
   }
   private corners(p: Sticker) { return halfBox(p.size, 0, this.art.pictures.ratio(p.kind)); }
@@ -159,7 +161,8 @@ export class Decorator {
       const from = { x: was[0].x - a.x, y: was[0].y - a.y * high }, to = { x: now[0].x - a.x, y: now[0].y - a.y * high };
       next = { ...a, size: a.size * Math.hypot(to.x, to.y) / Math.max(0.02, Math.hypot(from.x, from.y)), rot: snap(a.rot + Math.atan2(to.y, to.x) - Math.atan2(from.y, from.x)) };
     } else next = { ...a, x: a.x + now[0].x - was[0].x, y: a.y + (now[0].y - was[0].y) / high };
-    Object.assign(h.piece, this.kept(next)); this.redraw();
+    // only its place: what it shows may have changed meanwhile, when the background of a photo is gone
+    const { x, y, size, rot } = this.kept({ ...next, kind: h.piece.kind }); Object.assign(h.piece, { x, y, size, rot }); this.redraw();
   }
 
   private letGo(e: PointerEvent) {

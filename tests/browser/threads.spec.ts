@@ -154,3 +154,16 @@ test('answers and follows a thread with the keyboard alone', async ({ page }) =>
   // the line can also be untied before it goes up
   await page.keyboard.press('@'); await button(page, '실 풀기').press('Enter'); await expect(page.locator('#answering')).toBeHidden();
 });
+
+test('a topic on a roll leads to the one paper on the wall that is about it', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, [line('own-1', '꽃길 따라 가는 길 #꽃길', 'tiger', 6.4, 9.6), line('roll-22', '저도 가요 #꽃길', 'scroll-sky', 0, 0, { form: 'scroll' }), line('roll-333', '하늘 보러 가요 #하늘길', 'scroll-sky', 0, 0, { form: 'scroll' })]);
+  const light = async (topic: string) => {
+    await button(page, '그림 보기').click(); await button(page, '병풍 전체').click(); const roll = (await button(page, /^하늘 두루마리/).boundingBox())!;
+    await press(page, isMobile, { x: roll.x + roll.width / 2, y: roll.y + roll.height * 0.8 }); await page.keyboard.press('End'); await button(page, `#${topic} 이야기 모아 보기`).click(); await expect(lamp(page)).toContainText(`#${topic}`);
+  };
+  await light('꽃길'); await expect(lamp(page)).toContainText('빛나고 있어요'); await expect(live(page)).toContainText('까치와 호랑이 그림에 있어요');
+  await button(page, '하나씩 읽기').click(); await expect(live(page)).toContainText('꽃길 따라 가는 길'); await button(page, '원래대로').click();
+  // nothing on the wall: then it is the only one
+  if (await button(page, '글 읽기').isVisible()) await button(page, '글 읽기').click(); await light('하늘길'); await expect(lamp(page)).toContainText('아직 이 한 줄뿐이에요'); await expect(button(page, '하나씩 읽기')).toBeHidden();
+});

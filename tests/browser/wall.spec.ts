@@ -275,3 +275,19 @@ test('loads nothing from other servers', async ({ page, baseURL }) => {
   await open(page); await settledShot(page);
   expect(foreign).toEqual([]);
 });
+
+test('a picture that does not come at first is asked for again; one that stays away is left out, and what one has written stays', async ({ page }) => {
+  let asked = 0; await page.route('**/art/panel-sheep.webp', r => asked++ ? r.continue() : r.abort()); await page.route('**/art/panel-maehwa.webp', r => r.abort());
+  await page.goto('/'); await page.getByRole('button', { name: '한 줄 남기기' }).click();
+  const words = page.getByRole('textbox', { name: '한 줄 쓰기' }); await words.fill('기다림이 짧은 새해');
+  await expect(page.locator('#app')).toHaveAttribute('data-panels', 'ready', { timeout: 30_000 }); expect(asked).toBe(2);
+  await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); await expect(words).toHaveValue('기다림이 짧은 새해');
+  await page.getByRole('button', { name: '접어 두기' }).click(); await page.getByRole('button', { name: '그림 보기' }).click(); await page.getByRole('button', { name: /^다음 폭/ }).click();
+  await expect(status(page)).toHaveText('붉은 양 그림 한 폭이 보여요.'); await expect.poll(() => page.locator('#notes li').count()).toBeGreaterThan(50);
+});
+
+test('without one of its fonts the page works all the same', async ({ page }) => {
+  let asked = 0; await page.route('**/*nanum-pen-script-korean*', r => { asked++; return r.abort(); });
+  await page.goto('/'); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible(); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); expect(asked).toBeGreaterThan(0);
+  expect((await notesInView(page)).length).toBeGreaterThan(8);
+});

@@ -3,6 +3,7 @@
 //  - Browsers inside apps (KakaoTalk and others) often can do neither and do not say so. There the picture is an ordinary image
 //    to press and hold, and it is shown whole, so that a screenshot always works.
 import './share.css';
+import type { Mine } from '../compose/mine';
 import { el, type Scene } from '../compose/scene';
 import type { Line } from '../line';
 import { photosOf } from '../photo/photos';
@@ -24,13 +25,15 @@ export function abilities(agent: string, touch: boolean, canSend: boolean) {
 export class Share {
   private box = document.createElement('dialog'); private url = ''; private file?: File; private round = 0;
 
-  constructor(private scene: Scene) {
+  constructor(private scene: Scene, private mine: Mine) {
     const { box } = this;
     box.className = 'share'; box.innerHTML = HTML; box.setAttribute('aria-label', '내 한 줄이 담긴 이미지'); scene.app.append(box);
     el(box, '#share-close').onclick = () => box.close();
     el(box, '#share-send').onclick = () => void this.send();
     el(box, '#share-save').onclick = () => this.save();
     box.onclose = () => this.clear();
+    // Escape is meant for this dialog alone, not for a paper in the hand behind it
+    box.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
   }
 
   /** Makes the picture of a line. Must only be called because somebody has asked for it. */
@@ -39,7 +42,7 @@ export class Share {
     el(box, '#share-photo').hidden = !photosOf(line).length; this.offer(false, false); this.tell('이미지를 만들고 있어요.'); if (!box.open) box.showModal();
     try {
       await new Promise(done => setTimeout(done, 40));                    // the dialog first
-      const c = await sharePicture(this.scene, line), blob = await new Promise<Blob | null>(done => c.toBlob(done, 'image/jpeg', 0.92));
+      const c = await sharePicture(this.scene, this.mine, line), blob = await new Promise<Blob | null>(done => c.toBlob(done, 'image/jpeg', 0.92));
       if (!blob) throw new Error('no picture');
       if (round !== this.round || !box.open) return;
       this.file = new File([blob], 'saehae-hanjul.jpg', { type: 'image/jpeg' });

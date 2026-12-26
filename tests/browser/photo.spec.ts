@@ -129,3 +129,52 @@ test('from afar the photo takes on the colours of the painting', async ({ page }
   await page.evaluate(() => localStorage.clear()); await page.reload(); await expect(button(page, '한 줄 남기기')).toBeVisible(); await button(page, '그림 보기').click(); await page.waitForTimeout(600);
   expect(colorGap(shrink(there, b, 6, 7), shrink(await look(page), b, 6, 7))).toBeLessThan(0.09);
 });
+
+test('a photo that is being moved while its background goes comes down without it', async ({ page }) => {
+  test.setTimeout(90_000); let come = () => {}; const later = new Promise<void>(done => { come = done; });
+  await page.route(/\.onnx$/, async r => { await later; await r.continue(); });
+  await desk(page, /^메모지/); await button(page, /꾸미기$/).click(); await button(page, '사진').click(); await file(page).setInputFiles(DOG);
+  const piece = page.getByRole('application', { name: '종이에 붙인 스티커' }).getByRole('button', { name: /^내 사진/ }); await expect(piece).toHaveCount(1); await piece.scrollIntoViewIfNeeded();
+  const b = (await piece.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2, shape = () => piece.evaluate((e: HTMLElement) => e.offsetWidth / e.offsetHeight), whole = await shape();
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 14, y + 10, { steps: 3 });
+  come(); await expect(state(page)).toHaveText('배경을 지웠어요.', { timeout: 45_000 });
+  await page.mouse.move(x + 24, y + 16, { steps: 3 }); await page.mouse.up(); await page.waitForTimeout(100);
+  expect(Math.abs(await shape() - whole)).toBeGreaterThan(0.02);
+  await text(page).fill('우리 집 막내'); await pin(page); expect((await stored(page))[0].stickers[0].kind).toMatch(/^photo:.+-cut$/);
+});
+
+test('the tool for the background is not thrown away while it is still on its way, only when it has had nothing to do', async ({ page }) => {
+  test.setTimeout(90_000); let come = () => {}, asked = 0; const later = new Promise<void>(done => { come = done; });
+  await page.route(/\.onnx$/, async r => { asked++; await later; await r.continue(); });
+  await page.clock.install(); await desk(page);
+  // somebody looks through the album for a long time
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.photo-choose').click()]); await expect.poll(() => asked).toBe(1);
+  await page.clock.fastForward(20_000); come(); await chooser.setFiles(DOG);
+  await expect(state(page)).toHaveText('배경을 지웠어요.', { timeout: 45_000 }); expect(asked).toBe(1); expect(page.workers()).toHaveLength(1);
+  await page.clock.fastForward(20_000); await expect.poll(() => page.workers().length).toBe(0);
+});
+
+/** From now on photos cannot be kept, and it takes `ms` until that is known. */
+const noRoom = (page: Page, ms = 0) => page.evaluate(ms => {
+  const { arrayBuffer } = Blob.prototype; Blob.prototype.arrayBuffer = async function () { await new Promise(done => setTimeout(done, ms)); return arrayBuffer.call(this); };
+  IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
+}, ms);
+const LOST = '저장 공간이 모자라서 사진은 지금만 보여요. 새로고침하면 사라져요.';
+
+test('a photo that turns out late not to be kept: the visitor is told, in the scene or after it, and the line stays for now', async ({ page }) => {
+  await page.route(/\.onnx$/, r => r.abort()); await desk(page); await noRoom(page, 2000);
+  for (const [n, stay] of [[1, true], [2, false]] as const) {
+    if (n > 1) { await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click(); await button(page, /^사진/).click(); }
+    await file(page).setInputFiles(DOG); await expect(state(page)).toContainText('원본 그대로'); await pin(page);
+    const strip = page.locator('#reveal-words'); await expect(strip).toContainText('이 브라우저에만 저장돼요');
+    if (stay) { await expect(strip).toContainText(LOST); await expect(page.locator('#say')).toContainText(LOST); await button(page, '닫기').click(); }
+    else { await button(page, '닫기').click(); await expect(page.locator('.card')).toContainText(LOST); await expect(page.locator('.card').getByRole('button')).toHaveText(['닫기']); await page.locator('.card').getByRole('button', { name: '닫기' }).click(); }
+    await expect(page.locator('.card')).toBeHidden(); await expect(mine(page)).toHaveCount(n); expect(await stored(page)).toHaveLength(0);
+  }
+});
+
+test('putting a photo back up says when it can no longer be kept', async ({ page }) => {
+  await page.route(/\.onnx$/, r => r.abort()); await desk(page); await file(page).setInputFiles(DOG); await expect(state(page)).toContainText('원본 그대로'); await pin(page);
+  await button(page, '닫기').click(); await button(page, '내 한 줄').click(); await button(page, '떼어 내기').click(); await noRoom(page); await button(page, '다시 붙이기').click();
+  await expect(page.locator('.card')).toContainText(`제자리에 다시 붙였어요. ${LOST}`); await expect(mine(page)).toHaveCount(1); expect(await stored(page)).toHaveLength(0);
+});

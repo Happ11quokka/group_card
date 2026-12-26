@@ -1,5 +1,6 @@
 // The picture somebody sends to a friend: their own line large enough to read, the painting it became part of, and a red
 // thread between the two. Drawn on this device when somebody asks for it, and only then; nothing is uploaded.
+import type { Mine } from '../compose/mine';
 import type { Scene } from '../compose/scene';
 import { formOf, paperOf, type Line } from '../line';
 import { BORDER, PITCH, TALL } from '../screen';
@@ -26,9 +27,38 @@ function paper(line: Line, art: Scene['art'], w: number, h: number): HTMLCanvasE
   return c;
 }
 
-export async function sharePicture(scene: Scene, line: Line): Promise<HTMLCanvasElement> {
+interface Point { x: number; y: number }
+/** The paper is held a little askew. */
+const TILT = -0.045;
+export const along = (a: Point, bend: Point, b: Point, t: number): Point => ({ x: a.x * (1 - t) ** 2 + bend.x * 2 * t * (1 - t) + b.x * t * t, y: a.y * (1 - t) ** 2 + bend.y * 2 * t * (1 - t) + b.y * t * t });
+
+/** Where everything is in the picture: the painting, the line in it, the paper in front, and the thread between the two. */
+export function layOut(line: Line) {
+  const h = PAINTING.h, w = h * PITCH / TALL, left = SIZE.w - PAINTING.right - w, unit = w / PITCH;
+  // where the own line hangs in it
+  const { x, y } = line.spot, size = formOf(line.form), at = { x: left + (x + BORDER) * unit, y: PAINTING.y + h - (y + BORDER) * unit };
+  // the paper covers the lower left corner; should the line hang just there, it moves up and the title goes down
+  // up to 120 letters stand on a postcard: it is held larger
+  const photo = line.form === 'photo', wide = line.form === 'memo' ? 486 : photo ? 520 : 640, high = wide * size.h / size.w, top = at.x < 54 + wide + 70 && at.y > SIZE.h - high - 190;
+  const mid = { x: 54 + wide / 2, y: top ? 78 + high / 2 : SIZE.h - 98 - high / 2 }, place = pinOf(line), pin = { x: mid.x + 6 + place.x / size.w * wide, y: mid.y - place.y / size.h * high };
+  // red thread and ring: this paper is that one there
+  const ring = Math.max(size.w, size.h) * unit * 0.78, a = Math.atan2(pin.y - at.y, pin.x - at.x), end = { x: at.x + Math.cos(a) * ring, y: at.y + Math.sin(a) * ring };
+  // the seal with its slip, or the postage stamp it is on
+  const { seal: s } = planOf(line.form), sx = (s.x - 0.5) * wide, sy = s.y * wide - high / 2;
+  const seal = { x: mid.x + sx * Math.cos(TILT) - sy * Math.sin(TILT), y: mid.y + sx * Math.sin(TILT) + sy * Math.cos(TILT), half: s.size * wide * (line.form === 'postcard' ? 1.5 : 1.16) / 2 };
+  // The thread never runs across the words, the seal or a face: it goes over the upper edge of the paper, in the flattest bow that passes
+  // the seal, or (no `bend`) behind the paper.
+  const free = (bend: Point) => Array.from({ length: 60 }, (_, i) => along(pin, bend, end, i / 60)).every(p => Math.max(Math.abs(p.x - seal.x), Math.abs(p.y - seal.y)) > seal.half + 12);
+  let bend: Point | undefined;
+  if (!top && !photo) for (let lift = 0; lift <= 600 && !bend; lift += 15) for (const part of [0.45, 0.6, 0.75, 0.9]) {
+    const to = { x: pin.x + (end.x - pin.x) * part, y: Math.min(pin.y - 64, end.y - 10) - lift }; if (free(to)) { bend = to; break; }
+  }
+  return { left, w, h, at, wide, high, top, mid, pin, ring, a, end, seal, bend };
+}
+
+export async function sharePicture(scene: Scene, mine: Mine, line: Line): Promise<HTMLCanvasElement> {
   const panel = scene.panels.findIndex(p => p.key === line.spot.panel), { title } = scene.panels[panel], site = import.meta.env.VITE_SITE_URL?.replace(/^https?:\/\//, '') ?? '';
-  const [hanji, pins] = await Promise.all([load('wall'), load('pins'), document.fonts.load(font(40), NAME + ABOUT + MADE + title + site)]);
+  const [hanji, pins] = await Promise.all([load('wall'), load('pins'), document.fonts.load(font(40), NAME + ABOUT + MADE + title + site).catch(() => {})]);
   const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = SIZE.w; c.height = SIZE.h; g.imageSmoothingQuality = 'high';
 
   // hanji, and the saekdong edge of the title slip
@@ -37,16 +67,9 @@ export async function sharePicture(scene: Scene, line: Line): Promise<HTMLCanvas
   SAEKDONG.forEach((f, i) => { g.fillStyle = f; g.fillRect(0, SIZE.h * i / 5, 22, SIZE.h / 5 + 1); });
 
   // the panel, drawn twice as large first, so that every little paper keeps a clean edge
-  const h = PAINTING.h, w = h * PITCH / TALL, left = SIZE.w - PAINTING.right - w, unit = w / PITCH;
-  const wall = scene.wall.picture(panel, w * 2); scene.changed();
+  const { left, w, h, at, wide, high, top, mid, pin, ring, a, end, bend } = layOut(line);
+  const wall = mine.hung(line, () => scene.wall.picture(panel, w * 2)); scene.changed();
   g.save(); g.shadowColor = 'rgba(58,28,16,.5)'; g.shadowBlur = 34; g.shadowOffsetY = 14; g.drawImage(wall, left, PAINTING.y, w, h); g.restore();
-
-  // where the own line hangs in it
-  const { x, y } = line.spot, size = formOf(line.form), at = { x: left + (x + BORDER) * unit, y: PAINTING.y + h - (y + BORDER) * unit };
-  // the paper covers the lower left corner; should the line hang just there, it moves up and the title goes down
-  // up to 120 letters stand on a postcard: it is held larger
-  const photo = line.form === 'photo', wide = line.form === 'memo' ? 486 : photo ? 520 : 640, high = wide * size.h / size.w, top = at.x < 54 + wide + 70 && at.y > SIZE.h - high - 190;
-  const mid = { x: 54 + wide / 2, y: top ? 78 + high / 2 : SIZE.h - 98 - high / 2 }, place = pinOf(line), pin = { x: mid.x + 6 + place.x / size.w * wide, y: mid.y - place.y / size.h * high };
 
   // name of the campaign, written from top to bottom as on a scroll
   g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -56,17 +79,14 @@ export async function sharePicture(scene: Scene, line: Line): Promise<HTMLCanvas
   g.font = font(step * 0.43); row = from - step * 0.2;
   for (const word of ABOUT.split(' ')) { for (const l of word) { g.fillText(l, 152, row); row += step * 0.46; } row += step * 0.2; }
 
-  // red thread and ring: this paper is that one there
-  const ring = Math.max(size.w, size.h) * unit * 0.78, a = Math.atan2(pin.y - at.y, pin.x - at.x), end = { x: at.x + Math.cos(a) * ring, y: at.y + Math.sin(a) * ring };
-  const thread = () => { g.beginPath(); g.moveTo(pin.x, pin.y); if (top) g.lineTo(end.x, end.y); else g.quadraticCurveTo(pin.x + (end.x - pin.x) * 0.45, Math.min(pin.y - 64, end.y - 10), end.x, end.y); g.stroke(); };
+  const thread = () => { const b = bend ?? { x: pin.x + (end.x - pin.x) * 0.45, y: Math.min(pin.y - 64, end.y - 10) }; g.beginPath(); g.moveTo(pin.x, pin.y); if (top) g.lineTo(end.x, end.y); else g.quadraticCurveTo(b.x, b.y, end.x, end.y); g.stroke(); };
   const circle = () => { g.beginPath(); g.ellipse(at.x, at.y, ring, ring * 0.94, 0.3, a - 0.3 + Math.PI * 2, a - 0.3 + 0.12, true); g.stroke(); };
   const tie = () => { g.lineCap = 'round'; g.save(); g.shadowColor = 'rgba(40,10,4,.5)'; g.shadowBlur = 5; g.shadowOffsetY = 4; g.strokeStyle = RED; g.lineWidth = 5; thread(); g.restore(); };
-  // it never runs across the words or a face: over the upper edge of the paper, or behind it
-  if (top || photo) tie();
+  if (!bend) tie();
   const sheet = paper(line, scene.art, wide, high);
-  g.save(); g.translate(mid.x, mid.y); g.rotate(-0.045); g.shadowColor = 'rgba(40,18,8,.55)'; g.shadowBlur = 30; g.shadowOffsetX = 5; g.shadowOffsetY = 16;
+  g.save(); g.translate(mid.x, mid.y); g.rotate(TILT); g.shadowColor = 'rgba(40,18,8,.55)'; g.shadowBlur = 30; g.shadowOffsetX = 5; g.shadowOffsetY = 16;
   g.drawImage(sheet, -sheet.width / 2, -sheet.height / 2); g.restore();
-  if (!top && !photo) tie();
+  if (bend) tie();
   g.strokeStyle = '#fff6e6'; g.lineWidth = 12; circle(); g.strokeStyle = RED; g.lineWidth = 7; circle();
   const cell = pins.naturalHeight; g.save(); g.shadowColor = 'rgba(40,18,8,.5)'; g.shadowBlur = 6; g.shadowOffsetX = 3; g.shadowOffsetY = 5; g.drawImage(pins, cell, 0, cell, cell, pin.x - 34, pin.y - 34, 68, 68); g.restore();
 

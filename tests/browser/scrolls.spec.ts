@@ -167,3 +167,13 @@ test('two fingers on a scroll still zoom the wall', async ({ page, isMobile }) =
   await send('touchEnd');
   await expect(page.getByRole('status')).not.toHaveText(/^여섯 폭 병풍이 모두/); await expect(open(page)).toHaveCount(0);
 });
+
+test('words that wait on a roll stay when others arrive from the desk', async ({ page, isMobile }) => {
+  await whole(page); await touch(page, isMobile, '물'); await button(page, '이어 쓰기').click(); await field(page).fill('저도 그래요'); await page.keyboard.press('Escape'); await expect(open(page)).toHaveCount(0);
+  await button(page, '글 읽기').click(); await button(page, '한 줄 남기기').click(); await button(page, /^제안/).click(); await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill(MINE);
+  await button(page, /종이$/).click(); await button(page, /^두루마리, 60자까지/).click(); await button(page, /^물/).click();
+  await expect(field(page)).toHaveValue(`저도 그래요 ${MINE}`); await expect(open(page).getByText('33자 남았어요')).toBeVisible();
+  // only a mood brings no words and takes none
+  await page.keyboard.press('Escape'); await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click(); await button(page, /종이$/).click(); await button(page, /^두루마리, 60자까지/).click(); await button(page, /^물/).click();
+  await expect(field(page)).toHaveValue(`저도 그래요 ${MINE}`);
+});

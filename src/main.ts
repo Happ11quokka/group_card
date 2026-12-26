@@ -34,7 +34,7 @@ new About($('app'), $('about'), calm);
 const sound = new Sound($<HTMLButtonElement>('sound'));
 /** walks up to the wall while the light of the opening goes */
 let arrive = (_ms: number) => {};
-const intro = new Intro($('app'), ms => arrive(ms));
+const intro = new Intro($('app'), () => calm.on, ms => arrive(ms));
 
 async function readPainting(url: string): Promise<Painting> {
   const img = new Image(); img.src = url; await img.decode();
@@ -45,7 +45,8 @@ async function readPainting(url: string): Promise<Painting> {
 
 async function loadFonts() {
   const text = [...LINES.map(onWall), ...WORDS].join('');
-  await Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text)));
+  // one that cannot be loaded is replaced by the next font of its family list
+  await Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text).catch(e => { console.warn('font', e); })));
 }
 
 /** Instead of an empty screen: what is wrong, what to do, and the pictures and lines as an ordinary page. */
@@ -77,7 +78,9 @@ function has3d() {
 }
 
 /** Lets the browser draw and react before the next piece of work. */
-const pause = () => new Promise<void>(done => setTimeout(done, 30));
+const pause = (ms = 30) => new Promise<void>(done => setTimeout(done, ms));
+/** in ms: the later panels are asked for at once, and those that did not come again after each of these */
+const AGAIN = [0, 1000, 2500, 6000];
 const upright = () => innerWidth < innerHeight;
 
 async function start() {
@@ -111,7 +114,7 @@ async function start() {
 
   // Draw only when something changed; an idle wall costs no battery.
   const draw = (now: number) => {
-    frame = 0;
+    cancelAnimationFrame(frame); frame = 0;                        // there is never more than one on its way
     const dt = Math.min(50, now - before); before = now;
     const flying = camera.tick(now, dt), busy = flow.tick(now, dt), held = reader.tick(dt), showing = reveal.tick(dt), alive = motion.tick(dt, camera), lighting = lamp.tick(dt); reader.update(camera);
     const tied = ties.tick(dt), moving = flying || busy || held || showing || alive || lighting || tied;
@@ -133,7 +136,8 @@ async function start() {
     prev.setAttribute('aria-disabled', String(first)); next.setAttribute('aria-disabled', String(last));
     prev.setAttribute('aria-label', first ? '앞 폭 없음' : `앞 폭, ${PANELS[at - 1].title}`);
     next.setAttribute('aria-label', last ? '다음 폭 없음' : `다음 폭, ${PANELS[at + 1].title}`);
-    if (moving) frame = requestAnimationFrame(draw);
+    // something above may have asked for the next one already
+    before = now; if (moving) frame ||= requestAnimationFrame(draw);
   };
   /** One thing to try at a time: what is known already is not said again. */
   const advise = (far: number) => {
@@ -169,7 +173,7 @@ async function start() {
   const motion = new Motion(wall, PANELS, FILM, () => calm.on, changed);
   calm.onChange(changed);
   const reveal = new Reveal(scene, flow.mine, motion, () => $('whole').click());
-  flow.onPinned(({ line, kept, note }) => reveal.play(line, kept, note));
+  flow.onPinned(({ line, kept, note }) => reveal.play(line, kept, note)); flow.mine.onLost = (line, note) => reveal.lost(line, note);
   flow.mine.find = line => reveal.play(line);
   reader.onTake = () => { reveal.close(); lamp.taken(); ties.taken(); sound.play('paper', 0.6); };
   const lamp = new Lamp(scene, up, flow.mine, examples, texts, reader, ms => { motion.sleep(); fly(camera.wholeView(), ms, true); });
@@ -180,7 +184,7 @@ async function start() {
   const quiet = () => { reveal.leave(); lamp.off(); motion.sleep(); motion.prepare(); };
   examples.onStamp = there => { if (there) sound.play('stamp'); };
   flow.onNoise = noise => { if (noise === 'pin') { sound.play('paper', 0.8, 0.19); sound.play('pin', 1, 0, 0.19); } else sound.play('stamp', 0.8); };
-  const share = new Share(scene);
+  const share = new Share(scene, flow.mine);
   reveal.onShare = line => void share.open(line); flow.mine.share = line => void share.open(line);
   // the clip has the time of writing to arrive
   $('write').addEventListener('click', quiet);
@@ -215,8 +219,17 @@ async function start() {
   intro.ready();
 
   // The other five panels follow, nearest first, while one already looks around.
-  const rest = PANELS.map((_, i) => i).filter(i => i !== FIRST).sort((a, b) => Math.abs(a - FIRST) - Math.abs(b - FIRST));
-  for (const i of rest) { await pause(); await hang(i, await load(i)); flow.ready(); examples.show(i); ties.refresh(); lamp.gather(); changed(); }
+  // One that does not come is asked for again later and in the end left out: whoever is writing by now must not lose the wall.
+  let rest = PANELS.map((_, i) => i).filter(i => i !== FIRST).sort((a, b) => Math.abs(a - FIRST) - Math.abs(b - FIRST));
+  for (const wait of AGAIN) {
+    const missing: number[] = []; if (rest.length) await pause(wait);
+    for (const i of rest) {
+      await pause();
+      try { await hang(i, await load(i)); } catch (e) { console.warn(PANELS[i].key, e); missing.push(i); continue; }
+      flow.ready(); examples.show(i); ties.refresh(); lamp.gather(); changed();
+    }
+    rest = missing;
+  }
   $('app').dataset.panels = 'ready';
 }
 

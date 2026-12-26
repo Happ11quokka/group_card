@@ -5,14 +5,14 @@
 // around the own line and the moving picture belong to the wall and stay as long as they can be seen.
 import './reveal.css';
 import type { Camera } from './camera';
-import type { Mine } from './compose/mine';
+import { ONLY_NOW, type Mine } from './compose/mine';
 import { el, sideOf, type Scene } from './compose/scene';
 import { formOf, titleOf, type Line } from './line';
 import type { Motion } from './motion';
 import { project } from './screen';
 
 /** back = on the way out, found = the own line becomes part of the picture, alive = the picture moves, end = the visitor decides */
-export type Beat = 'start' | 'back' | 'quiet' | 'found' | 'alive' | 'end';
+type Beat = 'start' | 'back' | 'quiet' | 'found' | 'alive' | 'end';
 
 /** in ms */
 const TIME = {
@@ -41,8 +41,7 @@ export class Reveal {
   private ring = document.createElement('div'); private words: HTMLElement;
   private line?: Line;                             // the one with the ring
   private panel = 0; private beat?: Beat; private since = 0; private clock = 0; private soak = 1;
-  private listeners: ((beat: Beat, line: Line) => void)[] = [];
-  private stopping = false; private note = '';
+  private stopping = false; private note = ''; private missed?: { line: Line; note: string };
 
   constructor(private scene: Scene, private mine: Mine, private motion: Motion, whole: () => void) {
     this.box.className = 'reveal'; this.box.hidden = true; this.box.innerHTML = HTML; this.box.setAttribute('aria-label', '그림 속 내 한 줄');
@@ -59,9 +58,6 @@ export class Reveal {
   /** makes the picture to send of the line that is shown (#14) */
   onShare?: (line: Line) => void;
 
-  /** Called at every beat, for example for sounds. 'end' also comes after skipping, but not when the visitor has taken over. */
-  onBeat(listener: (beat: Beat, line: Line) => void) { this.listeners.push(listener); }
-
   /** Starts where the visitor is. `kept` right after pinning: whether the browser stores the line. */
   play(line: Line, kept?: boolean, note?: string) {
     const { scene } = this, panel = scene.panels.findIndex(p => p.key === line.spot.panel); if (panel < 0) return;
@@ -69,7 +65,7 @@ export class Reveal {
     this.line = line; this.panel = panel; this.clock = 0; this.soak = 1; this.ring.className = 'ring';
     this.motion.sleep(); this.motion.prepare();
     this.box.hidden = false; scene.app.classList.add('revealing'); this.box.classList.remove('done');
-    this.note = note ? note : kept === undefined ? '' : kept ? '이 한 줄은 이 브라우저에만 저장돼요.' : '이 브라우저는 저장을 막아 두어서 지금만 보여요.';
+    this.note = note ? note : kept === undefined ? '' : kept ? '이 한 줄은 이 브라우저에만 저장돼요.' : ONLY_NOW;
     this.tell(kept === undefined ? '' : '붙였어요.', this.note); this.words.classList.add('slip');
     scene.say(`${kept === undefined ? '' : `붙였어요. ${this.note} `}${line.mind}: ${titleOf(line)}`);
     this.enter('start'); el(this.box, '#reveal-skip').focus({ preventScroll: true });
@@ -77,12 +73,19 @@ export class Reveal {
     scene.changed();
   }
 
-  private enter(beat: Beat) { this.beat = beat; this.since = this.clock; this.listeners.forEach(f => f(beat, this.line!)); }
+  private enter(beat: Beat) { this.beat = beat; this.since = this.clock; }
   /** Shows words below the picture; without any, those that are there fade away. */
   private tell(text: string, small = '') {
     this.words.classList.toggle('gone', !text); if (!text) return;
     el(this.words, 'span').textContent = text; el(this.words, 'small').textContent = small;
   }
+
+  /** Only now it turned out that something of a line could not be kept. The scene of this line says so at its end; otherwise a strip does, as soon as nothing else is going on. */
+  lost(line: Line, note: string) {
+    this.missed = { line, note }; if (this.beat && this.line === line) { this.note = note; if (this.beat === 'end') this.confess(); }
+    this.scene.changed();
+  }
+  private confess() { this.missed = undefined; this.tell(this.caption, this.note); this.scene.say(this.note); }
 
   /** true from the pin to the finished picture */
   get playing() { return !!this.beat && this.beat !== 'end'; }
@@ -105,7 +108,7 @@ export class Reveal {
     const { scene } = this, before = this.beat;
     if (before !== 'alive') { this.back(0); this.wake(); }
     if (before !== 'alive' && before !== 'found') this.found();
-    this.merge(); this.tell(this.caption, this.note);
+    this.merge(); if (this.missed?.line === this.line) this.confess(); else this.tell(this.caption, this.note);
     const here = this.box.contains(document.activeElement);
     this.box.classList.add('done'); this.enter('end'); if (here) el(this.box, '#reveal-close').focus({ preventScroll: true });
     scene.changed();
@@ -136,7 +139,9 @@ export class Reveal {
 
   /** advances the scene; true while something still moves */
   tick(dt: number): boolean {
-    const { line, beat, scene } = this; if (!line) return false;
+    const { line, beat, scene, missed } = this;
+    if (missed && !beat && !this.mine.asleep) { this.missed = undefined; if (this.mine.has(missed.line)) this.mine.tell(missed.note, missed.line); }
+    if (!line) return false;
     this.clock += dt; const t = this.clock - this.since;
     // on the way out the own line keeps its own colour, so that one never loses sight of it
     const to = beat === 'start' || beat === 'back' || beat === 'quiet' ? 0 : 1;

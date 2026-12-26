@@ -49,3 +49,16 @@ test('with reduced motion it is neither shown nor loaded', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); const asked: string[] = []; page.on('request', r => { if (r.url().includes('/intro/')) asked.push(r.url()); });
   await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor(); await expect(write(page)).toBeVisible(); expect(asked).toEqual([]);
 });
+
+test('the door does not open over the page that says the wall could not be loaded', async ({ page }) => {
+  let come = () => {}; const later = new Promise<void>(done => { come = done; });
+  await page.route('**/art/sheets.webp', r => r.abort()); await page.route('**/intro/*.webp', async r => { await later; await r.continue(); });
+  await page.goto('/', { waitUntil: 'commit' }); await expect(page.getByRole('heading', { name: '벽을 불러오지 못했어요' })).toBeVisible();
+  const last = page.waitForResponse(/leaf-right\.webp/); come(); await last; await page.waitForTimeout(600);
+  await expect(opening(page)).toHaveCount(0); await expect(button(page, '다시 열기')).toBeInViewport();
+});
+
+test('the switch of the page for less movement counts as well', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('saehae-hanjul:still', '1')); const asked: string[] = []; page.on('request', r => { if (r.url().includes('/intro/')) asked.push(r.url()); });
+  await page.goto('/'); await expect(write(page)).toBeVisible(); await expect(opening(page)).toHaveCount(0); expect(asked).toEqual([]);
+});

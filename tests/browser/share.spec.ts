@@ -49,3 +49,25 @@ test('a phone gets its share sheet, a browser inside an app gets a picture to ho
   await button(page, '내 한 줄').click(); await button(page, '이미지 저장').click(); await expect(page.getByText('이미지를 길게 눌러 저장해 주세요.')).toBeVisible();
   await expect(button(page, '저장')).toBeHidden(); await expect(button(page, '보내기')).toBeHidden(); await expect(image(page)).toBeInViewport({ ratio: 1 }); expect(await image(page).getAttribute('src')).toMatch(/^data:image\/jpeg/);
 });
+
+/** The finished picture, small. */
+const pixels = (page: Page) => image(page).evaluate(async i => { const c = document.createElement('canvas'); c.width = 540; c.height = 675; const g = c.getContext('2d')!; g.drawImage(i as HTMLImageElement, 0, 0, 540, 675); return [...g.getImageData(0, 0, 540, 675).data]; });
+
+test('made from the paper in the hand it is the same picture, and Escape closes only what lies on top', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await visit(page, { agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/150', sheet: false });
+  await button(page, '내 한 줄').click(); await button(page, '이미지 저장').click(); await expect(image(page)).toBeVisible(); const held = await pixels(page);
+  const dialog = page.getByRole('dialog', { name: /내 한 줄이 담긴/ }), hand = page.getByRole('dialog', { name: '내가 붙인 한 줄' });
+  await page.keyboard.press('Escape'); await expect(dialog).toBeHidden(); await expect(hand).toBeVisible();
+  // also when nothing in it has the focus any more
+  await button(page, '이미지 저장').click(); await expect(image(page)).toBeVisible(); await image(page).click(); await page.keyboard.press('Escape'); await expect(dialog).toBeHidden(); await expect(hand).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(hand).toBeHidden();
+  await button(page, '내 한 줄').click(); await page.keyboard.press('Escape');          // the button goes through both lines in turn
+  await button(page, '내 한 줄').click(); await button(page, '그림에서 찾기').click(); await button(page, '이미지 저장').click(); await expect(image(page)).toBeVisible(); const hung = await pixels(page);
+  expect(held.filter((v, i) => Math.abs(v - hung[i]) > 24).length).toBeLessThan(40);
+});
+
+test('the slip about this work is closed with Escape alone as well, with a paper in the hand behind it', async ({ page }) => {
+  await visit(page, { sheet: false }); test.skip(page.viewportSize()!.width > 800, 'only narrow screens show the way to it meanwhile');
+  await button(page, '내 한 줄').click(); const hand = page.getByRole('dialog', { name: '내가 붙인 한 줄' }), slip = page.getByRole('dialog', { name: '작품 안내' });
+  await page.locator('#about').click(); await slip.getByRole('heading', { name: '작품 안내' }).click(); await page.keyboard.press('Escape'); await expect(slip).toBeHidden(); await expect(hand).toBeVisible();
+});

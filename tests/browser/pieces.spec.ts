@@ -147,3 +147,11 @@ test('the examples on the wall carry stickers as well', async ({ page }) => {
   const kinds = await page.locator('#notes li[data-sticker]').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.sticker));
   expect(kinds.length).toBeGreaterThan(60); expect(new Set(kinds).size).toBe(24);
 });
+
+test('the knob of a piece at the lower edge does not cover the names of the steps', async ({ page, isMobile }) => {
+  await desk(page); await button(page, '호랑이').click(); const steps = page.locator('.tabs button');
+  for (const x of [0.12, 0.3, 0.5]) {
+    await pull(page, isMobile, await middle(pieces(page)), await on(page, x, 0.93)); await page.waitForTimeout(250); const k = (await page.locator('.knob').boundingBox())!;
+    for (const s of await steps.all()) { const b = (await s.boundingBox())!; expect(k.x >= b.x + b.width || k.x + k.width <= b.x || k.y >= b.y + b.height || k.y + k.height <= b.y, `${x}: ${await s.textContent()}`).toBe(true); }
+  }
+});

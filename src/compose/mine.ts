@@ -21,6 +21,7 @@ const HTML = `
 
 /** That many of the newest lines are as sharp on the wall as they can be; whoever writes a hundred must not fill the memory of a phone. */
 const SHARP = 20;
+export const ONLY_NOW = '이 브라우저는 저장을 막아 두어서 지금만 보여요.';
 const pen = document.createElement('canvas').getContext('2d')!;
 /** the same paper looks the same after every reload */
 export const seedOf = (line: { at: number }) => (line.at % 9973) / 9973;
@@ -35,6 +36,8 @@ export class Mine {
   share?: (line: Line) => void;
   /** a line hangs there now, or does not any more */
   onChange?: () => void;
+  /** something of a line could not be kept, and that was not known at first */
+  onLost?: (line: Line, note: string) => void;
   private sleeping = false;
   /** touching a line does nothing while another one is being written */
   get asleep() { return this.sleeping; }
@@ -104,6 +107,11 @@ export class Mine {
   private stack() { [...this.notes.values()].forEach(({ line, note }, i) => { note.order = (line.form === 'photo' && !this.sleeping ? THREADS + 1 : 3) + i * 0.01; }); }
 
   has(line: Line) { return this.notes.has(line.id); }
+  /** Runs something with the line hanging on the wall as part of the painting, also while it is in the hand or still has its own colour. */
+  hung<T>(line: Line, run: () => T): T {
+    const n = this.notes.get(line.id)?.note; if (!n) return run();
+    const { fade, soak } = n; n.fade = n.soak = 1; try { return run(); } finally { Object.assign(n, { fade, soak }); }
+  }
   /** 0 = the line keeps its own colour from afar, 1 = it takes on the painting */
   soak(line: Line, v: number) { const n = this.notes.get(line.id); if (n) n.note.soak = v; }
 
@@ -138,11 +146,18 @@ export class Mine {
     }, back);
   }
 
+  /** Keeps the photos of a line. They take a moment longer than words, and more room: plain words if that did not work. */
+  async keepPhotos(line: Line): Promise<string | undefined> {
+    if (!photosOf(line).length || await this.scene.photos.keep(line)) return undefined;
+    if (line.form === 'photo') this.store.remove(line.id);             // without its photo there is nothing to hang up again
+    return '저장 공간이 모자라서 사진은 지금만 보여요. 새로고침하면 사라져요.';
+  }
+
   /** The strip at the bottom that tells what has just happened to a line. */
-  tell(head: string, line: Line, act: string, run: () => void) {
+  tell(head: string, line: Line, act = '', run = () => {}) {
     this.reader.putBack(false);
     el(this.card, '#card-head').textContent = head; el(this.card, '#card-text').textContent = `“${titleOf(line)}”`;
-    const b = el(this.card, '#card-act'); b.textContent = act; b.onclick = run; this.card.hidden = false; this.scene.app.classList.add('reading');
+    const b = el(this.card, '#card-act'); b.textContent = act; b.hidden = !act; b.onclick = run; this.card.hidden = false; this.scene.app.classList.add('reading');
     this.scene.say(`${head} ${line.mind}: ${titleOf(line)}`); el(this.card, '#card-close').focus({ preventScroll: true });
   }
 
@@ -158,7 +173,8 @@ export class Mine {
     this.store.remove(line.id); void this.scene.photos.forget(line, this.store.lines); this.notes.delete(line.id); n.button.parentElement!.remove(); this.chip.hidden = !this.notes.size; this.round = -1;
     n.note.dispose(); this.onChange?.(); if (this.reader.ref === line.id) this.reader.drop();
     this.tell('한 줄을 떼어 냈어요. 다시 붙일 수도 있어요.', line, '다시 붙이기', () => {
-      this.store.add(line); void this.scene.photos.keep(line); this.adopt(line, this.hang(line)); this.close(); this.scene.say('제자리에 다시 붙였어요.');
+      const kept = this.store.add(line), photos = this.keepPhotos(line); this.adopt(line, this.hang(line)); this.close(); this.scene.say('제자리에 다시 붙였어요.');
+      void photos.then(note => { const lost = note ?? (kept ? '' : ONLY_NOW); if (lost) this.onLost?.(line, `제자리에 다시 붙였어요. ${lost}`); });
     });
   }
 

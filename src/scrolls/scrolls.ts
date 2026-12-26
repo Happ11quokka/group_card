@@ -9,7 +9,7 @@ import type { Camera } from '../camera';
 import { asScroll, ownOf, threadOf, TOPICS } from '../data/scrolls';
 import { markWords } from '../compose/marks';
 import { refuse, type Refusal } from '../gate';
-import { formOf, letters, lineFrom, MINDS, newDraft, tidy, type Draft, type Line, type Mind } from '../line';
+import { capped, formOf, letters, lineFrom, MINDS, newDraft, tidy, type Draft, type Line, type Mind } from '../line';
 import { scrollPlace } from '../screen';
 import type { LineStore } from '../store';
 import { KNOWN } from '../data/samples';
@@ -216,7 +216,7 @@ export class Scrolls {
       </div>`;
     const text = el<HTMLTextAreaElement>(j.end, 'textarea'); text.value = j.draft.text; text.setAttribute('aria-description', `바로 앞의 글: ${last}`);
     text.addEventListener('input', () => {
-      const most = formOf('scroll').letters, all = letters(text.value.replace(/\s*\n\s*/g, ' ')), v = all.slice(0, most * 2).join('');
+      const v = capped(text.value.replace(/\s*\n\s*/g, ' '), j.draft.text);
       if (v !== text.value) text.value = v;
       j.draft.text = v;
       // while something is marked every change is looked at again, so that the marks go as soon as the place is mended
@@ -261,10 +261,10 @@ export class Scrolls {
   /** A touch on the wall has ended. True if it was meant for a scroll, which has dealt with it already. */
   tapped(): boolean { return this.pulled; }
 
-  /** Unrolls a scroll. `draft` = words that were already written at the desk; then it opens at its end. */
+  /** Unrolls a scroll. `draft` = words that were already written at the desk; then it opens at its end, behind words that wait there already. */
   show(i: number, { draft, from }: { draft?: Draft; from?: HTMLElement } = {}) {
     const j = this.all[i];
-    if (draft && (draft.text || draft.mind)) j.draft = asScroll({ ...draft, text: draft.text || j.draft.text });
+    if (draft && (draft.text || draft.mind)) j.draft = asScroll({ ...draft, text: [j.draft.text, draft.text].map(tidy).filter(Boolean).join(' ') });
     this.take(i); this.from = from; this.settle();
     if (draft) this.write(); else { j.paper.go(j.paper.most, j.paper.speed, 4.6); j.box.focus({ preventScroll: true }); }
     this.around.say(`${TOPICS[i].name} 두루마리가 풀렸어요.`); this.run();

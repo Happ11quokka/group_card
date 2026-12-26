@@ -274,3 +274,20 @@ test('says so when the browser does not keep anything', async ({ page }) => {
   await button(page, '건너뛰기').click(); await expect(page.locator('#reveal-words')).toContainText('지금만 보여요');
   await expect(mine(page)).toHaveCount(1);
 });
+
+test('a paper that is put back up although the browser keeps nothing any more says so', async ({ page }) => {
+  await open(page); await write(page); await button(page, '벽으로 가져가기').click(); await paperInHand(page); await pin(page);
+  await button(page, '내 한 줄').click(); await button(page, '떼어 내기').click();
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await button(page, '다시 붙이기').click(); await expect(page.locator('.card')).toContainText('제자리에 다시 붙였어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.');
+  await expect(button(page, '다시 붙이기')).toBeHidden(); await button(page, '닫기').click(); await expect(mine(page)).toHaveCount(1);
+});
+
+test('a long text loses nothing when the paper becomes smaller and one goes on writing', async ({ page }) => {
+  const LONG = '가나다라마바사아자차'.repeat(11); await open(page); await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click(); await button(page, /^엽서/).click();
+  await text(page).fill(LONG); await button(page, /^메모지/).click(); await expect(page.getByText('70자 넘었어요').first()).toBeVisible();
+  await text(page).press('End'); await text(page).press('Backspace'); await expect(page.getByText('69자 넘었어요').first()).toBeVisible(); await expect(text(page)).toHaveValue(LONG.slice(0, -1));
+  // the same on a roll
+  await button(page, /종이$/).click(); await button(page, /^두루마리, 60자까지/).click(); await button(page, /^물/).click(); const roll = page.getByRole('textbox', { name: '이어 쓰기' });
+  await expect(roll).toHaveValue(LONG.slice(0, -1)); await roll.press('End'); await roll.press('Backspace'); await expect(roll).toHaveValue(LONG.slice(0, -2)); await expect(page.getByText('48자 넘었어요')).toBeVisible();
+});

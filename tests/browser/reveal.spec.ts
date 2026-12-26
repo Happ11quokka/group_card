@@ -157,3 +157,13 @@ test('on the whole screen the six pictures move one after the other, from one vi
   expect(began).not.toContain(undefined); expect(began).toEqual([...new Set(began)].sort((a, b) => a! - b!));
   expect(clips).toHaveLength(1); expect(await page.evaluate(() => (window as unknown as { film: Set<unknown> }).film.size)).toBe(1);
 });
+
+test('the wall is drawn once for every picture on the screen, not twice', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { drawn: Map<number, number> }; w.drawn = new Map(); const { clear } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.clear = function (mask) { const t = Number(document.timeline.currentTime); w.drawn.set(t, (w.drawn.get(t) ?? 0) + 1); clear.call(this, mask); };
+  });
+  await pin(page); await page.locator('#app[data-panels=ready]').waitFor(); await page.evaluate(() => (window as unknown as { drawn: Map<number, number> }).drawn.clear());
+  await expect(live(page)).toContainText('눈을 깜빡이고', { timeout: 30_000 }); await page.waitForTimeout(1500);
+  const often = await page.evaluate(() => [...(window as unknown as { drawn: Map<number, number> }).drawn.values()]); expect(often.length).toBeGreaterThan(40); expect(often.filter(n => n > 1).length).toBe(0);
+});

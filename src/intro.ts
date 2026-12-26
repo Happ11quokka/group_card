@@ -38,10 +38,10 @@ const picture = async (name: string) => { const i = new Image(); i.src = `${impo
 
 export class Intro {
   private box?: HTMLElement; private wall = false; private timers: number[] = [];
-  private opened = false; private late = 0;
+  private opened = false; private late = 0; private unwanted = false;
 
   /** `arrive`: the wall can be seen through the light from now on and has `ms` until it stands there alone */
-  constructor(private app: HTMLElement, private arrive: (ms: number) => void) {
+  constructor(private app: HTMLElement, private calm: () => boolean, private arrive: (ms: number) => void) {
     let begin = () => {}; this.begun = new Promise(done => { begin = done; }); this.begin = begin;
   }
 
@@ -53,13 +53,13 @@ export class Intro {
 
   /** true: it is on the screen */
   private async prepare() {
-    if (seen() || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (seen() || this.calm()) return false;
     const shape = innerWidth / innerHeight < 0.85 ? 'tall' : 'wide';
     let late = false; const timer = setTimeout(() => { late = true; }, PATIENCE);
     const film = this.film(shape); film.catch(() => {});
     try {
       const [room, light, left, right] = await Promise.all([`room-${shape}`, `light-${shape}`, 'leaf-left', 'leaf-right'].map(picture));
-      if (late || this.wall) return false;
+      if (late || this.wall || this.unwanted) return false;
       this.show(shape, { room, light, left, right }, film); return true;
     } catch { return false; /* no pictures, no opening */ } finally { clearTimeout(timer); }
   }
@@ -172,8 +172,9 @@ export class Intro {
     this.timers.push(window.setTimeout(() => this.end(), ms));
   }
 
-  /** At once, whatever is there: the wall, or the page that is still getting ready. */
+  /** At once, whatever is there: the wall, or the page that is still getting ready. Before it is on the screen: it does not come at all. */
   skip() {
+    this.unwanted = true;
     const { box } = this; if (!box) return;
     box.style.pointerEvents = 'none';
     box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TIME.brief, fill: 'both' }).onfinish = () => box.remove();

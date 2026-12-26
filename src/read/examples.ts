@@ -26,7 +26,7 @@ export class Examples {
   /** Something may only be taken off the wall when this says so, for example not while writing. */
   free = () => true;
   /** papers in the hand: their prints are not on the wall either */
-  private gone: (Note | undefined)[] = [];
+  private gone = new Set<Note>();
   /** the print has just come down on the paper, or has been taken back; a place for sounds (#14) */
   onStamp?: (there: boolean) => void;
 
@@ -120,7 +120,7 @@ export class Examples {
       ref: this.ref(f), name: '가상의 예시 글', text: `${line.mind}: ${line.text}${line.topic ? ` #${line.topic}` : ''}${this.stamped(this.ref(f)).length ? '. 나도요 도장을 찍은 글이에요.' : ''}`,
       panel, x, y, w, h, rot, color: sheet.color, dark: isDark(sheet), sheet: note.paper,
       tags: (w, h) => line.topic ? [this.tag(w, h, line.topic, note.hand)] : [],
-      write: (on, w, h) => { this.write(on, w, h, line, note.hand, sheet); if (note.stuck) this.stick(on, w, h, note.stuck, line.topic ? this.tag(w, h, line.topic, note.hand).w : 0); }, off: gone => { this.scene.wall.takeOff(panel, note.sheet, sheet, gone); this.gone[panel] = gone ? note : undefined; this.show(panel); },
+      write: (on, w, h) => { this.write(on, w, h, line, note.hand, sheet); if (note.stuck) this.stick(on, w, h, note.stuck, line.topic ? this.tag(w, h, line.topic, note.hand).w : 0); }, off: gone => { this.scene.wall.takeOff(panel, note.sheet, sheet, gone); if (gone) this.gone.add(note); else this.gone.delete(note); this.show(panel); },
     }, back);
   }
 
@@ -209,7 +209,7 @@ export class Examples {
   show(panel: number) {
     const h = this.hung[panel]; if (!h) return;
     const key = this.scene.panels[panel].key, notes = new Set(this.store.stamps.filter(s => readExample(s.to)?.panel === key).flatMap(s => this.find(s.to)?.note ?? []));
-    this.prints.show(panel, [...notes].filter(n => this.gone[panel] !== n).map(note => ({ print: { ...printPlace(h.sheets, note), lit: !!this.dim && !this.dim(panel, note) }, sheet: h.sheets[note.sheet] })));
+    this.prints.show(panel, [...notes].filter(n => !this.gone.has(n)).map(note => ({ print: { ...printPlace(h.sheets, note), lit: !!this.dim && !this.dim(panel, note) }, sheet: h.sheets[note.sheet] })));
     this.texts.mark(panel, notes); this.scene.changed();
   }
 }

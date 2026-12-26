@@ -59,6 +59,8 @@ export const FORMS: Partial<Record<LineForm, { name: string; w: number; h: numbe
   // hangs on one of the four scrolls (src/scrolls), never on a panel, so it has no size there; words only, no stickers
   scroll: { name: '두루마리', w: 0, h: 0, letters: 60 },
 };
+/** Letters that a text box takes: far more than fit on any paper, so that nobody loses words by changing to a smaller one. */
+const ROOM = 2 * Math.max(...Object.values(FORMS).map(f => f.letters));
 export const formOf = (key: LineForm) => FORMS[key] ?? FORMS.memo!;
 
 /** A finished line out of a draft. `at` also decides how its paper looks. */
@@ -71,6 +73,11 @@ export const titleOf = (line: Pick<Draft, 'text'>) => line.text || '사진 스�
 const splitter = 'Segmenter' in Intl ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : undefined;
 /** Letters as people count them: one emoji is one letter. */
 export const letters = (text: string): string[] => splitter ? Array.from(splitter.segment(text), s => s.segment) : [...text];
+
+/** What was typed or pasted, cut off only far beyond every limit; never shorter than `before`, which was there already. */
+export function capped(text: string, before = '') {
+  const all = letters(text), most = Math.max(ROOM, letters(before).length); return all.length > most ? all.slice(0, most).join('') : text;
+}
 
 /** A line is one line: no line breaks, no runs of spaces, nothing invisible. */
 export const tidy = (text: string) => text.replace(/[\u200b\u2060\ufeff]/g, '').replace(/\s+/g, ' ').trim();
