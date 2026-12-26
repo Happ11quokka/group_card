@@ -23,11 +23,12 @@ const ROW = `l.id, l.text, l.mind, l.paper, l.form, l.stickers, l.status, l.repo
 
 const forAll = (r: Row): PublicLine => ({ id: r.id, text: r.text, mind: r.mind ?? undefined, paper: r.paper, form: r.form, stickers: r.stickers, replyTo: r.reply_to ?? undefined, replyText: r.reply_text ?? undefined, ...(r.place === null ? {} : { screen: Math.floor(r.place / PER_SCREEN) + 1, slot: r.place % PER_SCREEN }), metoo: r.metoo, at: r.at });
 const forWriter = (r: Row): OwnLine => ({ ...forAll(r), status: r.status });
-/** With what was said against them, newest first, and how many lines of the same device wait. Which device it is stays here. */
+/** With what was said against them, newest first, the words they answer even when nobody else can read those any more, and how many lines of the same device wait. Which device it is stays here. */
 async function forAdmin(q: Queries, rows: Row[]): Promise<AdminLine[]> {
   const all = await q.query<{ line_id: string; reason: Reason; at: number }>('select line_id, reason, at from reports where line_id = any($1::text[]) order by at desc', [rows.map(r => r.id)]);
   const wait = await q.query<{ id: string; n: number }>(`select l.id, count(*) as n from lines l join lines o on o.device_hash = l.device_hash and o.status = 'waiting' where l.id = any($1::text[]) group by l.id`, [rows.map(r => r.id)]);
-  return rows.map(r => ({ ...forWriter(r), reported: r.reported, alike: wait.find(w => w.id === r.id)?.n ?? 0, reports: all.filter(o => o.line_id === r.id).map(({ reason, at }) => ({ reason, at })) }));
+  const fronts = await q.query<{ id: string; text: string; status: Status }>('select l.id, p.text, p.status from lines l join lines p on p.id = l.reply_to where l.id = any($1::text[])', [rows.map(r => r.id)]), front = (r: Row) => { const p = fronts.find(f => f.id === r.id); return p && { replyText: p.text, front: p.status }; };
+  return rows.map(r => ({ ...forWriter(r), ...front(r), reported: r.reported, alike: wait.find(w => w.id === r.id)?.n ?? 0, reports: all.filter(o => o.line_id === r.id).map(({ reason, at }) => ({ reason, at })) }));
 }
 /** What the admin looks through: the lines of one state, or those a report has hidden. */
 const inPile = (pile: Pile) => pile === 'reported' ? `l.status = 'hidden' and l.reported` : `l.status = '${pile}'`;

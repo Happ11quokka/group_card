@@ -44,6 +44,7 @@ function button(text: string, press: () => void) { const b = document.createElem
 
 function item(line: AdminLine): HTMLElement {
   const li = card(line, line.status), words = li.querySelector('.words')!, row = document.createElement('div'), said = document.createElement('p'); words.id = `words-${line.id}`; row.className = 'decide'; said.className = 'wrong'; said.setAttribute('role', 'alert');
+  if (line.front && line.front !== 'shown') { const p = document.createElement('p'); p.className = 'about'; p.textContent = line.front === 'hidden' ? '앞글은 지금 가려져 있어요.' : '앞글은 아직 확인 중이에요.'; li.querySelector('.front')!.after(p); }
   li.append(looks(line)); let told = why(line); if (line.reports.length) li.append(told);
   /** One thing at a time, and the button that was pressed says so; whatever goes wrong is said on the card. */
   const run = async (b: HTMLButtonElement, work: () => Promise<void>) => {
@@ -67,12 +68,12 @@ function item(line: AdminLine): HTMLElement {
 /** Somebody has sent many: all that still wait from that device go with one press, after one question. */
 function together({ id, alike }: AdminLine, run: (b: HTMLButtonElement, work: () => Promise<void>) => Promise<void>) {
   const box = document.createElement('div'), n = alike.toLocaleString('ko'); box.className = 'row alike';
-  const first = button(`이 기기에서 온 확인할 글 ${n}개 모두 숨기기`, () => {
+  const first = button(`이 글과 같은 기기에서 온 확인할 글 ${n}개 모두 숨기기`, () => {
     const sure = document.createElement('p'), stay = button('그만두기', () => { box.replaceChildren(first); first.focus(); }), yes = button('네, 모두 숨길게요', () => void run(yes, async () => {
       const gone = `한 기기에서 온 글 ${(await hideAlike(id)).toLocaleString('ko')}개를 숨겼어요.`; await list.begin(); tabs.find(t => t.dataset.list === now)!.focus(); el('nothing').textContent = `${gone} ${el('nothing').textContent}`;
     }));
     // the question is heard with the button that does no harm, and a second press on the same key does not answer it
-    sure.id = `sure-${id}`; sure.textContent = `이 기기에서 온 확인할 글 ${n}개를 모두 숨길까요? ‘가린 글’에서 하나씩 다시 승인할 수 있어요.`; yes.className = 'yes'; stay.setAttribute('aria-describedby', sure.id); box.replaceChildren(sure, yes, stay); stay.focus();
+    sure.id = `sure-${id}`; sure.textContent = `이 글과 같은 기기에서 온 확인할 글 ${n}개를 모두 숨길까요? ‘가린 글’에서 하나씩 다시 승인할 수 있어요.`; yes.className = 'yes'; stay.setAttribute('aria-describedby', sure.id); box.replaceChildren(sure, yes, stay); stay.focus();
   });
   box.append(first); return box;
 }

@@ -47,6 +47,9 @@ describe('contact data', () => {
     「𝟎𝟏𝟎-𝟏𝟐𝟑𝟒-𝟓𝟔𝟕𝟖」
     「о1о-1234-5678」
     「ο1ο-1234-5678」
+    「010-١٢٣٤-5678」
+    「٠١٠1234٥٦٧٨」
+    「010-12٣٤-5678」
     「010ㅋ1234ㅋ5678」
     「010-1234-5678」 2시 이후
     2월 7일 「010-1234-5678」
@@ -72,6 +75,9 @@ describe('contact data', () => {
     「010101-3234567」
     「٩٠٠١٠١-١٢٣٤٥٦٧」
     「九〇〇一〇一-一二三四五六七」
+    「900101-١٢٣٤٥٦٧」
+    「900101-123٤567」
+    「٩٠٠١٠١1234567」
     「900101-1******」
     「19900101-1234567」
     주민번호 「900101」`);
@@ -88,6 +94,9 @@ describe('contact data', () => {
     「abс@nаver.cоm」
     「αbc@ναver.com」
     「홍길동@naver.com」`);
+  it.each(['010-1234-5678٩( ᐛ )و', '전화 주세요 01012345678٩(๑>◡<๑)۶', '(۶•̀ᴗ•́)۶010-1234-5678', '900101-1234567٩( ᐛ )و', '(๑•̀ㅂ•́)۶01012345678٩', '010-1234-5678١'])('is not led astray by the face beside a number: %s', text => {
+    const kind = text.includes('900101') ? 'resident' : 'phone', all = inspect(text); expect(all.map(x => x.kind)).toEqual([kind]); expect(text.slice(all[0].from, all[0].to)).toContain(/[\d-]{11,}/.exec(text)![0]);
+  });
   it('sees through characters that cannot be seen', () => {
     expect(found('0\u200b1\u200b0-1234\u2060-5678')[0]).toMatch(/^phone/); expect(found('씨\u200b발')).toEqual(['abuse:씨\u200b발']);
   });
@@ -167,6 +176,11 @@ describe('ordinary complaints', () => {
     一 층 민원실, 二 층 여권 창구
     ㄱ一ㄴ 사이
     空 상자 三 개
+    번호표 47번٩(๑>◡<๑)۶
+    등본 400٩( ᐛ )و
+    2027٩(๑•̀o•́๑)و
+    260207 101-1204٩( ᐛ )و
+    5시 10분까지 (۶•̀ᴗ•́)۶10시에
     2027年 1月 一日`);
   passes(`
     등본 다시 발급해 주세요

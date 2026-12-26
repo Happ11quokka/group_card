@@ -2,15 +2,17 @@
 // papers or screens, keeps nothing and sends nothing: use it for anything a visitor writes.
 import { abuses } from './abuse';
 import { mails, phones, residents, type Span } from './contact';
-import { fold } from './fold';
+import { fold, type Folded } from './fold';
 
 export type Trouble = 'resident' | 'phone' | 'mail' | 'abuse';
 /** `from`..`to` are string indexes into the text that was passed in. */
 export interface Finding { kind: Trouble; from: number; to: number }
 
 export function inspect(text: string): Finding[] {
-  const f = fold(text), put = (kind: Trouble, spans: Span[]): Finding[] => spans.map(s => ({ kind, from: f.from[s.from], to: f.to[s.to - 1] }));
-  const all = [...put('resident', residents(f)), ...put('phone', phones(f)), ...put('mail', mails(f)), ...abuses(f).map(s => ({ kind: 'abuse' as const, ...s }))];
+  // Numbers are read twice: with the digits of a face that touches them kept apart, and without, or half a number in another script would hide the other half
+  const f = fold(text), g = fold(text, true), put = (f: Folded, kind: Trouble, spans: Span[]): Finding[] => spans.map(s => ({ kind, from: f.from[s.from], to: f.to[s.to - 1] }));
+  const numbers = (g.text === f.text ? [f] : [f, g]).flatMap(f => [...put(f, 'resident', residents(f)), ...put(f, 'phone', phones(f))]);
+  const all = [...numbers, ...put(f, 'mail', mails(f)), ...abuses(f).map(s => ({ kind: 'abuse' as const, ...s }))];
   // one mark per place: whatever overlaps is one finding, named after the more serious kind
   const found: Finding[] = [];
   for (const x of all.sort((a, b) => a.from - b.from)) {

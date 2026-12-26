@@ -15,7 +15,7 @@ import { Photos } from '../photo/photos';
 import { Reader } from '../read/reader';
 import { arrange, panelAt, project, roomForNames } from '../screen';
 import type { OwnLine } from '../shared/api';
-import { getLine, Refused } from '../shared/client';
+import { getLine, own, Refused } from '../shared/client';
 import { TextLayer } from '../textLayer';
 import { label, Ties } from '../tie';
 import { loadFaceArt } from '../wall/face';
@@ -119,6 +119,11 @@ async function start() {
     const all = lines.newest(i).map(f => f.sheet); if (!all.length) return PANELS[i].start;
     const px = camera.height / camera.nearHeight, taken = Math.max($('slip').offsetHeight, $('write').parentElement!.offsetHeight) + 20; return around(all, innerWidth / px - 1.2, (innerHeight - 2 * taken) / px - 1.2);
   };
+  /** Where one is or is going to, as `fly` takes it: the same place in front of the same picture, whatever becomes of the window. */
+  const here = (): (() => View) => {
+    if (camera.flying && aim) return aim; if (camera.wide > 0.98 && !camera.flying) return () => camera.wholeView(); const i = camera.panel; if (camera.far > 0.98 && !camera.flying) return () => camera.panelView(i);
+    const v = camera.goal, o = camera.screen.panels[i], [dx, dy, near] = [v.x - o.x, v.y - o.y, v.h / camera.nearHeight]; return () => { const o = camera.screen.panels[i]; return { x: o.x + dx, y: o.y + dy, h: near * camera.nearHeight }; };
+  };
   const approach: Scene['approach'] = (i, p, h, ms, slow) => { at = heading = i; const near = h / camera.nearHeight; fly(() => { const o = camera.screen.panels[i]; return { x: o.x + p.x, y: o.y + p.y, h: near * camera.nearHeight }; }, ms, slow); };
   /** Goes to a panel, if there is one of that number: in front of the whole picture, or close enough to read. */
   function goTo(i: number, close = false) {
@@ -136,7 +141,7 @@ async function start() {
   offerAgree(scene, reader, lines, scene.say, (id, text) => {
     lines.remove(id); if (target?.line.id === id) target = undefined; $('say').textContent = ''; counted(); stage.focus({ preventScroll: true }); tell(text); setTimeout(() => { if ($('notice-text').textContent === text) tell(''); }, 8000);
   });
-  const lamp = new Lamp(scene, litOf(lines), texts, reader, ms => fly(() => camera.wholeView(), ms, true)), ties = new Ties(scene, tiedOf(camera, lines, () => !writing.closed), reader);
+  const lamp = new Lamp(scene, litOf(lines), texts, reader, ms => fly(() => camera.wholeView(), ms, true), { here, fly }), ties = new Ties(scene, tiedOf(camera, lines, () => !writing.closed), reader);
   ties.lit = id => lamp.has(id); ties.onAnswer = id => { lamp.off(); reader.putBack(false); writing.answer(id); };
   lines.onShow = () => { ties.refresh(); lamp.gather(); };
   reader.onTake = () => { turn++; target = undefined; lamp.taken(); ties.taken(); tell(''); };
@@ -202,7 +207,12 @@ async function start() {
     reader.fly(lines.paper(f), from, ms, () => { if (!reader.ref) target = lines.at(line.id); tell(words, false, ...onward.ways(line.text)); });
   }
   $('again').onclick = async () => { $('again').hidden = true; $('notice-text').textContent = '글을 불러오고 있어요.'; const now = await gather().catch((e: unknown) => e); tell(''); await receive(now); };
-  addEventListener('pageshow', e => { if (e.persisted) writing.again(); });
+  // The browser may show this wall again just as it was left. An own line that was taken back on another page meanwhile does not hang here any more
+  addEventListener('pageshow', e => {
+    if (!e.persisted) return; writing.again(); const still = new Set(own().map(o => o.id)), gone = lines.all.map(f => f.line).filter(l => l.mine && !still.has(l.id)); if (!gone.length) return;
+    for (const { id } of gone) { if (reader.ref === id) stage.focus({ preventScroll: true }); lines.remove(id); if (target?.line.id === id) target = undefined; if (wanted().id === id) history.replaceState(history.state, '', wayTo(shown)); }
+    counted(); tell('');
+  });
   addEventListener('hashchange', async () => { if (Writing.asked) { reader.putBack(false); writing.open(); return; } const { id } = wanted(); if (!id) return; if (lines.at(id)) { reader.putBack(false); void visit(id); } else location.reload(); });
 
   attachGestures(stage, camera, () => { heading = undefined; turn++; lamp.taken(); ties.taken(); changed(); }, () => calm.on, p => {

@@ -67,7 +67,7 @@ test('nothing sticks out or lies on anything else, also with letters twice as la
 
 test('says on the wall itself whose it is, that nobody settles complaints here, and what made the pictures', async ({ page }) => {
   await open(page); const about = page.getByRole('dialog', { name: '작품 안내' }); await button(page, '작품 안내').click();
-  for (const words of ['개인이 만든 공모전 출품작이에요. 민원을 접수하는 곳이 아니에요.', '운영자가 확인한 글만 보여요.', '생성형 AI로 만들었어요.']) await expect(about).toContainText(words);
+  for (const words of ['개인이 만든 공모전 출품작이에요. 민원을 접수하는 곳이 아니에요.', '운영자가 확인한 글만 보여요. 확인 중인 내 글은 나에게만 보여요.', '생성형 AI로 만들었어요.']) await expect(about).toContainText(words);
   await expect(about.getByRole('link', { name: '글꼴과 라이선스 보기' })).toHaveAttribute('href', '/licenses.html'); await expect(about.getByRole('link', { name: '개인정보 안내' })).toHaveAttribute('href', '/privacy/');
   await about.getByRole('button', { name: '닫기' }).click(); await expect(about).toBeHidden(); await expect(button(page, '작품 안내')).toBeFocused();
 });
@@ -129,6 +129,8 @@ test.describe('with lines', () => {
     test.skip(isMobile, 'nothing here depends on the window'); test.setTimeout(240_000);
     const many = async (n: number, work: (i: number) => Promise<unknown>) => { for (let i = 0; i < n; i += 40) await Promise.all(Array.from({ length: Math.min(40, n - i) }, (_, k) => work(i + k))); };
     const state = async () => { const { lines, filling, screens, full } = await (await request.get('/api/state')).json(); return { lines, filling, screens, full }; }, about = (words: string) => page.getByText(words, { exact: true });
+    /** what hangs on the picture of this place, on the screen that is open */
+    const hangs = async (p: Page, slot: number, texts: string[]) => { await button(p, `${TITLES[SLOTS[slot][0]]} 그림으로 가기`).press('Enter'); await expect(notes(p)).toHaveText(texts); };
     const first = await shown(request, '첫 번째 병풍의 첫 글'), rest: { id: string }[] = []; await many(SLOTS.length - 1, async i => { rest.push(await write(request, `${i + 2}번째 글`)); });
     expect(await state()).toEqual({ lines: 1, filling: 1, screens: [1], full: [] });
 
@@ -136,12 +138,12 @@ test.describe('with lines', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/write/'); await page.getByRole('textbox', { name: /바꾸고 싶은 점/ }).fill('두 번째 병풍에서 기다려요'); await button(page, '붙이기').click(); await link(page, '그림에서 내 한 줄 보기').click();
     await expect(page).toHaveURL(/\/wall\/\?screen=2#/); await ready(page); await expect(about('2번째 병풍')).toBeVisible(); await expect(flag(page)).toHaveText('내 한 줄, 확인 중'); await expect(link(page, '지난 병풍')).toBeVisible(); const own = page.url();
     const other = await browser.newContext({ baseURL }), reader = await other.newPage();
-    for (const path of ['/wall/', '/wall/?screen=2']) { await open(reader, path); await expect(reader.locator('#count')).toHaveText('모두의 한 줄 1개가 붙어 있어요'); await expect(reader.locator('#screens')).toBeHidden(); }
+    for (const path of ['/wall/', '/wall/?screen=2']) { await open(reader, path); await expect(reader.locator('#count')).toHaveText('모두의 한 줄 1개가 붙어 있어요'); await expect(reader.locator('#screens')).toBeHidden(); await hangs(reader, 0, ['첫 번째 병풍의 첫 글']); }
     await reader.goto('/village/#gate'); await reader.locator('#village:not([aria-busy])').waitFor(); await expect(reader.getByText('바로 한 줄 쓰기')).toBeVisible(); await expect(reader.getByText('다 채운 병풍 보기')).toHaveCount(0);
 
     // something to read on both: the first one is still being filled, and each leads to the other
     const next = await shown(request, '두 번째 병풍의 글'); expect(next).toMatchObject({ screen: 2, slot: 1 }); expect(await state()).toEqual({ lines: 2, filling: 1, screens: [1, 2], full: [] });
-    await open(reader); await expect(reader.locator('#screens')).toHaveText('1번째 병풍다음 병풍'); await link(reader, '다음 병풍').click(); await expect(reader).toHaveURL('/wall/?screen=2'); await ready(reader); await expect(reader.locator('#screens')).toHaveText('지난 병풍2번째 병풍');
+    await open(reader); await expect(reader.locator('#screens')).toHaveText('1번째 병풍다음 병풍'); await hangs(reader, 0, ['첫 번째 병풍의 첫 글']); await link(reader, '다음 병풍').click(); await expect(reader).toHaveURL('/wall/?screen=2'); await ready(reader); await expect(reader.locator('#screens')).toHaveText('지난 병풍2번째 병풍'); await hangs(reader, 1, ['두 번째 병풍의 글']);
     await open(reader, `/wall/#${next.id}`); await expect(reader.locator('#screens')).toContainText('2번째 병풍'); await expect(flag(reader)).toBeInViewport({ ratio: 1 });          // an address without a number finds its screen
 
     // all approved: full, and the second one is the one to come to

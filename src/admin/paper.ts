@@ -18,7 +18,7 @@ const near = new IntersectionObserver(all => { for (const { target, isIntersecti
 export function looks(line: PublicLine): HTMLElement {
   const { color, adjective } = paperOf(line.paper), stuck = line.stickers.map(s => nameOf(s.kind)), box = document.createElement('div'), words = document.createElement('p'); box.className = 'looks'; words.className = 'about';
   if (!stuck.length && !line.mind && line.paper === 'yellow' && line.form === 'memo') { words.textContent = '노란 메모지에 글만 있어요.'; box.append(words); return box; }
-  words.textContent = `이렇게 보여요: ${adjective} ${formOf(line.form).name}${line.mind ? `, ${line.mind} 도장` : ''}${stuck.length ? `, 스티커 ${stuck.join(', ')}` : ''}`;
+  words.textContent = `이렇게 보여요: ${adjective} ${formOf(line.form).name}${line.mind ? `, ${line.mind} 도장` : ''}${stuck.length ? `, ${stuck.join(', ')} 스티커` : ''}`;
   const sheet = document.createElement('div'), skin = document.createElement('i'), high = tall(line.form), cell = planOf(line.form).sheet, draft: Draft = { ...line, topics: [], mind: MINDS.find(m => m.key === line.mind)?.key }; sheet.className = 'looks-paper'; sheet.ariaHidden = 'true'; skin.className = 'skin';
   sheet.style.cssText = `aspect-ratio:${1 / high};--paper:rgb(${color.map(v => Math.round(v * 255)).join(' ')});--sheet:${cell % 4 * 33.333}% ${Math.floor(cell / 4) * 100}%`; sheet.append(skin);
   let busy = false; paint.set(sheet, async () => {

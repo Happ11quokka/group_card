@@ -27,9 +27,15 @@ function plain(letter: string): string {
     .replace(/(?![0-9])\p{Nd}/gu, valueOf).replace(/[\u0370-\u058f]/g, c => TWINS.get(c) ?? c);
 }
 
-export function fold(source: string): Folded {
-  const out: Folded = { text: '', from: [], to: [] }; let at = 0;
+/**
+ * `apart`: a blank between a digit of another script and one of ours that it touches. Faces are made with such digits, and in 5678٩( ᐛ )و they do not
+ * belong to the number.
+ */
+export function fold(source: string, apart = false): Folded {
+  const out: Folded = { text: '', from: [], to: [] }; let at = 0, before: 'own' | 'strange' | undefined;
   for (const letter of letters(source)) {
+    const digit = /^\p{Nd}/u.test(letter) ? /^[0-9]/.test(letter.normalize('NFKC')) ? 'own' : 'strange' : undefined;
+    if (apart && digit && before && digit !== before) { out.text += ' '; out.from.push(at); out.to.push(at); } before = digit;
     for (const c of plain(letter).split('')) { out.text += c; out.from.push(at); out.to.push(at + letter.length); }
     at += letter.length;
   }

@@ -232,6 +232,13 @@ test('a phone that is turned on the way to a line still arrives there', async ({
   await expect.poll(async () => { const b = await flag(page).boundingBox(); return b ? Math.hypot(b.x + b.width / 2 - height / 2, b.y + b.height / 2 - width / 2) : 9999; }, { timeout: 8000 }).toBeLessThan(width * 0.15); await expect(page.locator('#status')).toHaveText('한 줄을 읽을 수 있는 거리예요.');
 });
 
+test('a phone that is turned while the light goes out comes back to where the topic was lit', async ({ page, request }) => {
+  const front = await shown(request, '주차장이 늘 모자라요 #주차'); await shown(request, '저도 #주차가 힘들어요'); await visit(page, front); await take(page); await page.emulateMedia({ reducedMotion: 'no-preference' }); await button(page, '#주차 이야기 모아 보기').click();
+  await button(page, '모두 보기').or(page.locator('#lamp-whole')).first().click(); await expect(page.locator('#status')).toContainText('여섯 그림이 모두 보여요', { timeout: 8000 }); await button(page, '원래대로').click(); await page.waitForTimeout(500);
+  const { width, height } = page.viewportSize()!; await page.setViewportSize({ width: height, height: width }); await expect(page.locator('#status')).toHaveText('한 줄을 읽을 수 있는 거리예요.');
+  await expect.poll(async () => { const b = await notes(page).filter({ hasText: front.text }).boundingBox(); return b ? Math.hypot(b.x + b.width / 2 - height / 2, b.y + b.height / 2 - width / 2) : 9999; }).toBeLessThan(width * 0.2);
+});
+
 test('emoji of every colour are written in ink', async ({ page, request }) => {
   // one after the other in the same place, and before them hardly anything
   const shot = async (text: string) => { const line = await shown(request, text); await visit(page, line); await page.evaluate(() => { document.getElementById('flags')!.style.display = 'none'; }); const picture = await settledShot(page); await decide(request, line.id, 'hidden'); return picture; };

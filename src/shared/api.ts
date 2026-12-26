@@ -88,7 +88,7 @@ export type Problem = 'text' | 'closed' | 'too-many' | 'missing' | 'not-allowed'
 export interface Failure { error: Problem; message: string; marks?: { from: number; to: number }[]; /** with `too-many`: seconds until there is room again */ wait?: number }
 
 /** `reports`: newest first, kept after the decision. `reported`: hidden by one of them, and the admin has not decided yet */
-export interface AdminLine extends OwnLine { reported: boolean; /** how many lines of the same device wait, this one too if it does */ alike: number; reports: { reason: Reason; at: number }[] }
+export interface AdminLine extends OwnLine { reported: boolean; /** the state of the line this one answers. The admin reads its words (`replyText`) whatever that is; nobody else does */ front?: Status; /** how many lines of the same device wait, this one too if it does */ alike: number; reports: { reason: Reason; at: number }[] }
 /** what the admin looks through: the lines of one state, or those that a report has hidden and that are not decided yet */
 export type Pile = Status | 'reported';
 /** newest first, as in `Page`; `waiting` and `reported`: how many of these are not looked at yet, whichever list this is */

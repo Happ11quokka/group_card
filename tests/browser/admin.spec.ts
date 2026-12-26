@@ -50,8 +50,8 @@ test('all that wait from one device go with one press, after one question; what 
   for (let i = 1; i <= 9; i++) expect((await send(request, { text: `광고 ${i}` }, { 'X-Device': device, 'X-Real-IP': somewhere() })).status()).toBe(201);
   const answer = await (await request.get('/api/admin/lines')).json(); expect(answer.lines.map((l: { alike: number }) => l.alike)).toEqual([...Array(9).fill(9), 1]); expect(JSON.stringify(answer)).not.toMatch(/hash|device/i);
   await enter(page); await expect(cards(page).filter({ hasText: '다른 사람의 글' }).getByRole('button')).toHaveCount(2);
-  const card = cards(page).filter({ hasText: '광고 5' }), all = card.getByRole('button', { name: '이 기기에서 온 확인할 글 9개 모두 숨기기' }); expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await all.click(); await expect(card).toContainText('9개를 모두 숨길까요?'); await expect(card.getByRole('button', { name: '그만두기' })).toBeFocused(); await card.getByRole('button', { name: '그만두기' }).click(); await expect(all).toBeFocused(); await expect(cards(page)).toHaveCount(10);
+  const card = cards(page).filter({ hasText: '광고 5' }), all = card.getByRole('button', { name: '이 글과 같은 기기에서 온 확인할 글 9개 모두 숨기기' }); expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await all.click(); await expect(card).toContainText('이 글과 같은 기기에서 온 확인할 글 9개를 모두 숨길까요?'); await expect(card.getByRole('button', { name: '그만두기' })).toBeFocused(); await card.getByRole('button', { name: '그만두기' }).click(); await expect(all).toBeFocused(); await expect(cards(page)).toHaveCount(10);
   await all.click(); await card.getByRole('button', { name: '네, 모두 숨길게요' }).click(); await expect(page.getByText('한 기기에서 온 글 9개를 숨겼어요.')).toBeVisible(); await expect(cards(page)).toHaveText([/다른 사람의 글/]); await expect(button(page, /^확인할 글/)).toHaveText('확인할 글 1');
   // what was decided before stays, and so does everybody else's
   expect((await (await request.get('/api/state')).json()).lines).toBe(1); await button(page, '가린 글').click(); await expect(cards(page)).toHaveCount(9);
@@ -61,7 +61,7 @@ test('all that wait from one device go with one press, after one question; what 
 test('before approving one sees the line it answers and the paper as others will see it', async ({ page, request }) => {
   const front = await shown(request, '창구 직원이 자꾸 바뀌어요'); await write(request, '글만 있는 글');
   await write(request, '맞아요, 그 사람 때문이에요', { replyTo: front.id, paper: 'blue', form: 'postcard', mind: '불편', stickers: [{ kind: 'tiger', x: 0.8, y: 0.75, size: 0.38, rot: 0.1 }, { kind: 'emoji:🔥', x: 0.5, y: 0.8, size: 0.2, rot: 0 }] }); await enter(page);
-  const card = cards(page).filter({ hasText: '맞아요' }), paper = card.locator('.looks-paper'); await expect(card).toContainText('‘창구 직원이 자꾸 바뀌어요’에 이어 쓴 글이에요.'); await expect(card).toContainText('이렇게 보여요: 파란 엽서, 불편 도장, 스티커 호랑이, 불꽃');
+  const card = cards(page).filter({ hasText: '맞아요' }), paper = card.locator('.looks-paper'); await expect(card).toContainText('‘창구 직원이 자꾸 바뀌어요’에 이어 쓴 글이에요.'); await expect(card).toContainText('이렇게 보여요: 파란 엽서, 불편 도장, 호랑이, 불꽃 스티커');
   await paper.scrollIntoViewIfNeeded(); await expect(card.locator('.looks[data-painted]')).toBeVisible(); await expect(cards(page).filter({ hasText: '글만 있는' })).toContainText('노란 메모지에 글만 있어요.');
   // blue paper on the left above, a tiger that is not blue on the right below
   const whole = readPng(await paper.screenshot()), shot = shrink(whole, { x: 0, y: 0, width: whole.width, height: whole.height }, 16, 11), at = (x: number, y: number) => [0, 1, 2].map(k => shot.rgb[(y * 16 + x) * 3 + k]); expect(at(1, 7)[2]).toBeGreaterThan(at(1, 7)[0] + 0.15); expect(colorGap({ width: 1, height: 1, rgb: Float32Array.from(at(12, 8)) }, { width: 1, height: 1, rgb: Float32Array.from(at(1, 7)) })).toBeGreaterThan(0.15);
@@ -70,4 +70,7 @@ test('before approving one sees the line it answers and the paper as others will
   // and in the easy list everybody reads what it answers, until that one is hidden
   await signIn(request); await decide(request, (await (await request.get('/api/admin/lines')).json()).lines[0].id, 'shown'); await page.goto('/write/'); const all = page.getByRole('list', { name: '모두의 한 줄' }).getByRole('listitem').filter({ hasText: '맞아요' }); await expect(all).toContainText('‘창구 직원이 자꾸 바뀌어요’에 이어 쓴 글이에요.');
   await decide(request, front.id, 'hidden'); await page.reload(); await expect(all).toHaveCount(1); await expect(all).not.toContainText('이어 쓴');
+  // the admin still knows what it was said to, and that nobody else can read that now; the public answers have none of it
+  await page.goto('/admin/'); await button(page, '보이는 글').click(); await expect(card).toContainText('‘창구 직원이 자꾸 바뀌어요’에 이어 쓴 글이에요.'); await expect(card).toContainText('앞글은 지금 가려져 있어요.');
+  for (const path of ['/api/lines', '/api/screens/1']) { const said = await (await request.get(path)).text(); expect(said, path).toContain('그 사람 때문'); expect(said, path).not.toMatch(/자꾸 바뀌어요|replyText|"front"/); }
 });

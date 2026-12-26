@@ -16,7 +16,7 @@ function button(text: string, press: () => void) { const b = document.createElem
 
 export class Mine {
   private all = el('mine'); private box = el('mine-lines'); private more = el<HTMLButtonElement>('mine-more'); private note = el('mine-note'); private retry = el<HTMLButtonElement>('mine-retry');
-  private lines: OwnLine[] = []; private room = FEW;
+  lines: OwnLine[] = []; private room = FEW;
 
   /** `gone`: a line was taken back. `found`: this one had been sent and its answer lost, but it is there; true: whoever is told has said so */
   constructor(private gone: (line: OwnLine) => void, private found: (line: OwnLine) => boolean) {
@@ -30,14 +30,15 @@ export class Mine {
   /** Somebody comes from the wall to see the own lines. */
   arrive() { if (this.all.hidden) return; this.all.scrollIntoView(); el('mine-title').focus({ preventScroll: true }); }
 
-  /** Asks the server for all of them. */
-  async look() {
-    if (!own().length && !unanswered()) return;
+  /** Asks the server for all of them. true: these are the ones there are */
+  async look(): Promise<boolean> {
+    if (!own().length && !unanswered()) { if (this.lines.length) { this.lines = []; this.draw(); this.all.hidden = true; } return true; }
     try {
       const { lines, found } = await getMine(), ids = new Set(lines.map(l => l.id)), still = new Set(own().map(o => o.id));
       this.lines = [...this.lines.filter(l => still.has(l.id) && !ids.has(l.id)), ...lines]; this.retry.hidden = true; this.say(''); this.draw();
       if (found.filter(line => !this.found(line)).length) this.say('앞에서 보낸 글도 잘 붙어 있어요. 필요 없으면 지울 수 있어요.');
-    } catch (e) { if (!(e instanceof Refused)) throw e; this.say('내가 쓴 글을 불러오지 못했어요.'); this.retry.hidden = false; }
+      return true;
+    } catch (e) { if (!(e instanceof Refused)) throw e; this.say('내가 쓴 글을 불러오지 못했어요.'); this.retry.hidden = false; return false; }
   }
 
   private say(text: string) { if (text) this.all.hidden = false; this.note.textContent = text; }

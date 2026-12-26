@@ -1,6 +1,6 @@
 // The easy page: write one line, see what became of it, and read what everybody can read. No 3D here.
 import { CLOSED, type OwnLine, type Status } from '../shared/api';
-import { getState, keepUnsent, remembers, unanswered } from '../shared/client';
+import { getState, keepUnsent, remembers, unanswered, unsent } from '../shared/client';
 import { proposal, proposalNotes, whatItDoes } from '../propose';
 import { All } from './all';
 import { wayToPicture } from './card';
@@ -26,15 +26,22 @@ const form = new Form((line, kept) => {
   el('done').focus({ preventScroll: true }); el('done').scrollIntoView({ block: 'nearest' }); if (lost) void mine.look();
 });
 const all = new All(state), mine = new Mine(line => {
-  all.drop(line.id); if (line.id === up?.id) { form.clear(); show(undefined); void state.then(close); }
+  all.drop(line.id); if (line.id === up?.id) { next(); void state.then(close); }
 }, line => {
   if (!form.holds(line)) return false;
   // the words in the box are up already: said here too
   const here = el('write').contains(document.activeElement); keepUnsent({ text: '' }); show(line); if (here) el('done').focus({ preventScroll: true }); return true;
 });
-el('again').onclick = () => { form.clear(); show(undefined); form.focus(); };
+/** Back to the paper: an empty one, unless something newer has been begun elsewhere meanwhile. */
+function next() { if (remembers() && unsent().text) form.again(); else form.clear(); show(undefined); }
+el('again').onclick = () => { next(); form.focus(); };
 
 function close(now: Awaited<typeof state>) { if (now?.closed) { el('closed').textContent = CLOSED[now.closed]; form.close(); el('again').hidden = true; } }
 el('unkept').hidden = remembers(); void state.then(close); void mine.look().then(() => { if (location.hash === '#mine') mine.arrive(); });
 // The browser may show this page again just as it was left. What was written or put up at the desk of the wall meanwhile counts more than what stands here.
-addEventListener('pageshow', e => { if (!e.persisted) return; form.again(); void mine.look(); });
+addEventListener('pageshow', async e => {
+  if (!e.persisted) return; if (up && remembers() && unsent().text) { next(); void state.then(close); } else form.again();
+  const before = mine.lines; if (!await mine.look()) return; for (const { id } of before) if (!mine.lines.some(l => l.id === id)) all.drop(id);
+  // and what is said about the line that is up has to be true of it now
+  const now = mine.lines.find(l => l.id === up?.id); if (up && !now) { next(); void state.then(close); } else if (now && now.status !== up?.status) show(now);
+});
