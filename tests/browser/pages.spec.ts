@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './test';
 
 /** Pages without 3D: they load none of its code. A new page goes into one of the two lists. */
-const FLAT = ['/', '/write/', '/village/', '/admin/', '/nowhere/'], DEEP = ['/demo/'];
+const FLAT = ['/', '/write/', '/village/', '/admin/', '/privacy/', '/nowhere/'], DEEP = ['/demo/'];
 const THREE = /WebGLRenderer|onnx/;
 
 /** Opens a page and gives all it asked for, with what came. */

@@ -15,11 +15,14 @@
 <body>
   <main class="sheet wide">
     <h1>바로 한 줄 쓰기</h1>
+    <p class="closed" id="closed" role="status"></p>
     <form id="write" novalidate>
       <ul class="care" id="care">
         <li>누구나 볼 수 있어요.</li>
         <li>이름과 연락처는 적지 마세요.</li>
       </ul>
+      <!-- not below the button: the form goes away when a line is up, and the second half of a double click would land on it -->
+      <p class="guide"><a href="/privacy/">무엇을 저장하고 어떻게 지우나요?</a></p>
       <label for="text">관공서 일에서 바꾸고 싶은 점은 무엇인가요?</label>
       <div class="paper">
         <div class="marks" id="marks" aria-hidden="true"></div>
