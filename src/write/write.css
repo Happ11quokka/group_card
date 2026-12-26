@@ -1,5 +1,6 @@
 /* The easy page, and what it shares with the admin's: a wider sheet, a text box, buttons and cards. */
 @import '../plain.css';
+@import '../propose.css';
 
 body { place-items: start center; }
 .sheet.wide { max-width: 40rem; }
@@ -49,6 +50,7 @@ fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; } legend { pad
 .to-picture { display: inline-grid; place-items: center start; min-height: 2.75rem; color: var(--brick); font-size: 1.0625rem; text-underline-offset: 4px; }
 #see .to-picture { display: grid; place-items: center; min-height: 3.75rem; padding: .5rem 1rem; background: var(--brick); color: #fff6e6; font-size: 1.25rem; text-align: center; text-decoration: none; box-shadow: 0 3px 8px #3a24184d; }
 
+.sheet .guide { margin-top: .25rem; } .guide a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-size: 1.0625rem; text-underline-offset: 4px; }
 /* looking for lines */
 .find { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; } .find input { flex: 1 1 9rem; width: 100%; min-width: 0; min-height: 3rem; padding: .5rem 1rem; border: 0; border-radius: 0; appearance: none; background: #fffaf0; color: inherit; font: inherit; box-shadow: 0 0 0 2px #2a242899 inset; }
 .find input::placeholder { color: #5b5055; opacity: 1; }

@@ -13,7 +13,12 @@ export interface Config {
   adminPassword?: string;
   /** the browser gives cookies back over https only */
   secure: boolean;
+  /** what the server starts with; the admin can change the end while it runs (writing.ts) */
   season: Season;
+  /** For /privacy/: the mail address of the maker, and where the database is, in Korean. Without both no lines are taken. */
+  contact?: string; storedIn?: string;
+  /** the header in which the proxy in front of the server says who is asking; without it the connection itself says so */
+  addressHeader?: string;
 }
 
 export class Misconfigured extends Error {
@@ -48,6 +53,14 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const from = time('OPEN_FROM'), until = time('OPEN_UNTIL', UNTIL)!;
   if (from !== undefined && from >= until) wrong.push('OPEN_FROM이 OPEN_UNTIL보다 늦어요.');
 
+  // written on a page for everybody, so a slip of the pen would cost the only way to reach the maker
+  const contact = given('CONTACT'); if (contact && !/^[^\s@<>"?&]+@[^\s@<>"?&]+\.[^\s@<>"?&]+$/.test(contact)) wrong.push('CONTACT가 메일 주소가 아니에요. name@example.com 처럼 주소만 적어 주세요.');
+  // Railway writes X-Real-IP itself and drops what a visitor sent under that name; on its private network, or on another host, anybody can
+  // forge it. So it counts only there, unless ADDRESS_HEADER says otherwise.
+  const addressHeader = given('ADDRESS_HEADER') ?? (given('RAILWAY_PROJECT_ID') && 'X-Real-IP');
+  if (addressHeader && !/^[\w-]+$/.test(addressHeader)) wrong.push('ADDRESS_HEADER가 헤더 이름이 아니에요.');
+
   if (wrong.length) throw new Misconfigured(wrong);
-  return { port, host: given('HOST'), database: url ? { url } : { folder: given('DATABASE_FOLDER') }, secret, adminPassword: given('ADMIN_PASSWORD'), secure: !trying, season: { from, until } };
+  return { port, host: given('HOST'), database: url ? { url } : { folder: given('DATABASE_FOLDER') }, secret, adminPassword: given('ADMIN_PASSWORD'), secure: !trying,
+    season: { from, until }, contact, storedIn: given('STORED_IN'), addressHeader };
 }

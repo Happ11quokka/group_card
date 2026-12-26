@@ -21,6 +21,8 @@
         <li>누구나 볼 수 있어요.</li>
         <li>이름과 연락처는 적지 마세요.</li>
       </ul>
+      <!-- not below the button: the form goes away when a line is up, and the second half of a double click would land on it -->
+      <p class="guide"><a href="/privacy/">무엇을 저장하고 어떻게 지우나요?</a></p>
       <label for="text">관공서 일에서 바꾸고 싶은 점은 무엇인가요?</label>
       <div class="paper">
         <div class="marks" id="marks" aria-hidden="true"></div>
@@ -47,11 +49,13 @@
       <p id="see"></p>
       <p id="done-kept"></p>
       <button type="button" class="wide" id="again">한 줄 더 쓰기</button>
+      <div class="onward" id="done-propose"></div>
     </section>
     <section id="mine" aria-labelledby="mine-title" hidden>
       <h2 id="mine-title" tabindex="-1">내가 쓴 한 줄</h2>
       <p id="mine-note" role="status"></p>
       <button type="button" class="wide" id="mine-retry" hidden>내 글 다시 불러오기</button>
+      <div class="onward" id="mine-propose"></div>
       <ul class="cards" id="mine-lines" aria-labelledby="mine-title"></ul>
       <button type="button" class="wide" id="mine-more" hidden>내 글 더 보기</button>
     </section>
@@ -81,6 +85,8 @@
     </section>
     <nav aria-label="어디로 갈까요">
       <a href="/wall/">함께 쓰는 병풍 보기</a>
+      <a href="/changes/">의견을 내서 바뀐 일 보기</a>
+      <a class="small" href="/privacy/">개인정보 안내</a>
       <a class="small" href="/">처음으로</a>
     </nav>
     <p class="note">공모전에 내려고 개인이 만든 페이지예요. 민원을 접수하는 곳이 아니에요.</p>

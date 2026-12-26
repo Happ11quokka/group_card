@@ -6,15 +6,17 @@ import type { Mine, ScreenLines, State } from '../src/shared/api';
 import { wrongWith } from '../src/shared/check';
 import { admin } from './admin';
 import type { Config } from './config';
+import type { Counts } from './counts';
 import type { Db } from './db';
 import { HEADERS } from './headers';
 import { isId, isNumber, jsonOf, keys, newLine, search } from './incoming';
 import { Nowhere, openLines, PER_SCREEN } from './lines';
 import { pages } from './pages';
-import { mayWrite, season } from './permit';
+import { mayWrite } from './permit';
 import { refuse } from './refuse';
+import { openWriting } from './writing';
 
-export interface Parts { db: Db; config: Config }
+export interface Parts { db: Db; config: Config; counts: Counts }
 
 /** how many lines a list gives at once, without being asked for a number, and at most */
 const PAGE = 20, LARGEST_PAGE = 50;
@@ -25,15 +27,17 @@ function tell(c: Context, e: unknown) {
   console.error(c.req.method, c.req.path, severity ? `database ${code}` : code ?? name, (stack ?? '').split('\n').filter(l => /^\s+at /.test(l)).slice(0, 6).join('\n'));
 }
 
-export function api({ db, config }: Parts) {
-  const app = new Hono().basePath('/api'), lines = openLines(db, config.secret);
+export function api({ db, config, counts }: Parts) {
+  const app = new Hono().basePath('/api'), lines = openLines(db, config.secret), writing = openWriting(db, config);
   app.use(async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); });
   app.use(bodyLimit({ maxSize: 32 * 1024, onError: c => refuse(c, { error: 'invalid', message: '보낸 내용이 너무 길어요.' }) }));
 
   /** for the host: this server is up and reaches its database */
   app.get('/health', async c => { await db.query('select 1'); return c.json({ ok: true }); });
 
-  app.get('/state', async c => c.json<State>({ ...season(config.season), ...config.season, lines: await lines.shown(), screens: await lines.screens(), perScreen: PER_SCREEN }));
+  app.get('/state', async c => {
+    const { paused, why, ...now } = await writing.now(); return c.json<State>({ ...now, lines: await lines.shown(), screens: await lines.screens(), perScreen: PER_SCREEN });
+  });
 
   app.get('/lines', async c => {
     const limit = Number(c.req.query('limit') ?? PAGE); if (!Number.isInteger(limit) || limit < 1) return refuse(c, { error: 'invalid', message: '글을 몇 개씩 볼지 알 수 없어요.' });
@@ -58,9 +62,13 @@ export function api({ db, config }: Parts) {
     if (!line || !isNumber(device)) return refuse(c, { error: 'invalid', message: '글을 받지 못했어요. 페이지를 새로 열고 다시 해 주세요.' });
     // sent again because the answer got lost: it is there already, whatever has changed since
     const taken = await lines.taken(line.key); if (taken) return c.json(taken);
-    const no = await mayWrite(c, config); if (no) return refuse(c, no);
-    const wrong = wrongWith(line.text, line.form); if (wrong) return refuse(c, { error: 'text', message: wrong.message, marks: wrong.marks });
-    const added = await lines.add(line, device); return c.json(added.line, added.fresh ? 201 : 200);
+    const may = await mayWrite(c, line, device, { config, counts, writing }); if ('error' in may) return refuse(c, may);
+    let fresh = false;
+    try {
+      const wrong = wrongWith(line.text, line.form); if (wrong) return refuse(c, { error: 'text', message: wrong.message, marks: wrong.marks });
+      if (await lines.repeats(line, device)) return refuse(c, { error: 'too-many', message: '이미 붙인 글과 똑같아요. 다른 이야기를 적어 주세요.' });
+      const added = await lines.add(line, device); fresh = added.fresh; return c.json(added.line, fresh ? 201 : 200);
+    } finally { if (!fresh) may.undo(); }
   });
 
   // a full one has many hundred lines
@@ -69,7 +77,7 @@ export function api({ db, config }: Parts) {
     return c.json<ScreenLines>({ screen, lines: await lines.screen(screen) });
   });
 
-  app.route('/admin', admin(config, lines));
+  app.route('/admin', admin({ config, counts, lines, writing }));
 
   app.all('*', c => refuse(c, { error: 'missing', message: '찾는 것이 없어요.' }));
   app.onError((e, c) => {
