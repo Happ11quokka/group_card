@@ -10,7 +10,7 @@ body { min-height: 100vh; min-height: 100svh; display: grid; place-items: center
 .sheet nav { display: grid; gap: .75rem; margin-top: 1.75rem; }
 .sheet nav a { display: grid; place-items: center; min-height: 3.25rem; padding: .5rem 1rem; text-align: center; color: inherit; text-decoration: none; box-shadow: 0 0 0 2px #2a242899 inset; }
 .sheet nav a.main { min-height: 4.75rem; font-size: 1.5rem; background: var(--brick); color: #fff6e6; box-shadow: 0 3px 8px #3a24184d; }
-.sheet nav a.small { justify-self: center; min-height: 2.75rem; font-size: 1.0625rem; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; }
+.sheet nav a.small { justify-self: center; min-height: 2.875rem; font-size: 1.0625rem; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; }
 .sheet nav a:hover { filter: brightness(1.06); } .sheet nav a:not(.main):hover { color: var(--brick); }
 .sheet a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .sheet .note { margin-top: 1.25rem; font-size: 1.0625rem; }
