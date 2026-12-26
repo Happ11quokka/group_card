@@ -127,6 +127,14 @@ test('a decorated postcard with 120 letters hangs on the wall and is the same af
   expect(colorGap(shrink(wall.p, wall.b, 24, 16), shrink(again.p, again.b, 24, 16))).toBeLessThan(0.03);
 });
 
+test('the seal on the desk is the whole mood seal', async ({ page }) => {
+  await desk(page); const p = await look(page), b = (await page.locator('#seal').boundingBox())!;
+  const red = (x: number, y: number) => { const i = (Math.round(b.y + b.height * y) * p.width + Math.round(b.x + b.width * x)) * 3; return p.rgb[i] - p.rgb[i + 1] > 0.35; };
+  // a square stone: red up to its four corners
+  let corners = 0; for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if ([0.08, 0.11, 0.14].some(d => red(cx ? 1 - d : d, cy ? 1 - d : d))) corners++;
+  expect(corners).toBe(4);
+});
+
 test('changing between memo and postcard keeps words and pieces', async ({ page }) => {
   await desk(page, { words: '가'.repeat(60), postcard: true }); await button(page, '붉은 양').click();
   await button(page, /종이$/).click(); await button(page, /^메모지/).click();
