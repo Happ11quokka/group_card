@@ -11,7 +11,7 @@ type P = { x: number; y: number };
 /** Desk with a written paper, drawer with the pieces open. */
 async function desk(page: Page, { words = '올해는 한 번에 통과!', paper = '하양', postcard = false, calm = true } = {}) {
   if (calm) await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/'); await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click();
+  await page.goto('/demo/'); await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click();
   if (postcard) await button(page, /^엽서/).click();
   await button(page, paper).click(); await text(page).fill(words); await button(page, /꾸미기$/).click();
 }
@@ -143,7 +143,7 @@ test('changing between memo and postcard keeps words and pieces', async ({ page 
 });
 
 test('the examples on the wall carry stickers as well', async ({ page }) => {
-  await page.goto('/'); await expect(button(page, '한 줄 남기기')).toBeVisible();
+  await page.goto('/demo/'); await expect(button(page, '한 줄 남기기')).toBeVisible();
   const kinds = await page.locator('#notes li[data-sticker]').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.sticker));
   expect(kinds.length).toBeGreaterThan(60); expect(new Set(kinds).size).toBe(24);
 });

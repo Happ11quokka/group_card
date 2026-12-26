@@ -13,7 +13,7 @@ const live = (page: Page) => page.locator('#say');
 /** From the whole screen; less movement, unless the movement itself is looked at. */
 async function whole(page: Page, calm = true) {
   if (calm) await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/'); await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
+  await page.goto('/demo/'); await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
   await expect(page.getByRole('status')).toHaveText(/^여섯 폭 병풍이 모두 보여요/); await expect(button(page, '축소')).toBeDisabled();
 }
 const middle = async (page: Page, topic: string) => { const b = (await hanging(page, topic).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height * 0.8 }; };
@@ -110,7 +110,7 @@ test('a line goes on where the others stopped, stays after a reload and can be t
 });
 
 test('choosing the scroll at the desk leads to the same place, with the words already written', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/demo/');
   await button(page, '한 줄 남기기').click(); await button(page, /^제안/).click();
   await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill(MINE);
   await button(page, /꾸미기$/).click(); await button(page, '복주머니').click();
@@ -148,7 +148,7 @@ test('works with the keyboard alone', async ({ page }) => {
 });
 
 test('those who read notes find the rolls with one touch', async ({ page, isMobile }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/demo/');
   const way = button(page, '두루마리 네 개 보러 가기'), b = (await way.boundingBox())!;
   // it hangs from the upper edge and touches neither the title nor the buttons
   expect(b.y).toBeLessThan(5); expect(b.y + b.height).toBeLessThan(140);

@@ -6,7 +6,7 @@ const alert = (page: Page) => page.getByRole('alert');
 const marked = (page: Page) => page.locator('#own-paper mark');
 
 async function write(page: Page, words: string, paper = '노랑') {
-  await page.goto('/'); await button(page, '한 줄 남기기').click();
+  await page.goto('/demo/'); await button(page, '한 줄 남기기').click();
   await button(page, /^불편/).click(); await expect(button(page, '불편 낙관. 바꾸기')).toBeVisible();
   await button(page, paper).click(); await text(page).fill(words);
   await button(page, '벽으로 가져가기').click();

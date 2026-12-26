@@ -14,7 +14,7 @@ async function visit(page: Page, { agent, sheet }: { agent?: string; sheet: bool
     const { toBlob } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.toBlob = function (...a) { w.made++; toBlob.apply(this, a); };
     Object.assign(navigator, { canShare: () => sheet, share: async (d: ShareData) => { w.sent.push(...d.files!); } });
   }, [LINES, agent, sheet] as const);
-  await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor();
+  await page.goto('/demo/'); await page.locator('#app[data-panels=ready]').waitFor();
 }
 const made = (page: Page) => page.evaluate(() => (window as unknown as { made: number }).made);
 const image = (page: Page) => page.getByRole('img', { name: /한 줄로 그리는 새해\. ‘/ });

@@ -16,9 +16,12 @@ const box = async (page: Page): Promise<Box> => (await picture(page).boundingBox
 /** These tests are about the still paintings; the moving ones are in reveal.spec.ts. */
 async function open(page: Page) {
   await page.route('**/motion/*', r => r.abort());
-  await page.goto('/');
+  await page.goto('/demo/');
   await expect(status(page)).toHaveText('한 줄을 읽을 수 있는 거리예요.');
 }
+
+/** The wall is there. The button alone would not do: before the style sheet has come it counts as visible already. */
+async function up(page: Page) { await expect(page.locator('#app')).not.toHaveAttribute('aria-busy', { timeout: 25_000 }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible(); }
 
 /** Notes completely on screen and not under the title or the buttons. */
 const notesInView = (page: Page) => page.getByRole('list', { name: /벽에 붙은 한 줄/ }).evaluate(list => {
@@ -278,7 +281,7 @@ test('loads nothing from other servers', async ({ page, baseURL }) => {
 
 test('a picture that does not come at first is asked for again; one that stays away is left out, and what one has written stays', async ({ page }) => {
   let asked = 0; await page.route('**/art/panel-sheep.webp', r => asked++ ? r.continue() : r.abort()); await page.route('**/art/panel-maehwa.webp', r => r.abort());
-  await page.goto('/'); await page.getByRole('button', { name: '한 줄 남기기' }).click();
+  await page.goto('/demo/'); await page.getByRole('button', { name: '한 줄 남기기' }).click();
   const words = page.getByRole('textbox', { name: '한 줄 쓰기' }); await words.fill('기다림이 짧은 새해');
   await expect(page.locator('#app')).toHaveAttribute('data-panels', 'ready', { timeout: 30_000 }); expect(asked).toBe(2);
   await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); await expect(words).toHaveValue('기다림이 짧은 새해');
@@ -295,18 +298,18 @@ test('a picture that does not come at first is asked for again; one that stays a
 
 test('without one of its fonts the page works all the same', async ({ page }) => {
   let asked = 0; await page.route('**/*nanum-pen-script-korean*', r => { asked++; return r.abort(); });
-  await page.goto('/'); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible(); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); expect(asked).toBeGreaterThan(0);
+  await page.goto('/demo/'); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible(); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); expect(asked).toBeGreaterThan(0);
   expect((await notesInView(page)).length).toBeGreaterThan(8);
 });
 
 test('a font that never answers does not hold the page up', async ({ page }) => {
   await page.route('**/*nanum-pen-script-korean*', () => { /* never answers */ });
-  await page.goto('/', { waitUntil: 'commit' }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible({ timeout: 25_000 }); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden();
+  await page.goto('/demo/', { waitUntil: 'commit' }); await up(page); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden();
 });
 
 test('a font that is only slow is waited for, because the papers are written once', async ({ page }) => {
   await page.route('**/*nanum-pen-script-korean*', async r => { await new Promise(done => setTimeout(done, 8000)); await r.continue(); });
-  await page.goto('/', { waitUntil: 'commit' }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible({ timeout: 25_000 });
+  await page.goto('/demo/', { waitUntil: 'commit' }); await up(page);
   expect(await page.evaluate(() => [...document.fonts].filter(f => f.family.includes('Nanum Pen') && f.status === 'loading').length)).toBe(0);
   expect(await page.evaluate(() => [...document.fonts].filter(f => f.family.includes('Nanum Pen') && f.status === 'loaded').length)).toBeGreaterThan(0);
 });

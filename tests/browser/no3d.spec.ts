@@ -3,7 +3,7 @@ import { expect, test } from './test';
 test.use({ launchOptions: { args: ['--disable-3d-apis'] } });
 
 test('explains itself and still shows the picture and the lines when 3D is not available', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/demo/');
   await expect(page.getByRole('heading', { name: '이 기기에서는 3D 벽을 볼 수 없어요' })).toBeInViewport();
   await expect(page.getByText('다른 기기로 열어 보세요')).toBeVisible();
   await expect(page.getByRole('img', { name: /까치.*호랑이/ })).toBeVisible();
@@ -12,4 +12,9 @@ test('explains itself and still shows the picture and the lines when 3D is not a
   await expect(page.getByRole('heading', { name: '땅 두루마리, 창구 방문' })).toBeVisible();
   await expect(page.getByText('그림과 예시 글은 생성형 AI로 만들었어요')).toBeVisible(); await expect(page.getByRole('link', { name: /라이선스/ })).toHaveAttribute('href', '/licenses.html');
   await expect(page.getByRole('button', { name: '다시 열기' })).toBeVisible();
+});
+
+test('the demo still says that it is one and leads to the real thing', async ({ page }) => {
+  await page.goto('/demo/'); const heading = page.getByRole('heading', { name: '이 기기에서는 3D 벽을 볼 수 없어요' }), real = page.getByRole('link', { name: '실제로 참여하기' });
+  const [a, b] = [(await heading.boundingBox())!, (await real.boundingBox())!]; expect(b.y + b.height).toBeLessThanOrEqual(a.y); await real.click(); await expect(page).toHaveURL('/write/');
 });
