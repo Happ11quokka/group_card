@@ -11,7 +11,8 @@ export const PRINT_SHAPE = 420 / 512;
 export const INK = { indigo: '#1c3478', white: '#fdf0d8' };
 export const isDark = (s: Sheet) => luminance(s.color) < 0.46;
 
-export interface Print { x: number; y: number; w: number; rot: number }
+/** `lit`: its sheet is one of those that shine */
+export interface Print { x: number; y: number; w: number; rot: number; lit?: boolean }
 
 /** Where on its sheet a print goes: fully visible, off the writing as far as possible, best at the lower right. Pure. */
 export function printPlace(sheets: Sheet[], note: Note): Print {
@@ -42,7 +43,7 @@ export class Prints {
     const g = new InstancedBufferGeometry(), quad = new PlaneGeometry(1, 1);
     g.index = quad.index; g.setAttribute('position', quad.getAttribute('position')); g.setAttribute('uv', quad.getAttribute('uv')); g.instanceCount = prints.length;
     g.setAttribute('iPlace', new InstancedBufferAttribute(new Float32Array(prints.flatMap(({ print: p }) => [p.x, p.y, p.w, p.rot])), 4));
-    g.setAttribute('iSheet', new InstancedBufferAttribute(new Float32Array(prints.flatMap(({ sheet: s }) => [s.x, s.y, isDark(s) ? 1 : 0])), 3));
+    g.setAttribute('iSheet', new InstancedBufferAttribute(new Float32Array(prints.flatMap(({ sheet: s, print: p }) => [s.x, s.y, (isDark(s) ? 1 : 0) + (p.lit ? 2 : 0)])), 3));
     g.setAttribute('iTint', new InstancedBufferAttribute(new Float32Array(prints.flatMap(({ sheet: s }) => s.color)), 3));
     const { group, uniforms } = this.wall.panels[panel], ink = (c: string) => new Color().setStyle(c, NoColorSpace);
     const mesh = this.meshes[panel] = new Mesh(g, new ShaderMaterial({

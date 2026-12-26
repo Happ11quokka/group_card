@@ -22,14 +22,21 @@ export interface Paper {
   write(on: HTMLElement, w: number, h: number): void;
   /** takes the drawn paper off the wall (true) or shows it again */
   off(gone: boolean): void;
+  /** the topics on the paper of this size, to be touched there */
+  tags?(w: number, h: number): Tag[];
 }
 
+/** A topic on the paper in the hand, in CSS pixels. With a `font` it is written there as well, otherwise it already is. */
+export interface Tag { topic: string; x: number; y: number; w: number; h: number; font?: string }
+/** What an `Offer` may add to: the paper itself, slips that lead to other papers, the row of buttons. */
+export interface InHand { sheet: HTMLElement; links: HTMLElement; row: HTMLElement }
+
 /** Adds something to a paper that has just been taken, usually buttons for the row below it. #13 adds its own here. */
-export type Offer = (paper: Paper, held: { sheet: HTMLElement; row: HTMLElement }) => void;
+export type Offer = (paper: Paper, held: InHand) => void;
 
 const HTML = `
   <p class="visually-hidden" id="hand-text"></p>
-  <div class="hand-foot"><p class="hand-note" id="hand-note"></p><div class="hand-row" id="hand-row"></div></div>`;
+  <div class="hand-foot"><p class="hand-note" id="hand-note"></p><div class="hand-links" id="hand-links"></div><div class="hand-row" id="hand-row"></div></div>`;
 const LEAVE = 520, RETURN = 400, FALL = 620;
 const css = (c: Rgb) => `rgb(${c.map(v => Math.round(v * 255)).join(' ')})`;
 /** quick at the wall, gentle in the hand; the same curve backwards lands on the wall with a small slap */
@@ -40,16 +47,24 @@ class Held {
   box = document.createElement('div'); sheet = document.createElement('div');
   w = 1; h = 1; t = 0; goal: 'hand' | 'wall' | 'floor' = 'hand'; fallen = 0;
   /** where a finger has pulled it, and how it leans */
+  /** middle of its upper edge on the screen */
+  top = { x: 0, y: 0 };
   pull = { x: 0, y: 0 }; lean = { x: 0, y: 0 }; leanTo = { x: 0, y: 0 }; gripped = false; then?: () => void;
-  constructor(readonly paper: Paper) {
-    this.box.className = 'held'; this.box.setAttribute('aria-hidden', 'true');
+  constructor(readonly paper: Paper, private onTopic: (topic: string) => void) {
+    this.box.className = 'held';
     this.sheet.className = `held-sheet${paper.dark ? ' dark' : ''}`; this.box.append(this.sheet);
   }
   write() {
     const { paper: p, sheet } = this, skin = document.createElement('i'), words = document.createElement('div');
     skin.className = 'skin'; skin.style.cssText = `--paper:${css(p.color)};--sheet:${p.sheet % 4 * 33.333}% ${Math.floor(p.sheet / 4) * 100}%`;
-    words.className = 'held-words'; p.write(words, this.w, this.h);
-    sheet.querySelectorAll(':scope > :is(.skin, .held-words)').forEach(o => o.remove()); sheet.prepend(skin, words);
+    words.className = 'held-words'; words.setAttribute('aria-hidden', 'true');       // the dialog's description has the words
+    p.write(words, this.w, this.h);
+    const tags = p.tags?.(this.w, this.h).map(t => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tag'; b.setAttribute('aria-label', `#${t.topic} 이야기 모아 보기`);
+      b.style.cssText = `left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px`; b.style.color = words.style.color; if (t.font) { b.style.font = t.font; b.textContent = `#${t.topic}`; }
+      b.onclick = () => this.onTopic(t.topic); return b;
+    }) ?? [];
+    sheet.querySelectorAll(':scope > :is(.skin, .held-words, .tag)').forEach(o => o.remove()); sheet.prepend(skin, words, ...tags);
     this.box.style.cssText = `width:${this.w}px;height:${this.h}px;--s:${Math.min(this.w, this.h)}px`;
   }
 }
@@ -58,6 +73,8 @@ export class Reader {
   readonly offers: Offer[] = [];
   /** a paper is about to be taken: whatever else is open has to go */
   onTake?: () => void;
+  /** a topic on the paper has been touched */
+  onTopic?: (topic: string, paper: Paper) => void;
   private box = document.createElement('section'); private shade = document.createElement('div');
   private held?: Held; private leaving: Held[] = []; private back?: HTMLElement;
   private slap?: { panel: number; x: number; y: number; t: number };
@@ -81,11 +98,11 @@ export class Reader {
     this.onTake?.(); this.putBack(false);
     // the same paper may still be on its way back
     this.leaving = this.leaving.filter(l => l.paper.ref !== paper.ref || (l.box.remove(), false));
-    const held = this.held = new Held(paper), { box } = this, row = el(box, '#hand-row');
+    const held = this.held = new Held(paper, topic => this.onTopic?.(topic, paper)), { box } = this, row = el(box, '#hand-row'), links = el(box, '#hand-links');
     this.back = back; box.hidden = false; this.scene.app.classList.add('reading');
     box.setAttribute('aria-label', paper.name); el(box, '#hand-text').textContent = paper.text; this.note();
     const away = document.createElement('button'); away.type = 'button'; away.className = 'plain'; away.textContent = '제자리로'; away.onclick = () => this.putBack();
-    row.replaceChildren(); this.offers.forEach(f => f(paper, { sheet: held.sheet, row })); row.append(away);
+    row.replaceChildren(); links.replaceChildren(); this.offers.forEach(f => f(paper, { sheet: held.sheet, links, row })); row.append(away);
     this.fit(held); held.write(); this.grip(held); box.prepend(held.box);
     paper.off(true); if (this.scene.calm()) held.t = 1;
     el(row, 'button').focus({ preventScroll: true }); this.scene.changed();
@@ -108,6 +125,9 @@ export class Reader {
     if (focus) (this.back?.isConnected ? this.back : this.scene.stage).focus({ preventScroll: true });
     this.back = undefined; this.scene.changed();
   }
+
+  /** Where on the screen a paper is held right now, or flies: the middle of its upper edge. undefined: it hangs on the wall. */
+  holds(ref: LineRef) { return [this.held, ...this.leaving].find(h => h?.paper.ref === ref && h.goal !== 'floor')?.top; }
 
   /** Runs once the paper has reached the hand, at once if it is there; never if it is put back before. */
   whenHeld(run: () => void) { if (this.held?.t === 1) run(); else if (this.held) this.held.then = run; }
@@ -133,7 +153,7 @@ export class Reader {
   /** The paper leans towards the pointer and can be pulled; pulled far enough it goes back to the wall. */
   private grip(held: Held) {
     const { box } = held; let from = { x: 0, y: 0 };
-    box.addEventListener('pointerdown', e => { if (e.button) return; box.setPointerCapture(e.pointerId); held.gripped = true; from = { x: e.clientX - held.pull.x, y: e.clientY - held.pull.y }; });
+    box.addEventListener('pointerdown', e => { if (e.button || (e.target as Element).closest('button')) return; box.setPointerCapture(e.pointerId); held.gripped = true; from = { x: e.clientX - held.pull.x, y: e.clientY - held.pull.y }; });
     box.addEventListener('pointermove', e => {
       const r = box.getBoundingClientRect(); held.leanTo = { x: (e.clientX - r.left) / r.width - 0.5, y: (e.clientY - r.top) / r.height - 0.5 };
       if (held.gripped) held.pull = { x: e.clientX - from.x, y: e.clientY - from.y };
@@ -187,6 +207,7 @@ export class Reader {
       const turn = mix(-p.rot, -0.02, e) + swing + held.pull.x * 0.0006 + Math.sin(f * 4) * 0.3;
       const flat = this.scene.calm() ? 0 : e * 11;
       held.box.style.transform = `translate(${x - held.w / 2}px, ${y - held.h / 2}px) perspective(900px) rotateX(${-held.lean.y * flat}deg) rotateY(${held.lean.x * flat}deg) rotate(${turn}rad) scale(${mix(sx, 1, e)}, ${mix(sy, 1, e)})`;
+      const up = mix(sy, 1, e) * held.h * 0.45; held.top = { x: x + Math.sin(turn) * up, y: y - Math.cos(turn) * up };
       held.box.style.opacity = String(1 - Math.max(0, f - 0.55) / 0.45);
       dark = Math.max(dark, e * (1 - f));
     }

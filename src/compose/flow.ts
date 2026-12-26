@@ -2,7 +2,10 @@
 import './compose.css';
 import { refuse } from '../gate';
 import { lineFrom, newDraft, type Draft, type Line } from '../line';
+import type { Taken } from '../placing';
+import type { LineRef } from '../ref';
 import { panelAt } from '../screen';
+import type { Look, Loose } from '../tie';
 import type { LineStore } from '../store';
 import type { Reader } from '../read/reader';
 import type { OwnNote } from '../wall/ownNote';
@@ -21,11 +24,13 @@ export class WritingFlow {
   readonly mine: Mine;
   private desk: Desk; private carry: Carry; private draft: Draft = newDraft();
   private at = 0; private last?: Pinned; private listeners: ((e: Pinned) => void)[] = [];
+  /** The paper a line goes on from: how it looks, and where it hangs. Undefined when it is gone. */
+  front: (ref: LineRef) => (Look & Taken & { panel: number }) | undefined = () => undefined;
   private toScroll: (topic: number, draft: Draft) => void = () => {};
 
   constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore, reader: Reader) {
     this.mine = new Mine(scene, store, reader);
-    this.desk = new Desk(scene.app, scene.art, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), scroll: i => this.leaveFor(i), calm: scene.calm, say: scene.say });
+    this.desk = new Desk(scene.app, scene.art, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), scroll: i => this.leaveFor(i), front: ref => this.front(ref), calm: scene.calm, say: scene.say });
     this.carry = new Carry(scene, {
       back: () => { this.carry.stop(); this.write(); },
       allow: () => !this.stopped(),
@@ -45,12 +50,19 @@ export class WritingFlow {
   onScroll(listener: (topic: number, draft: Draft) => void) { this.toScroll = listener; }
 
   private leaveFor(topic: number) {
-    const words = this.draft; this.draft = { ...newDraft(), paper: words.paper, form: words.form, stickers: words.stickers };     // a roll takes words only
+    const words = this.draft; this.draft = { ...newDraft(), paper: words.paper, form: words.form, stickers: words.stickers, replyTo: words.replyTo };     // a roll takes words only
     this.desk.close(); this.finish(); this.toScroll(topic, words);
   }
 
+  /** Starts a line that goes on from another one; both will be tied together. What is already written stays. */
+  answer(to: LineRef) { this.draft.replyTo = to; this.write(); }
+
+  /** The paper on its way to the wall, if a thread hangs on it. */
+  get loose(): Loose | undefined { const { replyTo: to } = this.draft, at = to && this.carry.top; return at ? { ...at, to } : undefined; }
+
   /** Lays the paper on the desk; whatever was written before is still on it. */
   write() {
+    if (this.draft.replyTo && !this.front(this.draft.replyTo)) this.draft.replyTo = undefined;       // taken off in the meantime
     this.mine.close(); this.mine.asleep = true; this.scene.app.classList.add('writing');
     this.scene.stage.inert = true; this.desk.open(this.draft);
   }
@@ -59,7 +71,8 @@ export class WritingFlow {
     if (this.stopped()) return;
     const from = this.desk.paper.getBoundingClientRect();
     this.desk.close(); this.scene.stage.inert = false; this.at = Date.now();
-    this.carry.start(this.draft, from, i => this.mine.taken(i), seedOf({ at: this.at }));
+    const front = this.draft.replyTo ? this.front(this.draft.replyTo) : undefined;
+    this.carry.start(this.draft, from, i => [...this.mine.taken(i), ...(front?.panel === i ? [front] : [])], seedOf({ at: this.at }), front);
   }
 
   /** Asks the gate. If it refuses, the paper is back on the desk with the reason. */

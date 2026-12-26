@@ -1,6 +1,8 @@
 // A line: what a visitor leaves on the wall. This is the shape that is stored, so later forms
 // (postcard, photo sticker, scroll) and mentions fill in fields that already exist here.
 import type { Rgb } from './layout';
+import { KNOWN } from './data/samples';
+import { topicList } from './topics';
 
 export type Mind = '불편' | '제안' | '바람';
 export type LineForm = 'memo' | 'postcard' | 'photo' | 'scroll';
@@ -18,9 +20,9 @@ export interface Spot { panel: string; x: number; y: number; rot: number }
 /** Everything the visitor decides before the line has a place. */
 export interface Draft {
   mind?: Mind; form: LineForm; paper: PaperKey; text: string;
-  /** free topics without the leading # */
+  /** free topics without the leading #, as they were found in the text when it went up; `topicsIn(text)` is what counts */
   topics: string[];
-  /** id of the line this one points at */
+  /** the line this one goes on from, see ref.ts */
   replyTo?: string;
   stickers: Sticker[];
   /** key of a picture that is kept on this device only */
@@ -59,7 +61,7 @@ export const formOf = (key: LineForm) => FORMS[key] ?? FORMS.memo!;
 
 /** A finished line out of a draft. `at` also decides how its paper looks. */
 export const lineFrom = (draft: Draft, spot: Spot, at: number): Line =>
-  ({ ...draft, mind: draft.mind!, text: tidy(draft.text), id: `${at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, spot, at });
+  ({ ...draft, mind: draft.mind!, text: tidy(draft.text), topics: topicList(tidy(draft.text), KNOWN), id: `${at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, spot, at });
 
 const splitter = 'Segmenter' in Intl ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : undefined;
 /** Letters as people count them: one emoji is one letter. */

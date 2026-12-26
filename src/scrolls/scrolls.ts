@@ -12,6 +12,8 @@ import { refuse, type Refusal } from '../gate';
 import { formOf, letters, lineFrom, MINDS, newDraft, tidy, type Draft, type Line, type Mind } from '../line';
 import { scrollPlace } from '../screen';
 import type { LineStore } from '../store';
+import { KNOWN } from '../data/samples';
+import { topicsIn } from '../topics';
 import { HANDS } from '../wall/ink';
 import { rollRadius, Swing, Unroll } from './unroll';
 
@@ -38,6 +40,8 @@ interface Surroundings {
   calm(): boolean; changed(): void; say(text: string): void;
   /** to the whole screen, where the four rolls hang */
   goThere(): void;
+  /** a topic in a line of the visitor has been touched */
+  topic(topic: string): void;
   /** a scroll is about to come forward: whatever else is going on should end */
   opening(): void;
 }
@@ -166,18 +170,26 @@ export class Scrolls {
   private rest(box: HTMLElement, yes: boolean) { box.inert = yes; if (yes) box.setAttribute('aria-hidden', 'true'); else box.removeAttribute('aria-hidden'); }
 
   /** One line of the thread, in the hand of whoever wrote it. */
-  private entry(text: string, mind: Mind, hand: number): HTMLElement {
+  private entry(text: string, mind: Mind, hand: number, tags = false): HTMLElement {
     const li = document.createElement('li'), words = document.createElement('span'), print = document.createElement('i'), tail = document.createElement('span');
     const [, weight, family] = HANDS[hand % HANDS.length].font.match(/^(\d+) #px (.*)$/)!;
     li.style.fontFamily = family; li.style.fontWeight = weight; li.dataset.hand = String(hand % HANDS.length);
     const cut = text.lastIndexOf(' ') + 1;            // the seal never stands on a row of its own
-    tail.className = 'tail'; tail.append(text.slice(cut), ' ', print); words.append(text.slice(0, cut)); print.className = 'j-print'; print.setAttribute('role', 'img'); print.setAttribute('aria-label', mind);
+    /** with its topics as buttons that light the wall */
+    const rich = (part: string) => {
+      let at = 0; const found = tags ? topicsIn(part, KNOWN) : [];
+      return [...found.flatMap(({ topic, from, to }) => {
+        const b = document.createElement('button'), before = part.slice(at, from); at = to; b.type = 'button'; b.className = 'j-topic'; b.textContent = part.slice(from, to); b.setAttribute('aria-label', `#${topic} 이야기 모아 보기`);
+        b.onclick = () => { this.close(); this.around.topic(topic); }; return [before, b];
+      }), part.slice(at)];
+    };
+    tail.className = 'tail'; tail.append(...rich(text.slice(cut)), ' ', print); words.append(...rich(text.slice(0, cut))); print.className = 'j-print'; print.setAttribute('role', 'img'); print.setAttribute('aria-label', mind);
     print.style.setProperty('--cell', String(MINDS.findIndex(m => m.key === mind)));
     words.append(tail); li.append(words); return li;
   }
 
   private own(j: Jokja, line: Line): HTMLElement {
-    const li = this.entry(line.text, line.mind, 1), b = document.createElement('button');
+    const li = this.entry(line.text, line.mind, 1, true), b = document.createElement('button');
     li.classList.add('own'); b.type = 'button'; b.textContent = '지우기'; b.setAttribute('aria-label', `내 글 지우기: ${line.text}`);
     b.onclick = () => {
       const kept = this.around.store.lines.includes(line) || this.around.store.lines.some(l => l.id === line.id);

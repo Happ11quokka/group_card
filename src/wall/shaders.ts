@@ -2,6 +2,14 @@
 // so that averages on screen can be compared directly with the painting.
 import { MARGIN } from '../pieces';
 
+const LAMP = /* glsl */`
+// Light of a topic: how much of it has come to a sheet at \`at\`, 0..1. uLamp = where it starts, how far it has come, how strong.
+uniform vec4 uLamp;
+float lamp(vec2 at) { return uLamp.w * (1. - smoothstep(uLamp.z - 3., uLamp.z, distance(at, uLamp.xy))); }
+`;
+/** what is left of everything that is not lit */
+const DARK = '.27';
+
 /** Paper: one instanced quad per sheet, drawn back to front. The quad is larger than the paper; the rest holds its shadow. */
 export const paperVertex = /* glsl */`
 attribute vec4 iPlace;    // x, y, w, h of the paper
@@ -19,9 +27,11 @@ varying vec2 vCell; varying vec2 vLocal; varying vec2 vWorld;
 varying vec4 vForm; varying vec4 vTint; varying vec4 vInk; varying vec4 vInkBox; varying vec4 vPin; varying vec2 vSize;
 
 uniform vec4 uKnock;      // where a pin has just gone in, seconds since then, strength
+${LAMP}
+varying float vLamp;
 
 void main() {
-  vec2 p = position.xy;
+  vec2 p = position.xy; vLamp = lamp(iPlace.xy);
 #ifdef OWN
   p *= 1.6;                                                  // room for the wide shadow of a paper in the hand
 #endif
@@ -30,6 +40,9 @@ void main() {
   // the knock runs through the papers around it
   float away = distance(iPlace.xy, uKnock.xy), late = uKnock.z - away * .06;
   float shake = late > 0. ? uKnock.w * exp(-away * .75 - late * 9.) * sin(late * 42.) : 0.;
+#ifdef LIT
+  shake += vLamp * .75;                                      // comes a little forward
+#endif
   float c = cos(iForm.x + shake * .035), s = sin(iForm.x + shake * .035);
   vWorld = iPlace.xy + mat2(c, s, -s, c) * vLocal * (1. + shake * .06);
 #ifndef OWN
@@ -50,15 +63,21 @@ uniform vec4 uMotionCrop; uniform float uAlive;
 uniform vec2 uLight;                                         // light at the left and right edge of a folded panel
 #ifdef OWN                                                   // the visitor's own paper, drawn one by one
 uniform sampler2D uFace;                                     // pieces, words and seal; larger than the paper by MARGIN
+uniform float uLit;                                          // 1 = stays light while a topic is lit
 uniform float uLift, uPinIn, uSoak, uFade;                   // 1 = in the hand, 1 = pin is in, 1 = part of the picture, 1 = there
 #else
-const float uLift = 0., uPinIn = 1., uSoak = 1.;
+#ifdef LIT
+const float uLift = .3, uLit = 1.;
+#else
+const float uLift = 0., uLit = 0.;
+#endif
+const float uPinIn = 1., uSoak = 1.;
 uniform sampler2D uStickers;                                 // 6 x 4 cells
 varying vec4 vStick;
 #endif
 
 varying vec2 vCell; varying vec2 vLocal; varying vec2 vWorld;
-varying vec4 vForm; varying vec4 vTint; varying vec4 vInk; varying vec4 vInkBox; varying vec4 vPin; varying vec2 vSize;
+varying vec4 vForm; varying vec4 vTint; varying vec4 vInk; varying vec4 vInkBox; varying vec4 vPin; varying vec2 vSize; varying float vLamp;
 
 vec4 paper(vec2 cell, float blur) {
   float k = floor(vForm.z + .5); vec2 at = vec2(mod(k, 4.), 1. - floor(k / 4.));
@@ -102,8 +121,13 @@ void main() {
   }
   float tone = (fract(vForm.w * 29.3) - .5) * .085;          // papers stay a little different from each other
   vec3 far = (paint + tone) * mix(1., grain, .8);
-  float k = smoothstep(.14, .84, uFar) * .93 * uSoak;
+  float k = smoothstep(.14, .84, uFar) * .93 * uSoak, glow = vLamp * uLit;
+  k *= 1. - .6 * glow;                                       // a lit paper keeps more of its own colour from afar
   vec3 col = mix(near, far, k);
+
+  // lit from behind like the paper of a lantern
+  col = mix(col, col * vec3(1.1, 1.04, .9) + vec3(.20, .12, .02), glow * (.5 + .5 * uFar));
+  col = mix(col, vec3(1., .88, .60), glow * uFar * .62);
 
   // bent paper: the lifted lower edge catches light, the bend above it is darker
   col *= 1. + curl * (.10 * smoothstep(.42, .1, vCell.y) - .09 * smoothstep(.2, .45, vCell.y) * smoothstep(.8, .5, vCell.y));
@@ -159,37 +183,59 @@ void main() {
     pin.a *= smoothstep(1., .75, high);
     result = vec4(pin.rgb * pin.a, pin.a) + result * (1. - pin.a);
   }
-  result.rgb *= mix(uLight.x, uLight.y, vWorld.x / uPanel.x);
+  result.rgb *= mix(mix(uLight.x, uLight.y, vWorld.x / uPanel.x), 1., glow) * (1. - (1. - ${DARK}) * vLamp * (1. - uLit));
+#ifdef LIT
+  result *= vLamp;
+#endif
 #ifdef OWN
   result *= uFade;
 #endif
   gl_FragColor = result;
 }`;
 
+/** Warm light around a lit sheet, on top of its neighbours. */
+export const glowVertex = /* glsl */`
+attribute vec4 iPlace, iForm; varying vec2 vAt; varying vec2 vSize; varying float vLamp; uniform float uFar;
+${LAMP}
+void main() {
+  vSize = iPlace.zw * .5; vLamp = lamp(iPlace.xy); vAt = position.xy * (iPlace.zw + 2.2);
+  float c = cos(iForm.x), s = sin(iForm.x);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(iPlace.xy + mat2(c, s, -s, c) * vAt, 0., 1.);
+}`;
+
+export const glowFragment = /* glsl */`
+varying vec2 vAt; varying vec2 vSize; varying float vLamp; uniform float uFar;
+void main() {
+  float away = length(max(abs(vAt) - vSize, 0.)), light = pow(max(0., 1. - away / 1.1), 2.4);
+  gl_FragColor = vec4(vec3(1., .66, .28) * light * vLamp * mix(.34, .42, uFar), 0.);
+}`;
+
 /** Prints of the "나도요" stamp on the sheets of a panel. They shake with their sheet and sink into the picture like its writing. */
 export const printVertex = /* glsl */`
 attribute vec4 iPlace;    // centre, width, turn
-attribute vec3 iSheet;    // centre of the sheet it is on, 1 = printed in white
+attribute vec3 iSheet;    // centre of the sheet it is on, 1 = printed in white, + 2 = on a lit sheet
 attribute vec3 iTint;     // colour of that sheet
 uniform vec4 uKnock; uniform float uShape;
-varying vec2 vUv; varying float vWhite; varying vec2 vWorld; varying vec3 vTint;
+varying vec2 vUv; varying float vWhite; varying vec2 vWorld; varying vec3 vTint; varying float vDark;
+${LAMP}
 void main() {
+  vDark = 1. - (1. - ${DARK}) * lamp(iSheet.xy) * step(iSheet.z, 1.5);
   float away = distance(iSheet.xy, uKnock.xy), late = uKnock.z - away * .06;
   float shake = late > 0. ? uKnock.w * exp(-away * .75 - late * 9.) * sin(late * 42.) : 0.;
   float c = cos(iPlace.w), s = sin(iPlace.w), a = cos(shake * .035), b = sin(shake * .035);
   vec2 p = iPlace.xy + mat2(c, s, -s, c) * (position.xy * iPlace.z * vec2(1., uShape));
   vWorld = iSheet.xy + mat2(a, b, -b, a) * (p - iSheet.xy) * (1. + shake * .06);
-  vUv = uv; vWhite = iSheet.z; vTint = iTint;
+  vUv = uv; vWhite = mod(iSheet.z, 2.); vTint = iTint;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(vWorld, 0., 1.);
 }`;
 
 export const printFragment = /* glsl */`
 uniform sampler2D uPrint; uniform float uFar; uniform vec2 uLight, uPanel; uniform vec3 uInks[2];
-varying vec2 vUv; varying float vWhite; varying vec2 vWorld; varying vec3 vTint;
+varying vec2 vUv; varying float vWhite; varying vec2 vWorld; varying vec3 vTint; varying float vDark;
 void main() {
   vec4 print = texture2D(uPrint, vUv, -.7);
   float there = 1. - .86 * smoothstep(.35, .85, uFar), cover = print.a * .95;
-  vec3 ink = mix(uInks[0], uInks[1], step(.5, vWhite)) , col = mix(vTint, ink, cover) * mix(uLight.x, uLight.y, vWorld.x / uPanel.x);
+  vec3 ink = mix(uInks[0], uInks[1], step(.5, vWhite)) , col = mix(vTint, ink, cover) * mix(uLight.x, uLight.y, vWorld.x / uPanel.x) * vDark;
   float a = max(cover, print.r * .94) * there;               // the paper's colour between the letters covers the handwriting
   gl_FragColor = vec4(col * a, a);
 }`;
@@ -227,6 +273,7 @@ export const boardFragment = /* glsl */`
 uniform sampler2D uSilk, uPainting;
 uniform vec2 uPanel, uLight; uniform float uFar, uBorder, uFold; uniform vec4 uCrop;
 varying vec2 vAt;                                            // from the middle of the panel, in units
+${LAMP}
 void main() {
   vec2 mid = uPanel * .5, over = abs(vAt) - mid;
   float d = max(over.x, over.y), aa = fwidth(d);
@@ -238,6 +285,7 @@ void main() {
   vec3 paint = texture2D(uPainting, uCrop.xy + clamp(vAt / uPanel + .5, .002, .998) * uCrop.zw).rgb;
   vec3 board = mix(vec3(.80, .74, .64), paint, .35 + .6 * uFar) * .8;
   vec3 col = mix(silk, board, smoothstep(aa, -aa, d)) * mix(uLight.x, uLight.y, vAt.x / uPanel.x + .5);
+  col *= 1. - (1. - ${DARK}) * lamp(vAt + mid);
   float cover = smoothstep(-aa, aa, uBorder - over.y);                   // smooth slanted edges
   gl_FragColor = vec4(col * cover, cover);
 }`;
@@ -251,7 +299,7 @@ export const wallFragment = /* glsl */`
 uniform sampler2D uWall;
 uniform vec4 uRows[2];                                       // middle and half size of every row of panels
 uniform vec4 uRoom;                                          // middle and half size of everything
-uniform float uFold;
+uniform float uFold, uNight;                                 // uNight: a topic is lit, the room is dark
 varying vec2 vWorld;
 float box(vec2 p, vec2 half_) { vec2 d = abs(p) - half_; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
 void main() {
@@ -267,5 +315,51 @@ void main() {
     vec2 fall = vec2(.28, -.42) * (1. + 1.6 * uFold);
     dark = max(dark, .28 * exp(-max(box(p - fall, uRows[i].zw), 0.) * mix(1.5, .75, uFold)) + .22 * exp(-max(box(p, uRows[i].zw), 0.) * 9.));
   }
-  gl_FragColor = vec4(col * (1. - dark), 1.);
+  gl_FragColor = vec4(col * (1. - dark) * mix(vec3(1.), vec3(.25, .22, .24), uNight), 1.);
+}`;
+
+/** Red thread, see threads.ts. The strip runs along x (0..1), its two edges are y = -1 and 1. */
+export const threadVertex = /* glsl */`
+attribute vec3 iA, iB;    // its ends in wall space
+attribute vec4 iHang;     // how far its middle hangs down and aside, seed, opacity
+attribute vec4 iLook;     // thickness, 1 = its shadow, 1 = a stitch or knot, 1 = lit
+uniform vec2 uScreen; uniform float uUnit, uWide, uDark; // size of the screen and of a unit in CSS pixels
+varying vec3 vAt;         // pixels from the middle line, pixels past an end, units along
+varying float vHalf; varying vec2 vUp; varying vec4 vLook; varying vec2 vTone;
+vec3 at(float t) {
+  float b = 4. * t * (1. - t);
+  vec3 p = mix(iA, iB, t) + vec3(iHang.y * b, -iHang.x * b, 0.);
+  // on the paper at its ends, a little before it in between
+  return p + iLook.y * vec3(.014, -.022, 0.) * (iLook.z > .5 ? .5 : 1. + 1.6 * b);
+}
+vec2 px(vec3 p) { vec4 c = projectionMatrix * viewMatrix * vec4(p, 1.); return c.xy / c.w * uScreen * .5; }
+void main() {
+  float t = position.x, e = .004;
+  vec2 here = px(at(t)), way = px(at(min(1., t + e))) - px(at(max(0., t - e)));
+  way = length(way) > 1e-5 ? normalize(way) : vec2(1., 0.); vec2 up = vec2(-way.y, way.x);
+  vHalf = max(uUnit * .0072 * iLook.x, .6 * sqrt(iLook.x));
+  float room = vHalf + 1. + iLook.y * (1. + vHalf), past = (step(.5, t) * 2. - 1.) * step(.4999, abs(t - .5)) * iLook.z * room;
+  here += up * position.y * room + way * past;
+  vAt = vec3(position.y * room, max(0., abs(past)), t * distance(iA, iB)); vUp = up; vLook = iLook;
+  // from afar threads are drawn more lightly, the pictures come first
+  vTone = vec2(iHang.z, iHang.w * mix(1., .72, uWide) * (iLook.z > .5 ? 1. - smoothstep(.3, .8, 26. / uUnit) : 1.));
+  gl_Position = vec4(here / uScreen * 2., 0., 1.);
+}`;
+
+export const threadFragment = /* glsl */`
+uniform float uDark;
+varying vec3 vAt; varying float vHalf; varying vec2 vUp; varying vec4 vLook; varying vec2 vTone;
+void main() {
+  float d = length(vec2(vAt.x, vAt.y));
+  if (vLook.y > .5) {
+    gl_FragColor = vec4(0., 0., 0., .42 * vTone.y * smoothstep(vHalf * 2. + 1., vHalf * .4, d)); return;
+  }
+  float cover = smoothstep(vHalf + .55, vHalf - .55, d) * vTone.y, v = clamp(vAt.x / vHalf, -1., 1.), near = smoothstep(1., 2.2, vHalf);
+  // two strands twisted around each other
+  float twist = sin(vAt.z * 118. + v * 1.9 + vTone.x * 9.) * near;
+  vec3 n = normalize(vec3(vUp * (v + twist * .22), sqrt(max(.05, 1. - v * v)))), light = normalize(vec3(-.42, .72, .62));
+  float day = max(0., dot(n, light)), shine = pow(max(0., dot(n, normalize(light + vec3(0., 0., 1.)))), 22.) * (.75 + .25 * sin(vAt.z * 5. + vTone.x * 20.));
+  vec3 col = vec3(.80, .065, .06) * (.38 + .82 * day) * (1. + .16 * twist) + vec3(1., .74, .62) * shine * .5 * near;
+  col = mix(vec3(.76, .07, .06), col, .35 + .65 * near) * (1. - .62 * uDark * (1. - vLook.w));
+  gl_FragColor = vec4(col * cover, cover);
 }`;

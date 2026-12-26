@@ -12,7 +12,7 @@ export class OwnNote {
   /** centre in panel units, turn in radians, size as a factor */
   x = 0; y = 0; rot = 0; scale = 1;
   private place = new Float32Array(4); private form = new Float32Array(4);
-  private knobs = { uLift: { value: 1 }, uPinIn: { value: 0 }, uSoak: { value: 0 }, uFade: { value: 1 } };
+  private knobs = { uLift: { value: 1 }, uPinIn: { value: 0 }, uSoak: { value: 0 }, uFade: { value: 1 }, uLit: { value: 0 } };
   private mesh;
 
   constructor(private wall: Wall, panel: number, face: Texture, color: Rgb, readonly size: Size, sheet: number, seed: number) {
@@ -36,6 +36,8 @@ export class OwnNote {
   set pin(v: number) { this.knobs.uPinIn.value = v; }
   /** 1 = takes on the painting from afar like every other paper */
   set soak(v: number) { this.knobs.uSoak.value = v; }
+  /** 1 = keeps its light while a topic is lit */
+  set lit(v: number) { this.knobs.uLit.value = v; }
   set fade(v: number) { this.knobs.uFade.value = v; }
   set order(v: number) { this.mesh.renderOrder = v; }
 

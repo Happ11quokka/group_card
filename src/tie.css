@@ -1,0 +1,29 @@
+/* Red threads: the slips in the hand that lead along them, and the button that starts one. */
+.thread { width: 34px; height: 26px; flex: none; fill: none; stroke: #c01d16; stroke-width: 1.8; stroke-linecap: round; }
+.thread .papers { fill: #fffaf0; stroke: #2a242899; stroke-width: 1; }
+.hand-links { display: flex; justify-content: safe center; gap: 8px; max-width: min(100%, 720px); overflow-x: auto; scrollbar-width: none; }
+.hand-links:empty { display: none; }
+.follow { pointer-events: auto; flex: 0 1 auto; min-width: 158px; min-height: 48px; padding: 4px 14px 5px 10px; border: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; text-align: left;
+  font: inherit; color: var(--ink); background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #3a241833, 0 6px 14px #3a24182e; cursor: pointer; }
+.follow .thread { grid-row: 1 / span 2; }
+.follow small { font-size: 12.5px; line-height: 1.3; color: #8c2213; }
+.follow span { font: 400 18px/1.1 'Nanum Pen Script', 'Gowun Batang', serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.follow:hover { filter: brightness(1.05); } .follow:active { transform: translateY(1px); }
+:is(.follow, .tag):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; } .follow:focus-visible { outline-color: #fff6e6; outline-offset: -4px; }
+.answer b { color: #b8231a; font-size: 1.15em; }
+
+/* on the desk: the paper one goes on from, tied to the one below */
+.answering { order: 0; position: relative; width: 100%; max-width: 440px; height: calc(var(--answer) - 14px); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.answering-slip { position: relative; z-index: 0; flex: 0 1 auto; min-width: 0; height: 100%; padding: 0 16px 0 14px; display: flex; align-items: center; gap: 7px; rotate: -.8deg; filter: drop-shadow(0 1px 1px #2a181055) drop-shadow(2px 4px 4px #2a18104d); }
+.answering-slip .skin { z-index: -1; inset: 0; background: url('/art/wall.webp') center / 300px var(--paper); background-blend-mode: multiply; -webkit-mask: none; mask: none; clip-path: polygon(0 3%, 34% 0, 71% 2%, 100% 0, 99.5% 52%, 100% 98%, 60% 100%, 28% 98%, .4% 100%, .8% 47%); }
+.answering-slip b { color: #b8231a; font-size: 17px; } .answering-slip.dark b { color: #ffb9a8; }
+.answering-slip p { font: 400 20px/1.04 'Nanum Pen Script', 'Gowun Batang', serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; }
+.answering button { flex: none; min-height: 44px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 14.5px; color: #5c2016; text-decoration: underline 1px; text-underline-offset: 4px; cursor: pointer; }
+.answering svg { position: absolute; left: 0; top: 0; z-index: 3; overflow: visible; width: 1px; height: 1px; pointer-events: none; fill: none; stroke-linecap: round; }
+.desk:has(.answering:not([hidden])) { --answer: 70px; } .desk.tight:has(.answering:not([hidden])) { --answer: 56px; }
+@media (max-height: 520px) and (min-width: 600px) {
+  .desk:has(.answering:not([hidden])) { --answer: 58px; --p: min(300px, (var(--room) - 118px) / var(--high)); }
+  .answering { grid-area: 1 / 1; } .answering:not([hidden]) ~ .own-paper { grid-area: 2 / 1 / 5 / 2; } .answering:not([hidden]) ~ .tray { grid-area: 1 / 2 / 4 / 3; } .answering:not([hidden]) ~ .desk-go { grid-area: 4 / 2; }
+}
+/* everything one can do with a paper in one row */
+@media (max-width: 430px) { .hand-row { gap: 7px; } .hand-row button { padding: 0 11px; } .hand-row .metoo { min-width: 0; padding: 0 15px 0 70px; } .hand-row .metoo-tool { left: 9px; } }

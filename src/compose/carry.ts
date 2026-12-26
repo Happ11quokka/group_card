@@ -36,6 +36,7 @@ export class Carry {
   private words: HTMLElement; private taken: (panel: number) => Taken[] = () => [];
   /** the panel the paper is going to */
   private panel = 0; private pictures: HTMLButtonElement[];
+  private front?: Point & { panel: number };
   private spots: Point[] = []; private spot = 0; private turn = 0;
   private target: Point = { x: 0, y: 0 };
   private entry?: { x: number; y: number; w: number; start: number };
@@ -66,19 +67,22 @@ export class Carry {
     this.box.addEventListener('keydown', keys); stage.addEventListener('keydown', keys, true);
   }
 
-  /** `from` is where the paper lies on the desk right now. */
-  start(draft: Draft, from: DOMRect, taken: (panel: number) => Taken[], seed: number) {
+  /** Middle of the upper edge of the paper in the hand. */
+  get top() { const n = this.note, up = n ? n.size.h * (0.43 * n.scale) - 0.045 : 0; return n && { panel: this.panel, x: n.x - Math.sin(n.rot) * up, y: n.y + Math.cos(n.rot) * up }; }
+
+  /** `from` is where the paper lies on the desk right now. `front` = the paper this one goes on from: it goes up close to it. */
+  start(draft: Draft, from: DOMRect, taken: (panel: number) => Taken[], seed: number, front?: Point & { panel: number }) {
     const { scene } = this, form = formOf(draft.form), color = paperOf(draft.paper).color;
-    this.draft = draft; this.turn = (seed - 0.5) * 0.16; this.taken = taken;
+    this.draft = draft; this.turn = (seed - 0.5) * 0.16; this.taken = taken; this.front = front;
     // the panel one is looking at; should its paper not be up yet, the first one that is
-    const here = scene.here(); this.stand(scene.painting(here) ? here : scene.panels.findIndex((_, i) => scene.painting(i)));
-    this.suggest(toPanel(scene.camera, this.panel, scene.camera.width / 2, scene.camera.height / 2));
+    const here = front?.panel ?? scene.here(); this.stand(scene.painting(here) ? here : scene.panels.findIndex((_, i) => scene.painting(i)));
+    this.suggest(front ?? toPanel(scene.camera, this.panel, scene.camera.width / 2, scene.camera.height / 2));
     const note = this.note = new OwnNote(scene.wall, this.panel, drawFace(draft, scene.art), color, form, planOf(draft.form).sheet, seed);
     note.order = 50; note.pin = 0; note.soak = 0; note.lift = 1;
     this.entry = { x: from.left + from.width / 2, y: from.top + from.height / 2, w: from.width, start: -1 };
     this.box.hidden = false; scene.app.classList.add('carrying');
     scene.camera.leash = scene.camera.panelHeight; this.look(900);
-    this.tell(`${paperOf(draft.paper).adjective} 종이가 필요한 자리예요. 끌어서 옮겨도 돼요.`, `${this.where()} 화살표로 옮기고 엔터로 꽂아요.`);
+    this.tell(front ? '앞글과 붉은 실로 이어져요. 끌어서 옮겨도 돼요.' : `${paperOf(draft.paper).adjective} 종이가 필요한 자리예요. 끌어서 옮겨도 돼요.`, `${this.where()} 화살표로 옮기고 엔터로 꽂아요.`);
     el(this.box, '#carry-pin').focus({ preventScroll: true });
     if (scene.calm()) { this.entry = undefined; Object.assign(note, { ...this.target, rot: this.turn }); }
     this.tick(performance.now(), 0); scene.changed();
@@ -113,7 +117,7 @@ export class Carry {
   }
 
   private suggest(near: Point) {
-    this.spots = this.places.recommend(near); this.spot = 0; this.target = this.spots[0];
+    this.spots = this.places.recommend(near, 6, this.front?.panel === this.panel ? 0.3 : 0.07); this.spot = 0; this.target = this.spots[0];
     el(this.box, '#carry-next').hidden = this.spots.length < 2;
   }
 
@@ -135,8 +139,11 @@ export class Carry {
 
   // ---- moving
   private look(ms: number) {
-    const { camera } = this.scene, h = Math.min(camera.panelHeight, camera.nearHeight * (camera.width < 700 ? 1.8 : 1.45));
-    this.scene.approach(this.panel, { x: this.target.x, y: this.target.y - h * this.above() }, h, ms);
+    const { camera } = this.scene, f = this.front?.panel === this.panel ? this.front : undefined, wide = camera.width / camera.height, { x, y } = this.target;
+    // the paper it is tied to should be seen as well
+    const both = f ? Math.max((Math.abs(f.x - x) + 1.9) / wide, (Math.abs(f.y - y) + 1.9) / 0.6) : 0;
+    const h = Math.min(camera.panelHeight, Math.max(both, camera.nearHeight * (camera.width < 700 ? 1.8 : 1.45))), at = f && both <= camera.panelHeight ? { x: (x + f.x) / 2, y: (y + f.y) / 2 } : { x, y };
+    this.scene.approach(this.panel, { x: at.x, y: at.y - h * this.above() }, h, ms);
   }
 
   private next() {

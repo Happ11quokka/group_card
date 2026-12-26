@@ -3,7 +3,9 @@ import { attachGestures, Camera, type View } from './camera';
 import { WritingFlow } from './compose/flow';
 import type { Scene } from './compose/scene';
 import { FILM, FIRST, PANELS } from './data/panels';
+import { LINES, onWall, SEATS } from './data/answers';
 import { SAMPLES, WORDS } from './data/samples';
+import { Lamp } from './lamp';
 import { layoutPanel, paintingFromPixels, type Painting } from './layout';
 import { Motion } from './motion';
 import { Examples } from './read/examples';
@@ -12,6 +14,7 @@ import { Reveal } from './reveal';
 import { arrange, panelAt } from './screen';
 import { Scrolls } from './scrolls/scrolls';
 import { browserShelf, LineStore, StampStore } from './store';
+import { Ties } from './tie';
 import { TextLayer, type Hung } from './textLayer';
 import { loadFaceArt } from './wall/face';
 import { HANDS } from './wall/ink';
@@ -29,7 +32,7 @@ async function readPainting(url: string): Promise<Painting> {
 }
 
 async function loadFonts() {
-  const text = [...SAMPLES.map(s => s.text), ...WORDS].join('');
+  const text = [...LINES.map(onWall), ...WORDS].join('');
   await Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text)));
 }
 
@@ -73,11 +76,11 @@ async function start() {
 
   const camera = new Camera(screen, { x: origin.x + from.x, y: origin.y + from.y }, innerWidth, innerHeight);
   const texts = new TextLayer({ box: $('texts'), notes: $('notes'), picture: $('picture'), status: $('status'), panels: $('panels') }, PANELS, i => goTo(i));
-  const lines = SAMPLES.map(s => s.text), up: (Hung & { painting: Painting } | undefined)[] = [];
+  const lines = LINES.map(onWall), up: (Hung & { painting: Painting } | undefined)[] = [];
   const hang = async (i: number, [painting, texture]: Awaited<ReturnType<typeof load>>) => {
     wall.setPainting(i, texture);
     const sheets = layoutPanel(painting, PANELS[i].seed); if (i !== FIRST) await pause();
-    const hung = { sheets, written: wall.hang(i, sheets, lines, WORDS, PANELS[i].seed, line => SAMPLES[line].mind), lines: SAMPLES };
+    const hung = { sheets, written: wall.hang(i, sheets, lines, WORDS, PANELS[i].seed, line => LINES[line].mind, SEATS.map(s => s.panel === PANELS[i].key ? s : undefined), SAMPLES.length), lines: LINES };
     texts.show(i, hung); up[i] = { ...hung, painting };
   };
   await hang(FIRST, first);
@@ -91,16 +94,17 @@ async function start() {
   const draw = (now: number) => {
     frame = 0;
     const dt = Math.min(50, now - before); before = now;
-    const flying = camera.tick(now, dt), busy = flow.tick(now, dt), held = reader.tick(dt), showing = reveal.tick(dt), alive = motion.tick(dt, camera), moving = flying || busy || held || showing || alive;
+    const flying = camera.tick(now, dt), busy = flow.tick(now, dt), held = reader.tick(dt), showing = reveal.tick(dt), alive = motion.tick(dt, camera), lighting = lamp.tick(dt); reader.update(camera);
+    const tied = ties.tick(dt), moving = flying || busy || held || showing || alive || lighting || tied;
     const { far, wide, view } = camera, whole = wide > 0.9;
     if (!flying) heading = undefined;
-    if (whole && !reveal.playing) {                                     // seen together, the six pictures come alive without anything else
+    if (whole && !reveal.playing && !lamp.on) {                                     // seen together, the six pictures come alive without anything else
       motion.wake();
       if (motion.running && !told) { told = true; scene.say('여섯 그림이 종이인 채로 하나씩 차례로 움직여요.'); }
     }
     if (wide < 0.4 && heading === undefined) at = camera.panel;        // from further away the last panel stays the current one
     if (far < 0.3 && !moving) { const o = camera.screen.panels[at]; reading[at] = { x: view.x - o.x, y: view.y - o.y }; }
-    wall.render(camera); texts.update(camera, at); flow.mine.update(camera); reader.update(camera); reveal.update(camera); scrolls.update();
+    wall.render(camera); texts.update(camera, at); flow.mine.update(camera); reveal.update(camera); scrolls.update();
     toggle.textContent = far > 0.6 ? '글 읽기' : '그림 보기';
     zoomIn.disabled = view.h <= camera.closestHeight * 1.001; zoomOut.disabled = view.h >= camera.fitHeight * 0.999;
     $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; $('tip').hidden = far > 0.5 || examples.known; stage.classList.toggle('whole', whole);
@@ -129,7 +133,7 @@ async function start() {
     approach: (i, p, h, ms, slow) => { const o = camera.screen.panels[i]; at = heading = i; fly({ x: o.x + p.x, y: o.y + p.y, h }, ms, slow); },
     neighbour: (i, x, y) => up[i]?.written.reduce<{ d: number; text?: string }>((best, w) => {
       const s = up[i]!.sheets[w.sheet], d = Math.hypot(s.x - x, s.y - y);
-      return d < best.d ? { d, text: SAMPLES[w.line].text } : best;
+      return d < best.d ? { d, text: LINES[w.line].text } : best;
     }, { d: Infinity }).text,
     say: text => { $('say').textContent = text; },
   };
@@ -140,15 +144,21 @@ async function start() {
   const reveal = new Reveal(scene, flow.mine, motion, () => $('whole').click());
   flow.onPinned(({ line, kept }) => reveal.play(line, kept));
   flow.mine.find = line => reveal.play(line);
-  reader.onTake = () => reveal.close();
+  reader.onTake = () => { reveal.close(); lamp.taken(); ties.taken(); };
+  const lamp = new Lamp(scene, up, flow.mine, examples, texts, reader, ms => { motion.sleep(); fly(camera.wholeView(), ms, true); });
+  const ties = new Ties(scene, store, examples, flow.mine, reader); ties.lit = ref => lamp.has(ref); ties.loose = () => flow.loose; ties.refresh();
+  flow.mine.onChange = () => { ties.refresh(); lamp.gather(); };
+  flow.front = ref => { const look = ties.look(ref), at = ties.locate(ref); return look && at && { ...look, ...at }; };
+  ties.onAnswer = to => { quiet(); flow.answer(to); };
+  const quiet = () => { reveal.leave(); lamp.off(); motion.sleep(); motion.prepare(); };
   // the clip has the time of writing to arrive
-  $('write').addEventListener('click', () => { reveal.leave(); motion.sleep(); motion.prepare(); });
+  $('write').addEventListener('click', quiet);
 
-  const scrolls = new Scrolls({ stage, app: scene.app, camera, store, calm: scene.calm, changed, say: scene.say, opening: () => { reveal.leave(); reader.putBack(false); }, goThere: () => $('whole').click() });
+  const scrolls = new Scrolls({ stage, app: scene.app, camera, store, calm: scene.calm, changed, say: scene.say, opening: () => { reveal.leave(); lamp.off(); reader.putBack(false); }, goThere: () => $('whole').click(), topic: t => lamp.light(t) });
   flow.onScroll((topic, draft) => scrolls.show(topic, { draft, from: $('write') }));
 
-  attachGestures(stage, camera, () => { heading = undefined; reveal.taken(); changed(); }, () => calm.matches, p => {
-    if (scrolls.tapped() || reveal.tapped() || flow.tapped(p) || examples.tapped(p)) return;
+  attachGestures(stage, camera, () => { heading = undefined; reveal.taken(); lamp.taken(); ties.taken(); changed(); }, () => calm.matches, p => {
+    if (scrolls.tapped() || reveal.tapped() || flow.tapped(p) || examples.tapped(p) || lamp.tapped()) return;
     // from afar any panel, in front of one panel its neighbours
     const i = camera.far > 0.9 ? panelAt(camera.screen, p, camera.view, camera.fold, camera.width, camera.height) : undefined;
     if (i !== undefined && (i !== at || camera.wide > 0.4)) goTo(i);
@@ -173,7 +183,7 @@ async function start() {
 
   // The other five panels follow, nearest first, while one already looks around.
   const rest = PANELS.map((_, i) => i).filter(i => i !== FIRST).sort((a, b) => Math.abs(a - FIRST) - Math.abs(b - FIRST));
-  for (const i of rest) { await pause(); await hang(i, await load(i)); flow.ready(); examples.show(i); changed(); }
+  for (const i of rest) { await pause(); await hang(i, await load(i)); flow.ready(); examples.show(i); ties.refresh(); lamp.gather(); changed(); }
   $('app').dataset.panels = 'ready';
 }
 

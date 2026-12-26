@@ -123,6 +123,7 @@ test('reads and stamps with the keyboard alone', async ({ page }) => {
   await said(hand(page), text); await expect(button(page, '나도요 도장 찍기')).toBeFocused();
   await page.keyboard.press('Enter'); await expect(live(page)).toHaveText('나도요 도장을 찍었어요.');
   await expect(button(page, '나도요 도장 취소')).toBeFocused();
+  await page.keyboard.press('Tab'); await expect(button(page, '이어 쓰기')).toBeFocused();
   await page.keyboard.press('Tab'); await expect(button(page, '제자리로')).toBeFocused(); await page.keyboard.press('Enter');
   await expect(hand(page)).toBeHidden();
   // back on the paper one came from, which now tells about its stamp

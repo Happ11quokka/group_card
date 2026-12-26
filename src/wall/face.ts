@@ -5,6 +5,8 @@ import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace } f
 import { letters, MINDS, paperOf, tidy, type Draft, type LineForm, type Sticker } from '../line';
 import { halfBox, MARGIN, tall, type Box } from '../pieces';
 import { HANDS } from './ink';
+import { KNOWN } from '../data/samples';
+import { topicsIn } from '../topics';
 import { paint, Pictures } from './pictures';
 
 /** The visitor's hand. */
@@ -69,6 +71,19 @@ export function fitText(text: string, g: CanvasRenderingContext2D, form: LineFor
 export function rowBoxes(t: Fitted, g: CanvasRenderingContext2D): Box[] {
   g.font = HAND.font.replace('#', '100');
   return t.rows.map((r, i) => ({ x: t.area.x, y: t.top + t.line * i, w: g.measureText(r).width / 100 * t.size, h: t.line }));
+}
+
+/** Where the topics of a line stand, in paper widths. One that is broken over two rows gives two boxes. */
+export function tagBoxes(draft: Draft, g: CanvasRenderingContext2D, t = fitText(draft.text, g, draft.form)): (Box & { topic: string })[] {
+  const words = tidy(draft.text), tags = topicsIn(words, KNOWN); let at = 0; g.font = HAND.font.replace('#', '100');
+  const wide = (s: string) => g.measureText(s).width / 100 * t.size;
+  return t.rows.flatMap((row, i) => {
+    const from = words.indexOf(row, at); at = from + row.length;
+    return tags.filter(a => a.from < at && a.to > from).map(a => {
+      const x = wide(row.slice(0, Math.max(0, a.from - from)));
+      return { topic: a.topic, x: t.area.x + x, y: t.top + t.line * i, w: wide(row.slice(0, a.to - from)) - x, h: t.line };
+    });
+  });
 }
 
 export interface FaceArt { seals: HTMLImageElement; sheets: HTMLImageElement; stamp: HTMLImageElement; band: HTMLImageElement; pictures: Pictures }
@@ -141,6 +156,9 @@ export function paintFace(draft: Draft, art: FaceArt, px: number): HTMLCanvasEle
   drawPieces(c, px, draft, t, art);
   g.fillStyle = paperOf(draft.paper).dark ? PEN.light : PEN.dark;
   eachRow(g, t, px, (r, x, y) => g.fillText(r, x, y));
+  // a topic is underlined, on the desk as well (.marks u)
+  g.strokeStyle = g.fillStyle; g.lineCap = 'round'; g.lineWidth = t.size * px * 0.05;
+  for (const b of tagBoxes(draft, g, t)) { const y = (b.y + b.h * 0.93) * px; g.beginPath(); g.moveTo(b.x * px, y); g.quadraticCurveTo((b.x + b.w / 2) * px, y + b.h * px * 0.035, (b.x + b.w) * px, y - b.h * px * 0.01); g.stroke(); }
 
   const mind = MINDS.findIndex(x => x.key === draft.mind);
   if (mind >= 0) {
