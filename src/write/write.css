@@ -46,6 +46,8 @@ fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; } legend { pad
 #mine-title:focus { outline: none; }
 .mind { color: var(--brick); }
 .status { color: #1c5c40; } .status[data-status=waiting] { color: #7a4a00; } .status[data-status=hidden] { color: var(--brick); }
+.to-picture { display: inline-grid; place-items: center start; min-height: 2.75rem; color: var(--brick); font-size: 1.0625rem; text-underline-offset: 4px; }
+#see .to-picture { display: grid; place-items: center; min-height: 3.75rem; padding: .5rem 1rem; background: var(--brick); color: #fff6e6; font-size: 1.25rem; text-align: center; text-decoration: none; box-shadow: 0 3px 8px #3a24184d; }
 
 /* looking for lines */
 .find { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; } .find input { flex: 1 1 9rem; width: 100%; min-width: 0; min-height: 3rem; padding: .5rem 1rem; border: 0; border-radius: 0; appearance: none; background: #fffaf0; color: inherit; font: inherit; box-shadow: 0 0 0 2px #2a242899 inset; }

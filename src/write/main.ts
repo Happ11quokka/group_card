@@ -2,13 +2,14 @@
 import { CLOSED, type OwnLine } from '../shared/api';
 import { getState, keepUnsent, remembers, unanswered } from '../shared/client';
 import { All } from './all';
+import { wayToPicture } from './card';
 import { Form } from './form';
 import { Mine } from './mine';
 
 const el = (id: string) => document.getElementById(id)!;
 /** the line that the page says it has put up */
 let up: OwnLine | undefined;
-function show(line: OwnLine | undefined) { up = line; el('done').hidden = !line; el('write').hidden = !!line; el('done-words').textContent = line?.text ?? ''; }
+function show(line: OwnLine | undefined) { up = line; el('done').hidden = !line; el('write').hidden = !!line; el('done-words').textContent = line?.text ?? ''; el('see').replaceChildren(line && wayToPicture(line, '그림에서 내 한 줄 보기') || ''); }
 
 const state = getState().catch(() => undefined);                                // without an answer the page goes on; the server says no by itself
 const form = new Form((line, kept) => {
