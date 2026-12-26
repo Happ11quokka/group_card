@@ -73,6 +73,8 @@ async function start() {
   const load = async (i: number) => Promise.all([readPainting(PANELS[i].grid), loadTexture(PANELS[i].painting)]);
   const [first, art, printArt, faceArt] = await Promise.all([load(FIRST), loadArt(import.meta.env.BASE_URL), loadTexture(`${import.meta.env.BASE_URL}art/metoo.webp`), loadFaceArt(import.meta.env.BASE_URL), loadFonts()]);
 
+  await Promise.race([intro.begun, new Promise(done => setTimeout(done, 700))]);
+
   const screen = arrange(PANELS.length, upright()), origin = screen.panels[FIRST], from = PANELS[FIRST].start;
   const wall = new Wall(canvas, art, screen);
   canvas.addEventListener('webglcontextlost', () => showFallback(

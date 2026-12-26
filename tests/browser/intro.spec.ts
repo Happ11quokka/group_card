@@ -11,9 +11,18 @@ test('the door opens onto the wall by itself, fills the screen, and does not com
   const covers = await room.evaluate(e => ({ l: (e as HTMLElement).offsetLeft, t: (e as HTMLElement).offsetTop, w: (e as HTMLElement).offsetWidth, h: (e as HTMLElement).offsetHeight, src: getComputedStyle(e).backgroundImage }));
   expect(covers.l).toBeLessThanOrEqual(1); expect(covers.t).toBeLessThanOrEqual(1); expect(covers.l + covers.w).toBeGreaterThanOrEqual(width - 1); expect(covers.t + covers.h).toBeGreaterThanOrEqual(height - 1);
   expect(covers.src).toContain(width < height ? 'room-tall' : 'room-wide');
+  const film = page.locator('.intro-film'); await expect.poll(() => film.evaluate(v => (v as HTMLVideoElement).currentTime)).toBeGreaterThan(0.2);
+  expect(await film.evaluate(v => (v as HTMLVideoElement).videoWidth < (v as HTMLVideoElement).videoHeight)).toBe(width < height);
   await expect(page.getByRole('heading', { name: '한 줄로 그리는 새해' })).toBeInViewport();        // from the first moment to the wall
   await expect(opening(page)).toHaveCount(0, { timeout: 12_000 }); await expect(write(page)).toBeVisible();
   await page.reload(); await expect(write(page)).toBeVisible(); await expect(opening(page)).toHaveCount(0);
+});
+
+test('without the film the doors open by themselves', async ({ page }) => {
+  await page.route('**/intro/*.mp4', r => r.abort()); await page.goto('/'); await expect(opening(page)).toBeVisible();
+  const leaf = () => page.locator('[data-part=left]').evaluate(e => new DOMMatrix(getComputedStyle(e).transform).m11);         // 1 = closed, 0 = at a right angle
+  await expect.poll(leaf).toBeLessThan(0.5); await expect(page.locator('.intro-film')).toHaveCount(0);
+  await expect(opening(page)).toHaveCount(0, { timeout: 12_000 }); await expect(write(page)).toBeVisible();
 });
 
 test('it can be skipped at any time, with the button, a touch or a key', async ({ page }) => {

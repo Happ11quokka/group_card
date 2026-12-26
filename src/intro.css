@@ -7,9 +7,12 @@
 .intro-walk { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(1px); will-change: transform; }
 .intro [data-part] { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; }
 /* a little in front of the room: two pictures at the same depth flicker in Safari */
-.intro [data-part=light] { transform: translateZ(6px); }
+.intro [data-part=light] { opacity: 0; transform: translateZ(6px); }
+.intro-film { position: absolute; object-fit: fill; pointer-events: none; }
+/* on tall phones the room goes on above and below the film */
+.intro-film.soft { -webkit-mask: linear-gradient(transparent, #000 6% 95%, transparent); mask: linear-gradient(transparent, #000 6% 95%, transparent); }
 .intro-dusk, .intro-glare { position: absolute; inset: 0; pointer-events: none; }
-.intro-dusk { background: #2a140a; opacity: 0; }
+.intro-dusk { background: #2a140a; opacity: .34; }
 .intro-glare { background: radial-gradient(circle at var(--x) var(--y), #fff8e2 0, #ffecbdd9 26%, #ffdb9466 60%, #ffcf7a26 100%); opacity: 0; }
 .intro-wait { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 18px; opacity: 0; }
 .intro-buttons { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: var(--foot); display: flex; gap: 8px; }

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Cuts the approved picture of the hanok doors (raw/kr-door.png) into the parts of the opening scene.
+"""Cuts the approved picture of the hanok doors (raw/kr-door.png) into the parts of the opening scene, and makes its films.
 
-usage: python3 assets-src/pack-intro.py        (needs Pillow, numpy)
+usage: python3 assets-src/pack-intro.py [parts] [films]        (both without arguments; needs Pillow, numpy, ffmpeg)
+
+Order when something changes: parts -> build the page -> tools/intro-stills.mjs (first and last pictures) -> gen-intro.sh -> films.
 
 Nothing here is newly painted: the room with a hole where the two middle leaves are, the two leaves, and the floor
 as it looks with sunlight coming in. The upright room is the middle of the same picture; what a tall phone needs above
 and below is drawn out of the rafters and the floor, along the lines on which they run towards the viewer.
 All measures are pixels of the original, src/intro.ts uses the same ones.
 """
-import subprocess
+import subprocess, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -62,8 +64,41 @@ def room(picture, x0, up):
 def save(im, name, q):
     p = OUT / f'{name}.webp'; im.save(p, quality=q, method=6, alpha_quality=90); print(p.relative_to(ROOT), im.size, f'{p.stat().st_size / 1e3:.0f} kB')
 
-upright = tall()
-for name, picture, x0, up in [('wide', SRC, 0, 0), ('tall', upright, TALL['x'], TALL['up'])]:
-    save(room(picture, x0, up), f'room-{name}', 80); save(lit(picture, x0, up), f'light-{name}', 70)
-save(SRC.crop((LEFT, TOP, MIDDLE, FOOT + 1)), 'leaf-left', 80); save(SRC.crop((MIDDLE, TOP, RIGHT, FOOT + 1)), 'leaf-right', 80)
-upright.save(MAIN / 'assets-src/raw/intro-tall.png')
+def parts():
+    upright = tall()
+    for name, picture, x0, up in [('wide', SRC, 0, 0), ('tall', upright, TALL['x'], TALL['up'])]:
+        save(room(picture, x0, up), f'room-{name}', 80); save(lit(picture, x0, up), f'light-{name}', 70)
+    save(SRC.crop((LEFT, TOP, MIDDLE, FOOT + 1)), 'leaf-left', 80); save(SRC.crop((MIDDLE, TOP, RIGHT, FOOT + 1)), 'leaf-right', 80)
+    upright.save(MAIN / 'assets-src/raw/intro-tall.png')
+
+# shape: (clip, first picture, last picture, size of the web version, quality, the seconds in which the doors move)
+FILMS = {'wide': ('i14-wide-a', 'kr-door', 'intro-open-wide', (1920, 1080), 25, (.45, 3.9)), 'tall': ('i14-tall-a', 'intro-closed-tall', 'intro-open-tall', (900, 1600), 25, (.85, 3.95))}
+LENGTH, FPS = 2.6, 30                                 # how long it lasts on the page (FILM in src/intro.ts)
+
+def terms(a):
+    r, g, b = (a.reshape(-1, 3) / 255).T
+    return np.stack([np.ones_like(r), r, g, b, r * r, g * g, b * b, r * g, g * b, b * r], 1)
+
+def film(name):
+    """The clip in the colours of the picture, quicker, and at both ends one with the pictures it comes from and leads to."""
+    clip, first, last, (w, h), crf, cut = FILMS[name]; raw = MAIN / 'assets-src/raw'
+    a, b = (np.asarray(Image.open(raw / f'{i}.png').convert('RGB').resize((w, h), Image.LANCZOS), np.float32) for i in (first, last))
+    out = subprocess.run(['ffmpeg', '-v', 'error', '-i', raw / f'{clip}.mp4', '-vf', f'fps=48,trim={cut[0]}:{cut[1]},setpts=(PTS-STARTPTS)*{LENGTH / (cut[1] - cut[0])},fps={FPS},scale={w}:{h}:flags=lanczos', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], stdout=subprocess.PIPE, check=True).stdout
+    f = np.frombuffer(out, np.uint8).reshape(-1, h, w, 3); n = len(f)
+    soft = lambda x: np.asarray(Image.fromarray(np.clip(x, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2)), np.float32)
+    fit, *_ = np.linalg.lstsq(np.vstack([terms(soft(f[0]))[::41], terms(soft(f[-1]))[::41]]), np.vstack([soft(a).reshape(-1, 3)[::41], soft(b).reshape(-1, 3)[::41]]), rcond=None)
+    path = OUT / f'door-{name}.mp4'
+    enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(FPS), '-i', '-', '-an', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'veryslow', '-crf', str(crf),
+                            '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', path], stdin=subprocess.PIPE)
+    for i, x in enumerate(f):
+        x = (terms(x.astype(np.float32)) @ fit).reshape(h, w, 3); start, end = max(0, 1 - i / 5), max(0, 1 - (n - 1 - i) / 9)
+        x = x * (1 - start) + a * start; x = x * (1 - end) + b * end
+        if i in (6, n - 11): print(f'  frame {i}: differs from the picture by {np.abs(x - (a if i < 9 else b)).mean():.1f} of 255')
+        enc.stdin.write(np.clip(x + .5, 0, 255).astype(np.uint8).tobytes())
+    enc.stdin.close(); assert enc.wait() == 0
+    print(path.relative_to(ROOT), f'{n} frames, {n / FPS:.2f} s, {path.stat().st_size / 1e3:.0f} kB')
+
+if __name__ == '__main__':
+    if 'parts' in sys.argv or len(sys.argv) < 2: parts()
+    if 'films' in sys.argv or len(sys.argv) < 2: [film(n) for n in FILMS]
+    [film(n) for n in FILMS if n in sys.argv]
