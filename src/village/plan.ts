@@ -18,7 +18,7 @@ export interface Place {
 export const PLACES: Place[] = [
   { id: 'gate', name: '대문', towards: '대문으로', told: '대문 앞에 왔어요. 문이 활짝 열려 있고, 안으로 마당이 보여요.', spot: [0, 5.6] },
   { id: 'yard', name: '마당', towards: '마당으로', told: '마당에 왔어요. 왼쪽에 소나무와 장독대가 있고, 오른쪽에 사랑방이 있어요.', spot: [0, -8.6] },
-  { id: 'study', name: '사랑방', towards: '사랑방으로', told: '사랑방에 왔어요. 창으로 아침 햇살이 들고, 책상 위에 빈 책이 펼쳐져 있어요.', spot: [7.4, -10.2] },
+  { id: 'study', name: '사랑방', towards: '사랑방으로', told: '사랑방에 왔어요. 벽에 국민의 의견으로 바뀐 일 세 가지가 붙어 있어요.', spot: [7.4, -10.2] },
 ];
 
 /** The house: the middle of its pillars, and half of what they take. Its middle bay, 4.6 wide, is the study. */
