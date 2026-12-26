@@ -15,13 +15,16 @@ export class OwnNote {
   private knobs = { uLift: { value: 1 }, uPinIn: { value: 0 }, uSoak: { value: 0 }, uFade: { value: 1 }, uLit: { value: 0 } };
   private mesh;
 
-  constructor(private wall: Wall, panel: number, face: Texture, color: Rgb, readonly size: Size, sheet: number, seed: number) {
+  constructor(private wall: Wall, panel: number, face: Texture, color: Rgb, readonly size: Size, sheet: number, seed: number, at = { x: 0, y: size.h * 0.43 }) {
     this.form.set([0, 0.25, sheet, seed]);
-    const pin = new Float32Array([BRASS, 0, size.h * 0.43, 0.4]);
+    const pin = new Float32Array([BRASS, at.x, at.y, 0.4]);
     this.mesh = paperMesh({ iPlace: this.place, iForm: this.form, iTint: new Float32Array([...color, 0]), iInk: new Float32Array(4), iInkBox: new Float32Array([0, 0, 1, 1]), iPin: pin },
       1, { ...wall.panels[panel].uniforms, ...this.knobs, uFace: { value: face } }, true);
     wall.panels[panel].group.add(this.mesh);
   }
+
+  /** Shows another picture, for example once a photo has been found. */
+  set face(t: Texture) { const u = this.mesh.material.uniforms.uFace; (u.value as Texture).dispose(); u.value = t; }
 
   /** Over to another panel; x and y count from that one afterwards. */
   change(panel: number, x: number, y: number) {

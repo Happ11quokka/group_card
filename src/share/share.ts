@@ -5,10 +5,12 @@
 import './share.css';
 import { el, type Scene } from '../compose/scene';
 import type { Line } from '../line';
+import { photosOf } from '../photo/photos';
 import { NAME, sharePicture } from './picture';
 
 const HTML = `
   <img id="share-image" hidden>
+  <p id="share-photo" hidden>이 이미지에는 내 사진이 들어 있어요. 저장하거나 보낼 때만 기기 밖으로 나가요.</p>
   <p id="share-words" role="status"></p>
   <div class="share-buttons"><button type="button" class="main" id="share-send">보내기</button><button type="button" class="main" id="share-save">저장</button><button type="button" class="plain" id="share-close">닫기</button></div>`;
 
@@ -34,7 +36,7 @@ export class Share {
   /** Makes the picture of a line. Must only be called because somebody has asked for it. */
   async open(line: Line) {
     const { box } = this, image = el<HTMLImageElement>(box, '#share-image'), round = ++this.round;
-    this.offer(false, false); this.tell('이미지를 만들고 있어요.'); if (!box.open) box.showModal();
+    el(box, '#share-photo').hidden = !photosOf(line).length; this.offer(false, false); this.tell('이미지를 만들고 있어요.'); if (!box.open) box.showModal();
     try {
       await new Promise(done => setTimeout(done, 40));                    // the dialog first
       const c = await sharePicture(this.scene, line), blob = await new Promise<Blob | null>(done => c.toBlob(done, 'image/jpeg', 0.92));
@@ -47,7 +49,7 @@ export class Share {
       this.url = can.inApp ? c.toDataURL('image/jpeg', 0.92) : URL.createObjectURL(blob);
       image.src = this.url; await image.decode(); if (round !== this.round) return;
       const { title } = this.scene.panels.find(p => p.key === line.spot.panel)!;
-      image.alt = `${NAME}. ‘${line.text}’라고 쓴 종이가 ‘${title}’ 그림의 한 조각이 된 이미지`; image.hidden = false;
+      image.alt = `${NAME}. ${line.text ? `‘${line.text}’라고 쓴 종이가` : '사진 스티커가'} ‘${title}’ 그림의 한 조각이 된 이미지`; image.hidden = false;
       this.offer(can.send, can.save); this.tell(can.inApp ? HOLD : can.save ? '' : '‘보내기’에서 사진으로 저장할 수도 있어요.');
       el(box, can.send ? '#share-send' : can.save ? '#share-save' : '#share-close').focus({ preventScroll: true });
     } catch (e) {

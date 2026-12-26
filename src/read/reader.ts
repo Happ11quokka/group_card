@@ -16,7 +16,7 @@ export interface Paper {
   /** its place on the wall */
   panel: number; x: number; y: number; rot: number; w: number; h: number;
   color: Rgb; dark: boolean;
-  /** cell of public/art/sheets.webp */
+  /** cell of public/art/sheets.webp; -1 = no sheet, `write` brings everything */
   sheet: number;
   /** puts the writing on the paper, which is `w` x `h` CSS pixels large */
   write(on: HTMLElement, w: number, h: number): void;
@@ -64,7 +64,7 @@ class Held {
       b.style.cssText = `left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px`; b.style.color = words.style.color; if (t.font) { b.style.font = t.font; b.textContent = `#${t.topic}`; }
       b.onclick = () => this.onTopic(t.topic); return b;
     }) ?? [];
-    sheet.querySelectorAll(':scope > :is(.skin, .held-words, .tag)').forEach(o => o.remove()); sheet.prepend(skin, words, ...tags);
+    sheet.querySelectorAll(':scope > :is(.skin, .held-words, .tag)').forEach(o => o.remove()); sheet.prepend(...(p.sheet < 0 ? [] : [skin]), words, ...tags);
     this.box.style.cssText = `width:${this.w}px;height:${this.h}px;--s:${Math.min(this.w, this.h)}px`;
   }
 }

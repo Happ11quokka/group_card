@@ -2,21 +2,32 @@
 // paper shader lays over the sheet. The desk shows the same thing with ordinary HTML for words and seal, so both
 // take every measure from here, and both draw what lies below the words with `drawPieces`.
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace } from 'three';
-import { letters, MINDS, paperOf, tidy, type Draft, type LineForm, type Sticker } from '../line';
-import { halfBox, MARGIN, tall, type Box } from '../pieces';
+import { formOf, letters, MINDS, paperOf, tidy, type Draft, type LineForm, type Sticker } from '../line';
+import { halfBox, MARGIN, PHOTO_KIND, tall, type Box } from '../pieces';
 import { HANDS } from './ink';
 import { KNOWN } from '../data/samples';
 import { topicsIn } from '../topics';
-import { paint, Pictures } from './pictures';
+import { paint, Pictures, RIM } from './pictures';
 
 /** The visitor's hand. */
 export const HAND = HANDS[1];
 /** Places on a kind of paper as parts of its WIDTH, y down. Seal: centre and size. `sheet` = cell of public/art/sheets.webp. */
-export interface Plan { area: Box; seal: { x: number; y: number; size: number; turn: number }; sheet: number; largest: number; smallest: number; px: number }
+export interface Plan { area: Box; seal: { x: number; y: number; size: number; turn: number }; sheet: number; largest: number; smallest: number; px: number; /** where the pin goes in */ pin?: { x: number; y: number } }
 const MEMO: Plan = { area: { x: 0.1, y: 0.18, w: 0.8, h: 0.56 }, seal: { x: 0.815, y: 0.82, size: 0.21, turn: 0.05 }, sheet: 0, largest: 0.2, smallest: 0.06, px: 512 };
 /** The seal of a postcard is stamped onto its postage stamp; below it there is room for pieces. */
 const POSTCARD: Plan = { area: { x: 0.065, y: 0.095, w: 0.655, h: 0.46 }, seal: { x: 0.863, y: 0.143, size: 0.138, turn: 0.05 }, sheet: 1, largest: 0.115, smallest: 0.04, px: 704 };
-export const planOf = (form: LineForm): Plan => form === 'postcard' ? POSTCARD : MEMO;
+/** A photo sticker has no sheet of its own: the photo, and over its foot a slip of paper with the words and the seal, held by the pin. */
+const PHOTO: Plan = { area: { x: 0.075, y: 0.9, w: 0.68, h: 0.2 }, seal: { x: 0.868, y: 1.002, size: 0.17, turn: 0.05 }, sheet: -1, largest: 0.15, smallest: 0.045, px: 832, pin: { x: 0.5, y: 0.892 } };
+const PHOTO_FOOT = 0.955, PHOTO_ROOM = { w: 1.16, h: 0.94, area: 0.8 };
+const SLIP_BOX: Box = { x: 0.02, y: 0.868, w: 0.96, h: 0.262 };
+export const planOf = (form: LineForm): Plan => form === 'postcard' ? POSTCARD : form === 'photo' ? PHOTO : MEMO;
+/** The slip under words and seal of a photo; without words it is only as large as the seal. */
+const slipBox = (words: boolean): Box => words ? SLIP_BOX : { ...SLIP_BOX, x: 0.735, w: 0.265 };
+/** Where the pin goes in, in panel units from the middle of the paper, y up. */
+export function pinOf(draft: Draft) {
+  const { pin } = planOf(draft.form), { w, h } = formOf(draft.form); if (!pin) return { x: 0, y: h * 0.43 };
+  return { x: ((tidy(draft.text) ? pin.x : slipBox(false).x + slipBox(false).w / 2) - 0.5) * w, y: h / 2 - pin.y * w };
+}
 /** Printed on every postcard: stamp around the seal, patchwork band along the lower edge. Paper widths. */
 const STAMP = 0.205;
 export const BAND = { x: 0.03, y: 0.576, w: 0.94, h: 0.064 };
@@ -35,6 +46,8 @@ function breakRows(text: string, width: (s: string) => number, room: number): { 
   for (const word of text.split(' ')) {
     const both = row ? `${row} ${word}` : word;
     if (width(both) <= room) { row = both; continue; }
+    // text boxes leave a # behind at the end of a row if it alone still fits there: such a size will not do
+    if (row && word.startsWith('#') && width(`${row} #`) <= room) cut = true;
     if (row) rows.push(row);
     row = '';
     for (const l of letters(word)) {
@@ -113,9 +126,10 @@ export function needsSlip(draft: Draft, pictures: Pictures): boolean {
 /**
  * Everything below the words: what is printed on the paper, and the pieces. The canvas is larger than the paper by
  * MARGIN on every side, because pieces may stick out. Around the words the pieces are cut away, so that every word
- * stays readable, whatever lies under it. `held` = the piece in the hand; it floats a little.
+ * stays readable, whatever lies under it. `held` = the piece in the hand; it floats a little. `open` = still being
+ * written on, so there has to be room for words that are not there yet.
  */
-export function drawPieces(c: HTMLCanvasElement, px: number, draft: Draft, t: Fitted, art: FaceArt, held?: { piece: Sticker; lift: number }) {
+export function drawPieces(c: HTMLCanvasElement, px: number, draft: Draft, t: Fitted, art: FaceArt, held?: { piece: Sticker; lift: number }, open = false) {
   const high = tall(draft.form), w = Math.round((1 + 2 * MARGIN) * px), h = Math.round((high + 2 * MARGIN) * px);
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(1, 0, 0, 1, MARGIN * px, MARGIN * px);
@@ -129,6 +143,7 @@ export function drawPieces(c: HTMLCanvasElement, px: number, draft: Draft, t: Fi
   g.save(); g.globalCompositeOperation = 'destination-out'; g.lineJoin = 'round'; g.lineWidth = 2 * px * (0.0055 + 0.045 * t.size);
   eachRow(g, t, px, (r, x, y) => g.strokeText(r, x, y));
   g.restore();
+  if (draft.form === 'photo') { drawPhoto(g, px, draft, art, open, !!t.rows.length); return; }
   if (draft.form !== 'postcard') return;
   const { seal } = planOf('postcard');
   g.save(); g.globalCompositeOperation = 'destination-over';   // the print of the postcard lies below the pieces
@@ -148,6 +163,39 @@ function slip(sheets: HTMLImageElement, cell: number): HTMLCanvasElement {
   draw(); g.globalCompositeOperation = 'multiply'; g.fillStyle = SLIP_COLOR; g.fillRect(0, 0, cell, cell);
   g.globalCompositeOperation = 'destination-in'; draw();
   return c;
+}
+
+/** The photo of a photo sticker and the slip over its foot. Drawn below what is there already, so the upper one comes first. */
+function drawPhoto(g: CanvasRenderingContext2D, px: number, draft: Draft, art: FaceArt, open: boolean, words: boolean) {
+  const at = slipBox(open || words), slip = torn(art.sheets, at.w * px, at.h * px, SLIP_BOX.w * px, paperOf(draft.paper).color), out = SLIP_EDGE * SLIP_BOX.w * px;
+  const place = () => g.drawImage(slip, at.x * px - out, at.y * px - out);
+  g.save(); g.globalCompositeOperation = 'destination-over'; place();
+  g.shadowColor = 'rgba(30,15,10,.5)'; g.shadowBlur = px * 0.016; g.shadowOffsetX = px * 0.003; g.shadowOffsetY = px * 0.008; place(); g.shadowColor = 'transparent';
+  const picture = draft.photo && art.pictures.of(PHOTO_KIND + draft.photo);
+  if (picture) {
+    // photos of every shape get about the same amount of wall
+    const r = picture.ratio, w = Math.sqrt(PHOTO_ROOM.area * r), h = w / r, k = Math.min(1, PHOTO_ROOM.w / w, PHOTO_ROOM.h / h);
+    g.translate(px / 2, (PHOTO_FOOT - h * k / 2) * px); paint(g, picture, Math.max(w, h) * k * px);
+  } else if (!open) {                                          // the browser has thrown the photo away
+    g.fillStyle = '#8d8478'; g.textAlign = 'center'; g.font = HAND.font.replace('#', String(px * 0.085)); g.fillText('사진이 지워졌어요', px / 2, px * 0.5);
+    g.fillStyle = RIM; g.fillRect(px * 0.1, px * 0.1, px * 0.8, px * 0.84);
+  }
+  g.restore();
+}
+
+const SLIP_EDGE = 0.125;
+/** A slip of torn paper of any shape out of the four corners of a square sheet, so that edges and fibres are not stretched. `like` = width of the whole sheet. */
+function torn(sheets: HTMLImageElement, w: number, h: number, like: number, color: number[]): HTMLCanvasElement {
+  const cell = sheets.naturalWidth / 4, k = like / (cell * 0.8), out = like * SLIP_EDGE, c = document.createElement('canvas'); c.width = Math.ceil(w + 2 * out); c.height = Math.ceil(h + 2 * out);
+  const a = document.createElement('canvas'); a.width = c.width; a.height = c.height;
+  const g = a.getContext('2d')!, f = c.getContext('2d')!, W = c.width / 2, H = c.height / 2, sx = SLIP % 4 * cell, sy = Math.floor(SLIP / 4) * cell;
+  // the lower half reaches up into the upper one and fades out there, or the joint would show as a line
+  const half = (j: 0 | 1, from: number) => { for (const i of [0, 1]) g.drawImage(sheets, sx + i * (cell - W / k), sy + (j ? cell - (2 * H - from) / k : 0), W / k, (2 * H - from) / k, i * W, from, W, 2 * H - from); };
+  const top = H * 0.5; half(1, top); g.globalCompositeOperation = 'destination-in';
+  const fade = g.createLinearGradient(0, top, 0, H * 1.5); fade.addColorStop(0, '#0000'); fade.addColorStop(1, '#000'); g.fillStyle = fade; g.fillRect(0, 0, a.width, a.height);
+  g.globalCompositeOperation = 'destination-over'; g.save(); g.beginPath(); g.rect(0, 0, a.width, H * 1.5); g.clip(); half(0, 0); g.restore();
+  f.drawImage(a, 0, 0); f.globalCompositeOperation = 'multiply'; f.fillStyle = `rgb(${color.map(v => Math.min(255, v * 278)).join(' ')})`; f.fillRect(0, 0, c.width, c.height);
+  f.globalCompositeOperation = 'destination-in'; f.drawImage(a, 0, 0); return c;
 }
 
 /** Everything that is on an own paper of `px` pixels width. The picture is larger than the paper by MARGIN (in paper widths) on every side. */

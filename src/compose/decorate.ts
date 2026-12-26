@@ -94,7 +94,7 @@ export class Decorator {
   show() {
     if (!this.draft || !this.paper.offsetWidth) return;
     const { text } = this.hooks.words(), px = this.paper.offsetWidth;
-    drawPieces(this.canvas, Math.round(px * Math.min(2, devicePixelRatio)), this.draft, text, this.art, this.raised && { piece: this.raised, lift: this.lift });
+    drawPieces(this.canvas, Math.round(px * Math.min(2, devicePixelRatio)), this.draft, text, this.art, this.raised && { piece: this.raised, lift: this.lift }, true);
     this.canvas.style.left = this.canvas.style.top = `${-MARGIN * px}px`;
     this.canvas.style.width = `${(1 + 2 * MARGIN) * px}px`; this.canvas.style.height = `${(this.high + 2 * MARGIN) * px}px`;
     this.outline();
@@ -190,7 +190,7 @@ export class Decorator {
   private name(p: Sticker) { return this.art.pictures.of(p.kind)?.name ?? '스티커'; }
   private kept(p: Sticker) { return keepOn(p, this.draft.form, this.art.pictures.ratio(p.kind)); }
   private free(kind: string, not?: Sticker) {
-    const ratio = this.art.pictures.ratio, all = this.draft.stickers.filter(p => p !== not), high = this.high, size = usualSize(this.draft.form);
+    const ratio = this.art.pictures.ratio, all = this.draft.stickers.filter(p => p !== not), high = this.high, size = usualSize(this.draft.form, kind);
     const others = all.map(p => { const b = halfBox(p.size, p.rot, ratio(p.kind)); return { x: p.x - b.w, y: p.y * high - b.h, w: b.w * 2, h: b.h * 2 }; });
     return freePlace([...this.hooks.words().taken, ...others], this.draft.form, size, ratio(kind));
   }
@@ -198,7 +198,7 @@ export class Decorator {
     if (this.draft.stickers.length >= MOST) { this.hooks.refuse(`한 장에 ${MOST}개까지 붙일 수 있어요. 하나를 떼면 더 붙일 수 있어요.`); return undefined; }
     // hands do not stick things on perfectly straight
     const n = this.draft.stickers.length, rot = [-0.12, 0.09, -0.05, 0.14, -0.09, 0.05][n % 6];
-    return this.kept({ kind, ...this.free(kind), size: usualSize(this.draft.form), rot });
+    return this.kept({ kind, ...this.free(kind), size: usualSize(this.draft.form, kind), rot });
   }
   private change(by: (p: Sticker) => Sticker, words: (p: Sticker, was: Sticker) => string) {
     const p = this.chosen; if (!p || this.hold) return;

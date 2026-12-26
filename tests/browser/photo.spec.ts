@@ -1,0 +1,131 @@
+import { expect, test, type Page } from '@playwright/test';
+import { colorGap, readPng, shrink } from './pixels';
+
+// Drawn by us (a plush dog in a hanok), saved like a photo from a phone: lying on its side, with place and camera inside.
+const DOG = 'tests/browser/photos/dog-lying-with-place.jpg';
+const button = (page: Page, name: string | RegExp, exact = true) => page.getByRole('button', { name, exact });
+const text = (page: Page) => page.getByRole('textbox', { name: '한 줄 쓰기' });
+const state = (page: Page) => page.locator('#photo-state');
+const file = (page: Page) => page.locator('#photo-file');
+const mine = (page: Page) => page.getByRole('list', { name: '내가 붙인 한 줄' }).getByRole('button');
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('saehae-hanjul:lines') ?? '{"lines":[]}').lines);
+/** What lies in the browser's own drawer for photos. */
+const album = (page: Page) => page.evaluate(() => new Promise<{ key: string; type: string; text: string }[]>((ok, no) => {
+  const r = indexedDB.open('saehae-hanjul', 1); r.onerror = no; r.onupgradeneeded = () => r.result.createObjectStore('photos');
+  r.onsuccess = () => {
+    const s = r.result.transaction('photos').objectStore('photos'), keys = s.getAllKeys(), all = s.getAll();
+    all.onsuccess = () => { r.result.close(); ok(all.result.map((f: { type: string; bytes: ArrayBuffer }, i: number) => ({ key: String(keys.result[i]), type: f.type, text: new TextDecoder('latin1').decode(f.bytes) }))); };
+  };
+}));
+
+async function desk(page: Page, form: string | RegExp = /^사진/) {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click(); await button(page, form).click();
+}
+async function pin(page: Page) {
+  await button(page, '벽으로 가져가기').click(); await button(page, '압정 꽂기').click();
+  await expect(page.getByText(/^붙였어요\./).first()).toBeAttached();
+}
+const look = async (page: Page) => { await page.waitForTimeout(80); return readPng(await page.screenshot({ scale: 'css' })); };
+
+test('a photo becomes a sticker, stays on the device and is there again after a reload', async ({ page }) => {
+  test.setTimeout(90_000);
+  const asked: { method: string; url: string; body: boolean }[] = [], broken: string[] = [];
+  page.context().on('request', r => asked.push({ method: r.method(), url: r.url(), body: !!r.postDataBuffer() })); page.on('websocket', w => asked.push({ method: 'WS', url: w.url(), body: true }));
+  await page.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.error('policy', e.violatedDirective, e.blockedURI)));
+  page.on('console', m => { if (m.type() === 'error') broken.push(m.text()); });
+  const answer = page.waitForResponse(r => new URL(r.url()).pathname === '/'); await desk(page);
+  expect((await answer).headers()['content-security-policy']).toContain("connect-src 'self'");          // the policy of the public server is on
+  // the notice comes first, the model only with the wish to choose a photo
+  await expect(page.getByText('얼굴이나 개인정보가 없는 사진을 써 주세요. 사진은 기기 밖으로 나가지 않습니다.')).toBeVisible();
+  const model = () => asked.filter(r => /\.(onnx|wasm|bin)$/.test(r.url)); expect(model()).toHaveLength(0);
+  await file(page).setInputFiles(DOG);
+  await expect(button(page, '원본 그대로')).toBeVisible(); await text(page).fill('산책 신청도 한 번에!');        // nobody has to wait
+  await expect(state(page)).toHaveText('배경을 지웠어요.', { timeout: 45_000 }); expect(model()).toHaveLength(2);
+  // upright and cut out: the dog is there, beside its ears one sees the cloth of the desk and not the brown hanok
+  const p = await look(page), b = (await page.locator('#own-paper').boundingBox())!, at = (x: number, y: number) => { const i = (Math.round(b.y + b.height * y) * p.width + Math.round(b.x + b.width * x)) * 3; return [p.rgb[i], p.rgb[i + 1], p.rgb[i + 2]]; };
+  const [r, , blue] = at(0.06, 0.08); expect(r - blue).toBeLessThan(0.2); expect(Math.min(...at(0.48, 0.55))).toBeGreaterThan(0.6);
+  // where there is a photo and not what lies behind it: the dog's middle and the slip with the words
+  const inner = (o: { x: number; y: number; width: number; height: number }) => ({ x: o.x + o.width * 0.38, y: o.y + o.height * 0.12, width: o.width * 0.24, height: o.height * 0.82 }), table = shrink(p, inner(b), 6, 20);
+
+  await pin(page); await expect(page.getByText('이 한 줄은 이 브라우저에만 저장돼요.').first()).toBeAttached();
+  const kept = await album(page); expect(kept).toHaveLength(1); expect(kept[0].text).not.toMatch(/Exif|GPS|TestCam|TestPhone/);
+  expect((await stored(page))[0]).toMatchObject({ form: 'photo', photo: kept[0].key, text: '산책 신청도 한 번에!' });
+
+  await page.reload(); await expect(mine(page)).toHaveAccessibleName('바람: 산책 신청도 한 번에!');
+  await button(page, '내 한 줄', false).first().click(); await expect(page.getByRole('dialog', { name: '내가 붙인 한 줄' })).toBeVisible();
+  const held = (await page.locator('.held').boundingBox())!; expect(colorGap(table, shrink(await look(page), inner(held), 6, 20))).toBeLessThan(0.08);
+  // nothing was ever sent, and everything that was fetched came from our own server
+  const home = new URL(page.url()).origin;
+  expect(asked.filter(q => q.method !== 'GET' || q.body || !(q.url.startsWith(home) || q.url.startsWith('blob:') || q.url.startsWith('data:')))).toEqual([]);
+  expect(broken).toEqual([]);
+
+  // taken off, it is gone from the device as well; put back, it is kept again
+  await button(page, '떼어 내기').click(); await expect.poll(async () => (await album(page)).length).toBe(0);
+  await button(page, '다시 붙이기').click(); await expect.poll(async () => (await album(page)).length).toBe(1);
+});
+
+test('without the model, or without the patience, the original goes up', async ({ page }) => {
+  await page.route(/\.onnx$/, r => r.abort()); await desk(page); await file(page).setInputFiles(DOG);
+  await expect(state(page)).toHaveText('배경을 지우지 못했어요. 원본 그대로 붙여 두었어요.'); await pin(page);
+  expect((await stored(page))[0]).toMatchObject({ form: 'photo', text: '' });                       // words are not a must
+  await expect(mine(page)).toHaveAccessibleName('바람: 사진 스티커'); expect((await album(page))[0]).toMatchObject({ type: 'image/jpeg' });
+
+  // the picture to send has it as well
+  await button(page, '이미지 저장').first().click(); await expect(page.getByRole('img', { name: /사진 스티커가 ‘.+’ 그림의 한 조각/ })).toBeVisible(); await expect(page.getByText('이 이미지에는 내 사진이 들어 있어요. 저장하거나 보낼 때만 기기 밖으로 나가요.')).toBeVisible(); await page.locator('#share-close').click();
+
+  await page.unroute(/\.onnx$/); await page.route(/\.onnx$/, () => { /* never answers */ }); await desk(page); await file(page).setInputFiles(DOG);
+  await expect(state(page)).toHaveText('배경 지우는 도구를 받고 있어요.'); await expect(state(page)).toHaveText(/기다리지 않고 원본으로/, { timeout: 12_000 });
+  await button(page, '원본 그대로').click(); await expect(state(page)).toHaveText('원본 그대로 붙여요.'); await pin(page); expect(await stored(page)).toHaveLength(2);
+});
+
+test('a photo is a piece on a memo as well, cut out or whole', async ({ page }) => {
+  test.setTimeout(90_000);
+  await desk(page, /^메모지/); await text(page).fill('우리 집 막내'); await button(page, /꾸미기$/).click(); await button(page, '사진').click();
+  await expect(page.getByText(/사진은 기기 밖으로 나가지 않습니다/)).toBeVisible(); await file(page).setInputFiles(DOG);
+  const piece = page.getByRole('application', { name: '종이에 붙인 스티커' }).getByRole('button', { name: /^내 사진/ }); await expect(piece).toHaveCount(1);
+  const shape = () => piece.evaluate((b: HTMLElement) => b.offsetWidth / b.offsetHeight);
+  await expect(state(page)).toHaveText('배경을 지웠어요.', { timeout: 45_000 }); const cut = await shape();
+  await button(page, '원본 그대로').click(); const whole = await shape(); expect(whole).toBeLessThan(0.8); expect(Math.abs(cut - whole)).toBeGreaterThan(0.02);
+  await button(page, '배경 지우기').click(); expect(await shape()).toBeCloseTo(cut, 2);
+  await pin(page); const [line] = await stored(page); expect(line.stickers[0].kind).toMatch(/^photo:.+-cut$/); expect(line.photo).toBeUndefined();
+  await expect(mine(page)).toHaveAccessibleDescription('꾸민 것: 내 사진'); expect(await album(page)).toHaveLength(1);
+});
+
+test('a cut-out that has probably gone wrong is not passed off as a good one', async ({ page }) => {
+  test.setTimeout(90_000);
+  await desk(page); await file(page).setInputFiles('tests/browser/photos/dog-before-paintings.jpg');
+  await expect(state(page)).toHaveText('배경이 깔끔하게 지워지지 않은 것 같아요. 원본 그대로 붙여도 좋아요.', { timeout: 45_000 });
+  await button(page, '원본 그대로').click(); await expect(state(page)).toHaveText('원본 그대로 붙여요.');
+});
+
+test('a red thread passes behind a photo sticker, not across it', async ({ page }) => {
+  // hung right between two examples that are tied together; its photo is gone, so there is one pale empty print to look at
+  await page.addInitScript(() => localStorage.setItem('saehae-hanjul:lines', JSON.stringify({ version: 1, lines: [{ id: 'p', form: 'photo', photo: 'gone-whole', paper: 'yellow', text: '', topics: [], stickers: [], mind: '바람', spot: { panel: 'tiger', x: 5.7, y: 10.4, rot: 0 }, at: 1798270000000 }] })));
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor();
+  await button(page, '내 한 줄', false).first().click(); await button(page, '제자리로').click(); await page.mouse.move(1, 1); await page.waitForTimeout(400);
+  const p = await look(page), b = (await mine(page).boundingBox())!, red = (x0: number, x1: number, y0: number, y1: number) => { let n = 0; for (let y = Math.round(b.y + b.height * y0); y < b.y + b.height * y1; y++) for (let x = Math.round(b.x + b.width * x0); x < b.x + b.width * x1; x++) { const i = (y * p.width + x) * 3; if (p.rgb[i] > 0.5 && p.rgb[i + 1] < 0.3 && p.rgb[i + 2] < 0.3) n++; } return n; };
+  expect(b.width).toBeGreaterThan(80); expect(red(0.14, 0.86, 0.12, 0.7)).toBe(0);
+});
+
+test('no room, no picture, no photo at all: plain words', async ({ page }) => {
+  await page.route(/\.onnx$/, r => r.abort());
+  await page.addInitScript(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await desk(page); await button(page, '벽으로 가져가기').click();
+  await expect(page.locator('#desk-notice')).toHaveText('붙일 사진을 먼저 골라 주세요.'); await expect(file(page)).toBeFocused();
+  await file(page).setInputFiles({ name: 'list.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await expect(state(page)).toContainText('사진으로 열 수 없어요');
+  await file(page).setInputFiles({ name: 'IMG_1.HEIC', mimeType: 'image/heic', buffer: Buffer.from('hello') }); await expect(state(page)).toContainText('아이폰 사진 형식');
+  await file(page).setInputFiles(DOG); await expect(state(page)).toContainText('원본 그대로'); await expect(page.locator('#desk-notice')).toHaveText(''); await pin(page);
+  await expect(page.getByText('저장 공간이 모자라서 사진은 지금만 보여요. 새로고침하면 사라져요.').first()).toBeAttached();
+  await expect(mine(page)).toHaveCount(1); await page.reload(); await expect(button(page, '한 줄 남기기')).toBeVisible(); await expect(mine(page)).toHaveCount(0);
+});
+
+test('from afar the photo takes on the colours of the painting', async ({ page }) => {
+  await page.route(/\.onnx$/, r => r.abort()); await desk(page); await file(page).setInputFiles(DOG); await expect(state(page)).toContainText('원본 그대로'); await pin(page);
+  // calm visitors stand in front of the whole picture at once; there the line is, and there it is taken off again
+  await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true }); await page.waitForTimeout(600);
+  const box = () => mine(page).evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+  const b = await box(), there = await look(page); expect(b.width).toBeGreaterThan(20); expect(b.width).toBeLessThan(160);
+  await page.evaluate(() => localStorage.clear()); await page.reload(); await expect(button(page, '한 줄 남기기')).toBeVisible(); await button(page, '그림 보기').click(); await page.waitForTimeout(600);
+  expect(colorGap(shrink(there, b, 6, 7), shrink(await look(page), b, 6, 7))).toBeLessThan(0.09);
+});

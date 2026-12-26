@@ -3,11 +3,13 @@
 import { formOf, FORMS, letters, MINDS, paperOf, PAPERS, tidy, type Draft, type LineForm, type Mind, type PaperKey } from '../line';
 import { TOPICS } from '../data/scrolls';
 import type { Refusal } from '../gate';
+import type { Photos } from '../photo/photos';
+import { PhotoTray } from '../photo/tray';
 import { KNOWN, TAGS } from '../data/samples';
 import type { LineRef } from '../ref';
 import type { Look } from '../tie';
 import { openTopic, suggest, topicsIn } from '../topics';
-import { cellStyle, EMOJI, EMOJI_KIND, moveOver, SETS, tall } from '../pieces';
+import { cellStyle, EMOJI, EMOJI_KIND, moveOver, PHOTO_KIND, SETS, tall } from '../pieces';
 import { BAND, fitText, HAND, needsSlip, PEN, planOf, rowBoxes, type FaceArt } from '../wall/face';
 import { Decorator } from './decorate';
 import { markWords } from './marks';
@@ -16,6 +18,7 @@ import { el } from './scene';
 /** small pictures of the forms, made of the same papers as the real ones */
 const PICTURES: Record<string, string> = {
   memo: '<i><i class="skin"></i></i>', postcard: '<i><i class="skin" style="--sheet:33.333% 0%"></i><i class="band"></i><i class="stamp"></i></i>', scroll: '<i></i>',
+  photo: `<i><i class="sticker" style="${cellStyle('tiger')}"></i><i class="label"></i></i>`,
 };
 
 const HTML = `
@@ -49,11 +52,13 @@ const HTML = `
           </div>
         </div>
         <div class="choice sets" role="group" aria-label="스티커 묶음">
-          ${[...SETS.map(s => s.name), '이모지'].map(n => `<button type="button" data-set="${n}" aria-pressed="false">${n}</button>`).join('')}
+          ${[...SETS.map(s => s.name), '이모지', '사진'].map(n => `<button type="button" data-set="${n}" aria-pressed="false">${n}</button>`).join('')}
         </div>
         ${SETS.map(s => `<div class="set" data-of="${s.name}" hidden>${s.stickers.map(([kind, name]) => `<button type="button" data-kind="${kind}" aria-label="${name}" title="${name}"><i class="sticker" style="${cellStyle(kind)}"></i></button>`).join('')}</div>`).join('')}
         <div class="set emoji" data-of="이모지" hidden>${EMOJI.map(([sign, name]) => `<button type="button" data-kind="${EMOJI_KIND}${sign}" aria-label="${name}" title="${name}">${sign}</button>`).join('')}</div>
+        <div class="set photo" data-of="사진" hidden></div>
       </div>
+      <div class="drawer" data-drawer="photo" role="group" aria-label="사진 고르기"></div>
       <div class="drawer" data-drawer="scroll" role="group" aria-label="이어 쓸 두루마리 고르기">
         <p class="topic-hint" id="topic-hint"></p>
         <div class="topics">${TOPICS.map((t, i) => `<button type="button" class="topic" data-topic="${i}"><span class="topic-picture" style="--col:${i % 2};--row:${Math.floor(i / 2)}"></span><b>${t.name}</b><small>${t.about}</small></button>`).join('')}</div>
@@ -61,6 +66,7 @@ const HTML = `
     </div>
     <div class="own-paper" id="own-paper">
       <div class="skins"><i class="skin"></i></div>
+      <button type="button" class="photo-blank" id="photo-blank" hidden><i class="sticker" style="${cellStyle('tiger')}"></i>여기에 사진이 붙어요</button>
       <div class="marks" id="line-marks" aria-hidden="true"></div>
       <textarea id="line-text" rows="1" spellcheck="false" autocomplete="off" enterkeyhint="done" aria-label="한 줄 쓰기" aria-describedby="line-count desk-notice" placeholder="여기에 한 줄을 적어요"></textarea>
       <div class="paper-foot"><p class="count" id="line-count"></p><button type="button" class="add-topic" id="add-topic" aria-label="#주제 달기">#주제</button></div>
@@ -76,7 +82,7 @@ const HTML = `
 
 function css(c: number[]) { return `rgb(${c.map(v => Math.round(v * 255)).join(' ')})`; }
 
-type Tray = 'mind' | 'paper' | 'pieces' | 'scroll';
+type Tray = 'mind' | 'paper' | 'pieces' | 'scroll' | 'photo';
 interface Hooks { go(): void; ask(): Refusal | undefined; close(): void; /** on to the end of one of the hanging scrolls */ scroll(topic: number): void; /** the paper this one goes on from */ front(ref: LineRef): Look | undefined; calm(): boolean; say(text: string): void; /** the seal is down */ sealed(): void }
 
 export class Desk {
@@ -85,25 +91,30 @@ export class Desk {
   private text: HTMLTextAreaElement; private count: HTMLElement; private notice: HTMLElement; private seal: HTMLElement; private marks: HTMLElement;
   /** marks are on the paper and wait to be mended */
   private mending = false;
-  readonly pieces: Decorator;
+  readonly pieces: Decorator; private photo: PhotoTray;
   /** the notice says that no more pieces fit */
   private full = false;
   private draft!: Draft; private pen = document.createElement('canvas').getContext('2d')!;
 
-  constructor(parent: HTMLElement, private art: FaceArt, private hooks: Hooks) {
+  constructor(parent: HTMLElement, private art: FaceArt, photos: Photos, private hooks: Hooks) {
     this.box.className = 'desk'; this.box.hidden = true; this.box.innerHTML = HTML;
     this.box.setAttribute('role', 'dialog'); this.box.setAttribute('aria-modal', 'true'); this.box.setAttribute('aria-labelledby', 'desk-title');
     parent.append(this.box);
     this.paper = el(this.box, '#own-paper'); this.text = el(this.box, '#line-text'); this.count = el(this.box, '#line-count');
     this.notice = el(this.box, '#desk-notice'); this.seal = el(this.box, '#seal'); this.marks = el(this.box, '#line-marks');
     this.pieces = new Decorator(this.paper, el(this.paper, '.skins'), art, { words: () => this.words(), changed: () => this.stuck(), refuse: text => { this.warn(text); this.full = true; }, say: hooks.say, calm: hooks.calm });
+    this.photo = new PhotoTray(photos, {
+      place: key => { this.warn(''); if (this.draft.form === 'photo') { this.draft.photo = key; this.show(); this.write(); } else this.pieces.add(PHOTO_KIND + key); },
+      swap: (from, to) => this.swap(from, to), say: hooks.say,
+    });
+    el(this.box, '#photo-blank').onclick = () => { this.pull('photo'); el(this.box, '#photo-file').click(); };
     this.marks.style.fontFamily = this.text.style.fontFamily = HAND.font.replace(/^.*#px /, '');
 
     this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.onclick = () => this.pull(b.dataset.tray as Tray));
     this.box.querySelectorAll<HTMLElement>('[data-mind]').forEach(b => b.onclick = e => this.stamp(b.dataset.mind as Mind, b, e.detail === 0));
     this.box.querySelectorAll<HTMLElement>('[data-paper]').forEach(b => b.onclick = () => this.take(b.dataset.paper as PaperKey, b));
     this.box.querySelectorAll<HTMLElement>('[data-form]').forEach(b => b.onclick = () => {
-      if (b.dataset.form !== 'scroll') { this.shape(b.dataset.form as LineForm); return; }
+      if (b.dataset.form !== 'scroll') { this.shape(b.dataset.form as LineForm); if (b.dataset.form === 'photo') this.pull('photo'); return; }
       this.pull('scroll'); el(this.box, '[data-topic]').focus({ preventScroll: true });
     });
     this.box.querySelectorAll<HTMLElement>('[data-set]').forEach(b => b.onclick = () => this.unfold(b.dataset.set!));
@@ -141,18 +152,19 @@ export class Desk {
   }
 
   open(draft: Draft) {
-    this.draft = draft; this.pieces.use(draft); this.text.value = draft.text; this.box.hidden = false; this.box.classList.remove('leaving');
+    this.draft = draft; this.photo.begin(draft); this.pieces.use(draft); this.text.value = draft.text; this.box.hidden = false; this.box.classList.remove('leaving');
     this.showFront(); this.offerTopics(false); this.warn(''); this.mark(); this.room(); this.show(); this.pull(draft.mind ? 'paper' : 'mind'); this.write(); this.tieFront();
     el(this.box, draft.mind ? `[data-paper='${draft.paper}']` : `[data-mind]`).focus({ preventScroll: true });
     if (!this.hooks.calm()) el(this.box, '.cloth').animate([{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1)' });
   }
 
-  close() { this.text.blur(); this.box.hidden = true; }
+  close() { this.photo.end(); this.text.blur(); this.box.hidden = true; }
 
   /** Shows what has to be mended and brings the visitor there. */
   refuse(no: Refusal) {
     this.warn(no.message); this.mark(no);
-    if (no.field === 'mind') { this.pull('mind'); el(this.box, '[data-mind]').focus(); }
+    if (no.field === 'photo') { this.pull('photo'); el(this.box, '#photo-file').focus(); }
+    else if (no.field === 'mind') { this.pull('mind'); el(this.box, '[data-mind]').focus(); }
     else { this.text.focus(); if (no.from !== undefined) this.text.setSelectionRange(no.from, no.to ?? no.from); }
     if (!this.hooks.calm()) this.paper.animate([0, -7, 6, -4, 2, 0].map(x => ({ transform: `translateX(${x}px) rotate(-1.2deg)` })), 340);
   }
@@ -175,8 +187,9 @@ export class Desk {
     if (tray !== 'pieces') this.pieces.pick(undefined);
     this.box.classList.toggle('decorating', tray === 'pieces');
     // the four rolls lie in the same drawer as the forms, one step further
-    this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.tray === (tray === 'scroll' ? 'paper' : tray))));
+    this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.tray === (tray === 'scroll' || tray === 'photo' ? 'paper' : tray))));
     this.box.querySelectorAll<HTMLElement>('[data-drawer]').forEach(d => d.classList.toggle('open', d.dataset.drawer === tray));
+    if (tray === 'photo' || tray === 'pieces') el(this.box, tray === 'photo' ? '[data-drawer=photo]' : '.set.photo').append(this.photo.box);
   }
 
   // ---- pieces
@@ -200,15 +213,30 @@ export class Desk {
   /** What a new piece should not cover, in paper widths: words, seal, pin, print. */
   private words() {
     const written = tidy(this.text.value), text = fitText(written, this.pen, this.draft.form), { seal } = planOf(this.draft.form), high = tall(this.draft.form);
-    const s = seal.size * 1.1, taken = [{ x: seal.x - s / 2, y: seal.y - s / 2, w: s, h: s }, { x: 0.43, y: 0, w: 0.14, h: 0.1 * high }, ...(this.draft.form === 'postcard' ? [BAND] : [])];
+    const s = seal.size * 1.1, taken = [{ x: seal.x - s / 2, y: seal.y - s / 2, w: s, h: s }, { x: 0.43, y: (planOf(this.draft.form).pin?.y ?? 0) - (this.draft.form === 'photo' ? 0.07 : 0), w: 0.14, h: 0.1 * high }, ...(this.draft.form === 'postcard' ? [BAND] : [])];
     // before anything is written the middle is kept free for it
     return { text, taken: [...taken, ...(written ? rowBoxes(text, this.pen) : [{ ...text.area, y: text.area.y + 0.08, h: text.area.h * 0.6 }])] };
+  }
+
+  /** A photo has been cut out or put back: it changes where it is. */
+  private swap(from: string[], to: string) {
+    const { draft, paper } = this, own = draft.photo !== undefined && from.includes(draft.photo) && draft.photo !== to, stuck = draft.stickers.filter(s => from.some(k => s.kind === PHOTO_KIND + k) && s.kind !== PHOTO_KIND + to);
+    if (!own && !stuck.length) return;
+    const drawn = el<HTMLCanvasElement>(paper, '.pieces-drawn'), seen = !this.box.hidden && !this.hooks.calm() && drawn.width > 1;
+    const old = drawn.cloneNode() as HTMLCanvasElement; if (seen) old.getContext('2d')!.drawImage(drawn, 0, 0);
+    if (own) draft.photo = to; stuck.forEach(s => { s.kind = PHOTO_KIND + to; }); if (this.box.hidden) return;
+    this.pieces.show(); this.stuck();
+    if (!seen) return;
+    // what was there fades out over what is there now
+    old.className = 'falling'; old.setAttribute('aria-hidden', 'true'); drawn.after(old);
+    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' }).onfinish = () => old.remove();
   }
 
   /** Pieces have changed. */
   private stuck() {
     if (this.full) { this.full = false; this.warn(''); }
     if (this.pieces.picked && !this.box.classList.contains('decorating')) this.pull('pieces');
+    this.photo.use(this.draft, this.pieces.picked?.kind);
     const one = !!this.pieces.picked, acts = el(this.box, '#piece-acts');
     if (!one && acts.contains(document.activeElement)) el(this.box, '.set:not([hidden]) button').focus({ preventScroll: true });
     el(this.box, '#topic-hint').textContent = this.draft.replyTo ? '두루마리에는 글만 옮겨요. 붉은 실은 이 종이에 남아요.' : this.draft.stickers.length ? '두루마리에는 글만 옮겨요. 스티커는 이 종이에 남아요.' : '앞의 글에 이어 쓸 두루마리를 골라요.';
@@ -340,7 +368,8 @@ export class Desk {
     this.box.style.setProperty('--high', String(tall(form))); this.box.dataset.form = form; set('--sheet', `${sheet % 4 / 3 * 100}% ${Math.floor(sheet / 4) * 100}%`);
     set('--seal-x', `${seal.x * 100}%`); set('--seal-y', `${seal.y / tall(form) * 100}%`); set('--seal-size', `${seal.size * 100}%`); set('--seal-turn', `${seal.turn}rad`);
     this.box.querySelectorAll<HTMLElement>('[data-form]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.form === form)));
-    this.stuck();
+    el(this.box, '#photo-blank').hidden = form !== 'photo' || !!this.draft.photo; this.text.placeholder = form === 'photo' ? '짧은 글도 써 보세요' : '여기에 한 줄을 적어요';
+    this.stuck(); if (form === 'photo') this.pieces.show();
     this.paper.classList.toggle('dark', p.dark); this.paper.style.setProperty('--pen', p.dark ? PEN.light : PEN.dark); this.box.style.setProperty('--paper-now', css(p.color));
     if (withPaper) el(this.paper, '.skins .skin:last-child').style.setProperty('--paper', css(p.color));
     this.box.querySelectorAll<HTMLElement>('[data-mind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mind === mind)));
@@ -358,7 +387,7 @@ export class Desk {
   }
 
   private keepFocus(e: KeyboardEvent) {
-    const all = [...this.box.querySelectorAll<HTMLElement>('button, textarea')].filter(b => b.checkVisibility({ visibilityProperty: true }));
+    const all = [...this.box.querySelectorAll<HTMLElement>('button, textarea, input')].filter(b => b.checkVisibility({ visibilityProperty: true }));
     const first = all[0], last = all.at(-1)!;
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }

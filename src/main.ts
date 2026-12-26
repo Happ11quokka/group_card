@@ -10,6 +10,7 @@ import { layoutPanel, paintingFromPixels, type Painting } from './layout';
 import { Intro } from './intro';
 import { Motion } from './motion';
 import { Examples } from './read/examples';
+import { Album, Photos } from './photo/photos';
 import { Reader } from './read/reader';
 import { Reveal } from './reveal';
 import { arrange, panelAt } from './screen';
@@ -75,6 +76,7 @@ async function start() {
   const stage = $('stage'), canvas = $<HTMLCanvasElement>('wall');
   const load = async (i: number) => Promise.all([readPainting(PANELS[i].grid), loadTexture(PANELS[i].painting)]);
   const [first, art, printArt, faceArt] = await Promise.all([load(FIRST), loadArt(import.meta.env.BASE_URL), loadTexture(`${import.meta.env.BASE_URL}art/metoo.webp`), loadFaceArt(import.meta.env.BASE_URL), loadFonts()]);
+  const store = new LineStore(browserShelf()), photos = new Photos(faceArt.pictures, new Album()), known = photos.load(store.lines);
 
   await Promise.race([intro.begun, new Promise(done => setTimeout(done, 700))]);
 
@@ -137,7 +139,7 @@ async function start() {
   }
 
   const scene: Scene = {
-    stage, app: $('app'), camera, wall, art: faceArt, panels: PANELS, calm: () => calm.matches, changed,
+    stage, app: $('app'), camera, wall, art: faceArt, photos, panels: PANELS, calm: () => calm.matches, changed,
     here: () => at, painting: i => up[i]?.painting,
     approach: (i, p, h, ms, slow) => { const o = camera.screen.panels[i]; at = heading = i; fly({ x: o.x + p.x, y: o.y + p.y, h }, ms, slow); },
     neighbour: (i, x, y) => up[i]?.written.reduce<{ d: number; text?: string }>((best, w) => {
@@ -146,12 +148,14 @@ async function start() {
     }, { d: Infinity }).text,
     say: text => { $('say').textContent = text; },
   };
-  const store = new LineStore(browserShelf()), reader = new Reader(scene), flow = new WritingFlow(scene, $('write'), store, reader);
+  const late = await Promise.race([known.then(() => false), new Promise<boolean>(ok => setTimeout(ok, 1500, true))]);        // the wall does not wait for photos for ever
+  const reader = new Reader(scene), flow = new WritingFlow(scene, $('write'), store, reader);
+  if (late) void known.then(() => flow.mine.refresh());
   const examples = new Examples(scene, reader, up, new StampStore(browserShelf()), new Prints(wall, printArt), texts);
   examples.free = () => !flow.mine.asleep; examples.show(FIRST);
   const motion = new Motion(wall, PANELS, FILM, () => calm.matches, changed);
   const reveal = new Reveal(scene, flow.mine, motion, () => $('whole').click());
-  flow.onPinned(({ line, kept }) => reveal.play(line, kept));
+  flow.onPinned(({ line, kept, note }) => reveal.play(line, kept, note));
   flow.mine.find = line => reveal.play(line);
   reader.onTake = () => { reveal.close(); lamp.taken(); ties.taken(); sound.play('paper', 0.6); };
   const lamp = new Lamp(scene, up, flow.mine, examples, texts, reader, ms => { motion.sleep(); fly(camera.wholeView(), ms, true); });

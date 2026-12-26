@@ -25,7 +25,7 @@ export interface Draft {
   /** the line this one goes on from, see ref.ts */
   replyTo?: string;
   stickers: Sticker[];
-  /** key of a picture that is kept on this device only */
+  /** key of the picture a photo sticker is made of; the picture itself is kept in src/photo, on this device only */
   photo?: string;
 }
 
@@ -54,6 +54,8 @@ export const paperOf = (key: PaperKey) => PAPERS.find(p => p.key === key)!;
 export const FORMS: Partial<Record<LineForm, { name: string; w: number; h: number; letters: number }>> = {
   memo: { name: '메모지', w: 1.12, h: 1.12, letters: 40 },
   postcard: { name: '엽서', w: 1.62, h: 1.08, letters: 120 },
+  // the box around photo and slip together; the photo itself has whatever shape it has. The words may be left out.
+  photo: { name: '사진', w: 1.44, h: 1.64, letters: 20 },
   // hangs on one of the four scrolls (src/scrolls), never on a panel, so it has no size there; words only, no stickers
   scroll: { name: '두루마리', w: 0, h: 0, letters: 60 },
 };
@@ -61,7 +63,10 @@ export const formOf = (key: LineForm) => FORMS[key] ?? FORMS.memo!;
 
 /** A finished line out of a draft. `at` also decides how its paper looks. */
 export const lineFrom = (draft: Draft, spot: Spot, at: number): Line =>
-  ({ ...draft, mind: draft.mind!, text: tidy(draft.text), topics: topicList(tidy(draft.text), KNOWN), id: `${at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, spot, at });
+  ({ ...draft, photo: draft.form === 'photo' ? draft.photo : undefined, mind: draft.mind!, text: tidy(draft.text), topics: topicList(tidy(draft.text), KNOWN), id: `${at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, spot, at });
+
+/** What a line is called where there have to be words: a photo may hang without any. */
+export const titleOf = (line: Pick<Draft, 'text'>) => line.text || '사진 스티커';
 
 const splitter = 'Segmenter' in Intl ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : undefined;
 /** Letters as people count them: one emoji is one letter. */

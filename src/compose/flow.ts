@@ -5,6 +5,7 @@ import { lineFrom, newDraft, type Draft, type Line } from '../line';
 import type { Taken } from '../placing';
 import type { LineRef } from '../ref';
 import { panelAt } from '../screen';
+import { photosOf } from '../photo/photos';
 import type { Look, Loose } from '../tie';
 import type { LineStore } from '../store';
 import type { Reader } from '../read/reader';
@@ -18,26 +19,28 @@ export interface Pinned {
   line: Line;
   /** false: the browser would not keep it, it is only there for this visit */
   kept: boolean;
+  /** plain words if a photo could not be kept */
+  note?: string;
 }
 
 export class WritingFlow {
   readonly mine: Mine;
   private desk: Desk; private carry: Carry; private draft: Draft = newDraft();
-  private at = 0; private last?: Pinned; private listeners: ((e: Pinned) => void)[] = [];
+  private at = 0; private last?: Pinned; private saving?: Promise<unknown>; private listeners: ((e: Pinned) => void)[] = [];
   /** The paper a line goes on from: how it looks, and where it hangs. Undefined when it is gone. */
   front: (ref: LineRef) => (Look & Taken & { panel: number }) | undefined = () => undefined;
   private toScroll: (topic: number, draft: Draft) => void = () => {};
 
   constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore, reader: Reader) {
     this.mine = new Mine(scene, store, reader);
-    this.desk = new Desk(scene.app, scene.art, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), scroll: i => this.leaveFor(i), front: ref => this.front(ref), calm: scene.calm, say: scene.say, sealed: () => this.onNoise?.('seal') });
+    this.desk = new Desk(scene.app, scene.art, scene.photos, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), scroll: i => this.leaveFor(i), front: ref => this.front(ref), calm: scene.calm, say: scene.say, sealed: () => this.onNoise?.('seal') });
     this.carry = new Carry(scene, {
       back: () => { this.carry.stop(); this.write(); },
       allow: () => !this.stopped(),
       press: () => this.onNoise?.('pin'),
       hit: spot => {
         const line = lineFrom(this.draft, spot, this.at);
-        this.last = { line, kept: this.store.add(line) };
+        this.last = { line, kept: this.store.add(line) }; this.saving = this.savePhotos(this.last);
       },
       done: note => this.pinned(note),
     });
@@ -54,7 +57,7 @@ export class WritingFlow {
   onScroll(listener: (topic: number, draft: Draft) => void) { this.toScroll = listener; }
 
   private leaveFor(topic: number) {
-    const words = this.draft; this.draft = { ...newDraft(), paper: words.paper, form: words.form, stickers: words.stickers, replyTo: words.replyTo };     // a roll takes words only
+    const words = this.draft; this.draft = { ...newDraft(), paper: words.paper, form: words.form, stickers: words.stickers, replyTo: words.replyTo, photo: words.photo };     // a roll takes words only
     this.desk.close(); this.finish(); this.toScroll(topic, words);
   }
 
@@ -86,8 +89,15 @@ export class WritingFlow {
     this.desk.refuse(no); return true;
   }
 
-  private pinned(note: OwnNote) {
-    const e = this.last!; this.last = undefined; this.draft = { ...newDraft(), paper: this.draft.paper };
+  /** Photos take a moment longer than words, and more room. */
+  private async savePhotos(e: Pinned) {
+    if (!photosOf(e.line).length || await this.scene.photos.keep(e.line)) return;
+    e.note = '저장 공간이 모자라서 사진은 지금만 보여요. 새로고침하면 사라져요.';
+    if (e.line.form === 'photo') { this.store.remove(e.line.id); e.kept = false; }         // without its photo there is nothing to hang up again
+  }
+
+  private async pinned(note: OwnNote) {
+    const e = this.last!; await Promise.race([this.saving, new Promise(ok => setTimeout(ok, 2500))]); this.last = undefined; this.draft = { ...newDraft(), paper: this.draft.paper };
     this.mine.adopt(e.line, note); this.finish();
     this.listeners.forEach(f => f(e));
   }

@@ -93,6 +93,13 @@ vec3 picture(sampler2D from, vec4 crop, vec2 at, vec2 step_, float soak) {
 }
 vec2 turn(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x); }
 
+#ifdef OWN
+vec4 onFace(vec2 local, float blur) {
+  vec2 on = local / (vSize + 2. * MARGIN * vSize.x) + .5;
+  return texture2D(uFace, clamp(on, 0., 1.), blur) * step(max(abs(on.x - .5), abs(on.y - .5)), .5);
+}
+#endif
+
 void main() {
   float curl = vForm.y, low = 1. - vCell.y;
   vec4 sheet = paper(vCell, 0.);
@@ -103,8 +110,21 @@ void main() {
   vec2 fall = turn(vec2(lift * .75, -lift), vForm.x) / (vSize / .8);
   float shade = paper(vCell - fall, 3.2 + uLift * 1.6).a * .30 + paper(vCell - fall * .45, 1.6 + uLift * 2.).a * (.22 - .1 * uLift);
 
+#ifdef OWN
+  bool bare = vForm.z < -.5;                                 // a photo sticker: no sheet, its face is all there is, with a shape of its own
+  vec4 shown = onFace(vLocal, -.6);
+  if (bare) {
+    grain = mix(1., texture2D(uSheets, vec2(.125, .75) + (vCell - .5) * vec2(.16, .32)).r / .886, .5);
+    vec2 drop = turn(vec2(lift * .75, -lift), vForm.x);
+    shade = onFace(vLocal - drop, 3.4 + uLift * 1.6).a * .30 + onFace(vLocal - drop * .45, 1.8 + uLift * 2.).a * (.24 - .1 * uLift);
+  }
+#endif
+
   // ---- the sheet's own look
   vec3 own = vTint.rgb;
+#ifdef OWN
+  if (bare) own = shown.rgb / max(shown.a, .004);
+#endif
   vec3 near = own * mix(1., grain, .95) + (grain - 1.) * .12;
 
   // ---- from afar the paper takes on the painting; every sheet shows it slightly shifted, like a cut-out piece
@@ -122,6 +142,9 @@ void main() {
   float tone = (fract(vForm.w * 29.3) - .5) * .085;          // papers stay a little different from each other
   vec3 far = (paint + tone) * mix(1., grain, .8);
   float k = smoothstep(.14, .84, uFar) * .93 * uSoak, glow = vLamp * uLit;
+#ifdef OWN
+  if (bare) k = smoothstep(.32, .86, uFar) * .93 * uSoak;    // a face in a photo should not turn yellow while one still looks at it
+#endif
   k *= 1. - .6 * glow;                                       // a lit paper keeps more of its own colour from afar
   vec3 col = mix(near, far, k);
 
@@ -134,13 +157,15 @@ void main() {
   // paper has a thickness: light rim at the top left, dark rim at the lower right
   vec2 rim = turn(vec2(-.012, .012) * (1. + uFar), vForm.x) / (vSize / .8);
   float edge = paper(vCell + rim, 1.).a - paper(vCell - rim, 1.).a;
+#ifdef OWN
+  if (bare) { vec2 r = turn(vec2(-.009, .009) * (1. + uFar), vForm.x); edge = onFace(vLocal + r, 0.).a - onFace(vLocal - r, 0.).a; }
+#endif
   col -= edge * (.10 + .10 * uFar);
 
   // ---- writing
   float ink = .92 * (1. - .86 * smoothstep(.35, .85, uFar) * uSoak);
 #ifdef OWN
-  vec2 on = vLocal / (vSize + 2. * MARGIN * vSize.x) + .5;
-  vec4 face = texture2D(uFace, clamp(on, 0., 1.), -.6) * step(max(abs(on.x - .5), abs(on.y - .5)), .5) * ink;
+  vec4 face = shown * ink;
   face.rgb *= mix(1., mix(1., grain, .6), sheet.a);
 #else
   vec2 q = (vLocal - vInkBox.xy) / vInkBox.zw;
@@ -154,6 +179,9 @@ void main() {
 
   // ---- result, premultiplied: shadow, then paper
   float a = sheet.a;
+#ifdef OWN
+  if (bare) { a = shown.a; face = vec4(0.); }
+#endif
   vec4 result = vec4(col * a, a + shade * (1. - a));
 #ifdef OWN
   result = face + result * (1. - face.a);                    // pieces may stick out over the edge

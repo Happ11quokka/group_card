@@ -2,7 +2,8 @@
 // can be dragged or moved with the arrow keys, always comes to rest where it suits, and is pinned.
 import { formOf, paperOf, type Draft, type Spot } from '../line';
 import { Places, type Point, type Taken } from '../placing';
-import { drawFace, planOf } from '../wall/face';
+import { drawFace, pinOf, planOf } from '../wall/face';
+import { THREADS } from '../wall/threads';
 import { Guide, OwnNote } from '../wall/ownNote';
 import { nearestPanel } from '../screen';
 import { el, sideOf, toPanel, toScreen, type Scene } from './scene';
@@ -69,8 +70,8 @@ export class Carry {
     this.box.addEventListener('keydown', keys); stage.addEventListener('keydown', keys, true);
   }
 
-  /** Middle of the upper edge of the paper in the hand. */
-  get top() { const n = this.note, up = n ? n.size.h * (0.43 * n.scale) - 0.045 : 0; return n && { panel: this.panel, x: n.x - Math.sin(n.rot) * up, y: n.y + Math.cos(n.rot) * up }; }
+  /** Where the paper in the hand will be pinned, and its thread tied. */
+  get top() { const n = this.note; if (!n) return undefined; const pin = pinOf(this.draft), along = pin.x * n.scale, up = pin.y * n.scale - 0.045, c = Math.cos(n.rot), s = Math.sin(n.rot); return { panel: this.panel, x: n.x + along * c - up * s, y: n.y + along * s + up * c }; }
 
   /** `from` is where the paper lies on the desk right now. `front` = the paper this one goes on from: it goes up close to it. */
   start(draft: Draft, from: DOMRect, taken: (panel: number) => Taken[], seed: number, front?: Point & { panel: number }) {
@@ -79,8 +80,8 @@ export class Carry {
     // the panel one is looking at; should its paper not be up yet, the first one that is
     const here = front?.panel ?? scene.here(); this.stand(scene.painting(here) ? here : scene.panels.findIndex((_, i) => scene.painting(i)));
     this.suggest(front ?? toPanel(scene.camera, this.panel, scene.camera.width / 2, scene.camera.height / 2));
-    const note = this.note = new OwnNote(scene.wall, this.panel, drawFace(draft, scene.art), color, form, planOf(draft.form).sheet, seed);
-    note.order = 50; note.pin = 0; note.soak = 0; note.lift = 1;
+    const note = this.note = new OwnNote(scene.wall, this.panel, drawFace(draft, scene.art), color, form, planOf(draft.form).sheet, seed, pinOf(draft));
+    note.order = draft.form === 'photo' ? THREADS + 1 : 50; note.pin = 0; note.soak = 0; note.lift = 1;
     this.entry = { x: from.left + from.width / 2, y: from.top + from.height / 2, w: from.width, start: -1 };
     this.box.hidden = false; scene.app.classList.add('carrying');
     scene.camera.leash = scene.camera.panelHeight; this.look(900);

@@ -27,4 +27,4 @@ export const threadOf = (topic: number): SampleLine[] => all.filter(l => l.topic
 export const ownOf = (topic: number, lines: Line[]): Line[] => lines.filter(l => l.spot.panel === TOPICS[topic].key);
 
 /** What was typed at the desk goes on as a scroll line: words and mood only, a roll carries no stickers and no thread. */
-export const asScroll = (d: Draft): Draft => ({ ...d, form: 'scroll', paper: 'white', stickers: [], replyTo: undefined });
+export const asScroll = (d: Draft): Draft => ({ ...d, form: 'scroll', paper: 'white', stickers: [], replyTo: undefined, photo: undefined });

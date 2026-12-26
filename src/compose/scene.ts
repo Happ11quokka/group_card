@@ -2,12 +2,13 @@ import type { Camera } from '../camera';
 import type { PanelInfo } from '../data/panels';
 import type { Painting } from '../layout';
 import type { FaceArt } from '../wall/face';
+import type { Photos } from '../photo/photos';
 import type { Wall } from '../wall/wall';
 
 /** What the writing flow needs from the page around it. Panels are numbered as in `panels`. */
 export interface Scene {
   stage: HTMLElement; app: HTMLElement;
-  camera: Camera; wall: Wall; art: FaceArt; panels: PanelInfo[];
+  camera: Camera; wall: Wall; art: FaceArt; photos: Photos; panels: PanelInfo[];
   /** the painting a panel's places are worked out from; undefined until its paper is up */
   painting(panel: number): Painting | undefined;
   /** the panel the visitor stands at */

@@ -5,7 +5,7 @@ import { advise, inspect } from './safety';
 
 export interface Refusal {
   /** what to mend; the composer brings the visitor back there */
-  field: 'mind' | 'text';
+  field: 'mind' | 'text' | 'photo';
   /** plain Korean: what is wrong and how to mend it */
   message: string;
   /** part of `draft.text` to point at, as string indexes */
@@ -17,7 +17,8 @@ export type Check = (draft: Draft) => Refusal | undefined;
 
 const CHECKS: Check[] = [
   d => d.mind ? undefined : { field: 'mind', message: '낙관을 먼저 골라 찍어 주세요.' },
-  d => tidy(d.text) ? undefined : { field: 'text', message: '종이에 한 줄을 적어 주세요.' },
+  d => d.form !== 'photo' || d.photo ? undefined : { field: 'photo', message: '붙일 사진을 먼저 골라 주세요.' },
+  d => tidy(d.text) || d.form === 'photo' ? undefined : { field: 'text', message: '종이에 한 줄을 적어 주세요.' },
   d => {
     const found = inspect(d.text);
     return found.length ? { field: 'text', message: advise(d.text, found), from: found[0].from, to: found[0].to, marks: found } : undefined;

@@ -4,5 +4,8 @@
 .share::backdrop { background: none; }
 .share img { display: block; max-width: 100%; max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); width: auto; height: auto; box-shadow: 0 14px 44px #0008; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
 .share p { font-size: 15.5px; line-height: 1.45; text-align: center; }
+.share:has(#share-photo:not([hidden])) img { max-height: calc(100vh - 214px); max-height: calc(100dvh - 214px); }
+.share #share-photo { text-wrap: balance; word-break: keep-all; }
+.share #share-words:empty { display: none; }
 .share-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .share :is(.plain, .main):focus-visible { outline-color: #fff6e6; }

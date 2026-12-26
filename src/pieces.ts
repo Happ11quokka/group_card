@@ -37,11 +37,14 @@ export const drawnSize = (kind: string): [number, number] | undefined => (sizes 
 export const MOST = 12;
 /** Smallest, usual and largest size in panel units: a piece is as big on a memo as on a postcard. */
 const LEAST_UNITS = 0.17, USUAL_UNITS = 0.31, LARGEST_UNITS = 0.68;
+/** A visitor's own photo may be larger, or nobody would recognise it. Its `kind` starts with this, then follows the key it is kept by. */
+export const PHOTO_KIND = 'photo:';
+const PHOTO_UNITS = 0.52, LARGEST_PHOTO = 0.95;
 /** How far a piece may stick out over the edge of the paper, in paper widths. Faces are drawn with this margin. */
 export const MARGIN = 0.2;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-export const usualSize = (form: LineForm) => USUAL_UNITS / formOf(form).w;
+export const usualSize = (form: LineForm, kind = '') => (kind.startsWith(PHOTO_KIND) ? PHOTO_UNITS : USUAL_UNITS) / formOf(form).w;
 export const tall = (form: LineForm) => formOf(form).h / formOf(form).w;
 
 /** Half width and half height of the upright box around a turned piece. `ratio` = width : height of the picture. */
@@ -53,7 +56,7 @@ export function halfBox(size: number, rot: number, ratio: number) {
 /** Keeps a piece on its paper: centre on the paper, and not further over the edge than MARGIN. */
 export function keepOn(p: Sticker, form: LineForm, ratio: number): Sticker {
   const { w } = formOf(form), high = tall(form);
-  const size = clamp(p.size, LEAST_UNITS / w, LARGEST_UNITS / w), half = halfBox(size, p.rot, ratio), edge = MARGIN - 0.02;
+  const size = clamp(p.size, LEAST_UNITS / w, (p.kind.startsWith(PHOTO_KIND) ? LARGEST_PHOTO : LARGEST_UNITS) / w), half = halfBox(size, p.rot, ratio), edge = MARGIN - 0.02;
   const inside = (v: number, half: number, long: number) => { const lo = Math.max(0, half - edge); return clamp(v, lo, long - lo); };
   return { ...p, size, rot: Math.atan2(Math.sin(p.rot), Math.cos(p.rot)), x: inside(p.x, half.w, 1), y: inside(p.y * high, half.h, high) / high };
 }

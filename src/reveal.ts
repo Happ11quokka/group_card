@@ -7,7 +7,7 @@ import './reveal.css';
 import type { Camera } from './camera';
 import type { Mine } from './compose/mine';
 import { el, sideOf, type Scene } from './compose/scene';
-import { formOf, type Line } from './line';
+import { formOf, titleOf, type Line } from './line';
 import type { Motion } from './motion';
 import { project } from './screen';
 
@@ -63,15 +63,15 @@ export class Reveal {
   onBeat(listener: (beat: Beat, line: Line) => void) { this.listeners.push(listener); }
 
   /** Starts where the visitor is. `kept` right after pinning: whether the browser stores the line. */
-  play(line: Line, kept?: boolean) {
+  play(line: Line, kept?: boolean, note?: string) {
     const { scene } = this, panel = scene.panels.findIndex(p => p.key === line.spot.panel); if (panel < 0) return;
     if (this.line && this.line !== line) this.merge();
     this.line = line; this.panel = panel; this.clock = 0; this.soak = 1; this.ring.className = 'ring';
     this.motion.sleep(); this.motion.prepare();
     this.box.hidden = false; scene.app.classList.add('revealing'); this.box.classList.remove('done');
-    this.note = kept === undefined ? '' : kept ? '이 한 줄은 이 브라우저에만 저장돼요.' : '이 브라우저는 저장을 막아 두어서 지금만 보여요.';
+    this.note = note ? note : kept === undefined ? '' : kept ? '이 한 줄은 이 브라우저에만 저장돼요.' : '이 브라우저는 저장을 막아 두어서 지금만 보여요.';
     this.tell(kept === undefined ? '' : '붙였어요.', this.note); this.words.classList.add('slip');
-    scene.say(`${kept === undefined ? '' : `붙였어요. ${this.note} `}${line.mind}: ${line.text}`);
+    scene.say(`${kept === undefined ? '' : `붙였어요. ${this.note} `}${line.mind}: ${titleOf(line)}`);
     this.enter('start'); el(this.box, '#reveal-skip').focus({ preventScroll: true });
     if (scene.calm()) this.end();
     scene.changed();

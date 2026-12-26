@@ -20,6 +20,8 @@ export interface Strand {
 
 const STEPS = 40, FIELDS = { iA: 3, iB: 3, iHang: 4, iLook: 4 } as const;
 const KNOT = 1.55;
+/** Where the threads come when the wall is drawn. */
+export const THREADS = 60;
 
 function strip() {
   const g = new BufferGeometry(), at = new Float32Array((STEPS + 1) * 6), index: number[] = [];
@@ -34,7 +36,7 @@ export class Threads {
 
   constructor(private wall: Wall) {
     this.mesh = new Mesh(new InstancedBufferGeometry(), new ShaderMaterial({ uniforms: this.uniforms, vertexShader: threadVertex, fragmentShader: threadFragment, ...PAINT }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 60; this.mesh.visible = false; wall.add(this.mesh);        // above every paper, also one in the hand
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = THREADS; this.mesh.visible = false; wall.add(this.mesh);        // above every paper, also one in the hand; only photo stickers hang higher, see Mine.stack
   }
 
   private grow(count: number) {

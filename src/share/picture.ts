@@ -3,7 +3,7 @@
 import type { Scene } from '../compose/scene';
 import { formOf, paperOf, type Line } from '../line';
 import { BORDER, PITCH, TALL } from '../screen';
-import { paintFace, planOf } from '../wall/face';
+import { paintFace, pinOf, planOf } from '../wall/face';
 
 /** 4:5, the tallest shape that chats and feeds show without cutting it */
 export const SIZE = { w: 1080, h: 1350 };
@@ -18,6 +18,7 @@ function paper(line: Line, art: Scene['art'], w: number, h: number): HTMLCanvasE
   const c = document.createElement('canvas'), g = c.getContext('2d')!, cell = art.sheets.naturalWidth / 4, { sheet } = planOf(line.form), face = paintFace(line, art, Math.round(w));
   const W = c.width = Math.ceil(Math.max(face.width, w * 1.25)), H = c.height = Math.ceil(Math.max(face.height, h * 1.25));
   const skin = () => g.drawImage(art.sheets, sheet % 4 * cell, Math.floor(sheet / 4) * cell, cell, cell, W / 2 - w * 0.625, H / 2 - h * 0.625, w * 1.25, h * 1.25);
+  if (sheet < 0) { g.drawImage(face, (W - face.width) / 2, (H - face.height) / 2); return c; }        // a photo sticker has no sheet below it
   skin(); g.globalCompositeOperation = 'multiply';
   const { color } = paperOf(line.paper), light = Math.min(1.1, 1 / Math.max(...color)); g.fillStyle = `rgb(${color.map(v => Math.round(v * 255 * light)).join(' ')})`; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'destination-in'; skin();
@@ -44,8 +45,8 @@ export async function sharePicture(scene: Scene, line: Line): Promise<HTMLCanvas
   const { x, y } = line.spot, size = formOf(line.form), at = { x: left + (x + BORDER) * unit, y: PAINTING.y + h - (y + BORDER) * unit };
   // the paper covers the lower left corner; should the line hang just there, it moves up and the title goes down
   // up to 120 letters stand on a postcard: it is held larger
-  const wide = line.form === 'memo' ? 486 : 640, high = wide * size.h / size.w, top = at.x < 54 + wide + 70 && at.y > SIZE.h - high - 190;
-  const mid = { x: 54 + wide / 2, y: top ? 78 + high / 2 : SIZE.h - 98 - high / 2 }, pin = { x: mid.x + 6, y: mid.y - high * 0.43 };
+  const photo = line.form === 'photo', wide = line.form === 'memo' ? 486 : photo ? 520 : 640, high = wide * size.h / size.w, top = at.x < 54 + wide + 70 && at.y > SIZE.h - high - 190;
+  const mid = { x: 54 + wide / 2, y: top ? 78 + high / 2 : SIZE.h - 98 - high / 2 }, place = pinOf(line), pin = { x: mid.x + 6 + place.x / size.w * wide, y: mid.y - place.y / size.h * high };
 
   // name of the campaign, written from top to bottom as on a scroll
   g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -60,12 +61,12 @@ export async function sharePicture(scene: Scene, line: Line): Promise<HTMLCanvas
   const thread = () => { g.beginPath(); g.moveTo(pin.x, pin.y); if (top) g.lineTo(end.x, end.y); else g.quadraticCurveTo(pin.x + (end.x - pin.x) * 0.45, Math.min(pin.y - 64, end.y - 10), end.x, end.y); g.stroke(); };
   const circle = () => { g.beginPath(); g.ellipse(at.x, at.y, ring, ring * 0.94, 0.3, a - 0.3 + Math.PI * 2, a - 0.3 + 0.12, true); g.stroke(); };
   const tie = () => { g.lineCap = 'round'; g.save(); g.shadowColor = 'rgba(40,10,4,.5)'; g.shadowBlur = 5; g.shadowOffsetY = 4; g.strokeStyle = RED; g.lineWidth = 5; thread(); g.restore(); };
-  // it never runs across the words: over the upper edge of the paper, or behind it
-  if (top) tie();
+  // it never runs across the words or a face: over the upper edge of the paper, or behind it
+  if (top || photo) tie();
   const sheet = paper(line, scene.art, wide, high);
   g.save(); g.translate(mid.x, mid.y); g.rotate(-0.045); g.shadowColor = 'rgba(40,18,8,.55)'; g.shadowBlur = 30; g.shadowOffsetX = 5; g.shadowOffsetY = 16;
   g.drawImage(sheet, -sheet.width / 2, -sheet.height / 2); g.restore();
-  if (!top) tie();
+  if (!top && !photo) tie();
   g.strokeStyle = '#fff6e6'; g.lineWidth = 12; circle(); g.strokeStyle = RED; g.lineWidth = 7; circle();
   const cell = pins.naturalHeight; g.save(); g.shadowColor = 'rgba(40,18,8,.5)'; g.shadowBlur = 6; g.shadowOffsetX = 3; g.shadowOffsetY = 5; g.drawImage(pins, cell, 0, cell, cell, pin.x - 34, pin.y - 34, 68, 68); g.restore();
 

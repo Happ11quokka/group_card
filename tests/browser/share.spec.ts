@@ -25,7 +25,7 @@ test('the picture is made only when asked for, holds line, painting and name, an
   // straight from the scene that shows the line in the painting
   await button(page, '내 한 줄').click(); await button(page, '그림에서 찾기').click(); await button(page, '건너뛰기').click(); await expect(button(page, '병풍 전체 보기')).toBeInViewport({ ratio: 1 });
   expect(await made(page)).toBe(0);
-  await button(page, '이미지 저장').click(); await expect(image(page)).toHaveAccessibleName(/점심시간에도 열린 창구.*붉은 양/); expect(await made(page)).toBe(1); await expect(image(page)).toBeInViewport({ ratio: 1 });
+  await button(page, '이미지 저장').click(); await expect(image(page)).toHaveAccessibleName(/점심시간에도 열린 창구.*붉은 양/); expect(await made(page)).toBe(1); await expect(image(page)).toBeInViewport({ ratio: 1 }); await expect(page.getByText(/내 사진이 들어 있어요/)).toBeHidden();
   const [file] = await Promise.all([page.waitForEvent('download'), button(page, '저장').click()]);
   expect(file.suggestedFilename()).toBe('saehae-hanjul.jpg');
   const jpg = readFileSync((await file.path())!).toString('base64');
