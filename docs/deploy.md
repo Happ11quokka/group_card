@@ -42,7 +42,7 @@ node tools/alive.mjs        # 패키지 설치 없이 실행된다
 ## 알아둘 것
 
 - 주소를 바꾸면 `.env.production`의 `VITE_SITE_URL`도 바꾼다. 카카오톡 등의 미리보기 이미지 주소에 쓰인다.
-- 그림이 바뀌면 `tools/share-picture.mjs`로 미리보기 이미지(`public/share.jpg`)를 다시 만든다.
+- 첫 화면이나 병풍 그림이 바뀌면 `tools/share-picture.mjs`로 미리보기 이미지를 다시 만든다. `public/share-gate.jpg`는 첫 화면, `public/share.jpg`는 데모의 것이다.
 - `Content-Security-Policy`(1단계는 `Caddyfile`, `village`는 `server/headers.ts`)는 페이지가 다른 서버와 통신하지 못하게 막는다. 방문자의 글과 사진이 다른 곳으로 나가지 않는다는 약속을 지키는 장치이므로 풀지 않는다.
 - 캠페인을 시작할 때 각 페이지 `index.html`의 `noindex`를 지우면 검색에 나온다.
 - 라이브러리, 글꼴, 모델을 바꾸면 `docs/licenses.md`를 고치고 `node tools/licenses.mjs`를 실행한다.
