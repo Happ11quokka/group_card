@@ -61,7 +61,7 @@ export async function loadFaceArt(base: string): Promise<FaceArt> {
   return { seals, sheets };
 }
 
-const PX = 512;
+const PX = 512;                                   // on the wall; the paper in the hand is drawn larger
 
 /** A torn bit of undyed hanji, so that the red seal also shows on dark and red paper. */
 function slip(sheets: HTMLImageElement, cell: number): HTMLCanvasElement {
@@ -72,7 +72,8 @@ function slip(sheets: HTMLImageElement, cell: number): HTMLCanvasElement {
   return c;
 }
 
-export function drawFace(draft: Draft, art: FaceArt): CanvasTexture {
+/** Everything that is on an own paper, `PX` pixels wide. */
+export function paintFace(draft: Draft, art: FaceArt, PX: number): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = c.height = PX;
   const g = c.getContext('2d')!, paper = paperOf(draft.paper), t = fitText(draft.text, g);
   g.font = HAND.font.replace('#', String(t.size * PX)); g.textBaseline = 'alphabetic';
@@ -94,6 +95,11 @@ export function drawFace(draft: Draft, art: FaceArt): CanvasTexture {
     g.drawImage(art.seals, mind * cell, 0, cell, cell, -s / 2, -s / 2, s, s);
     g.restore();
   }
+  return c;
+}
+
+export function drawFace(draft: Draft, art: FaceArt): CanvasTexture {
+  const c = paintFace(draft, art, PX);
   const tex = new CanvasTexture(c);
   tex.colorSpace = NoColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 4;
   tex.minFilter = LinearMipmapLinearFilter; tex.magFilter = LinearFilter;

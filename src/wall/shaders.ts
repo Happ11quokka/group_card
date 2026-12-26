@@ -129,6 +129,34 @@ void main() {
   gl_FragColor = result;
 }`;
 
+/** Prints of the "나도요" stamp on the sheets of a panel. They shake with their sheet and sink into the picture like its writing. */
+export const printVertex = /* glsl */`
+attribute vec4 iPlace;    // centre, width, turn
+attribute vec3 iSheet;    // centre of the sheet it is on, 1 = printed in white
+attribute vec3 iTint;     // colour of that sheet
+uniform vec4 uKnock; uniform float uShape;
+varying vec2 vUv; varying float vWhite; varying vec2 vWorld; varying vec3 vTint;
+void main() {
+  float away = distance(iSheet.xy, uKnock.xy), late = uKnock.z - away * .06;
+  float shake = late > 0. ? uKnock.w * exp(-away * .75 - late * 9.) * sin(late * 42.) : 0.;
+  float c = cos(iPlace.w), s = sin(iPlace.w), a = cos(shake * .035), b = sin(shake * .035);
+  vec2 p = iPlace.xy + mat2(c, s, -s, c) * (position.xy * iPlace.z * vec2(1., uShape));
+  vWorld = iSheet.xy + mat2(a, b, -b, a) * (p - iSheet.xy) * (1. + shake * .06);
+  vUv = uv; vWhite = iSheet.z; vTint = iTint;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(vWorld, 0., 1.);
+}`;
+
+export const printFragment = /* glsl */`
+uniform sampler2D uPrint; uniform float uFar; uniform vec2 uLight, uPanel; uniform vec3 uInks[2];
+varying vec2 vUv; varying float vWhite; varying vec2 vWorld; varying vec3 vTint;
+void main() {
+  vec4 print = texture2D(uPrint, vUv, -.7);
+  float there = 1. - .86 * smoothstep(.35, .85, uFar), cover = print.a * .95;
+  vec3 ink = mix(uInks[0], uInks[1], step(.5, vWhite)) , col = mix(vTint, ink, cover) * mix(uLight.x, uLight.y, vWorld.x / uPanel.x);
+  float a = max(cover, print.r * .94) * there;               // the paper's colour between the letters covers the handwriting
+  gl_FragColor = vec4(col * a, a);
+}`;
+
 /** While a paper is in the hand: everything on the panel that does not have its colour steps back into the shade. */
 export const guideVertex = /* glsl */`
 varying vec2 vUv;

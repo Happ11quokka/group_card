@@ -1,10 +1,11 @@
 // The visitor's own lines on the wall: hangs them up after a reload, opens one when it is touched,
-// takes it off again. Every line is also a real button over its paper, for keyboard and screen reader.
+// takes it off for good. Every line is also a real button over its paper, for keyboard and screen reader.
 import type { Camera } from '../camera';
 import { formOf, paperOf, type Line } from '../line';
 import type { Taken } from '../placing';
 import type { LineStore } from '../store';
-import { drawFace } from '../wall/face';
+import type { Reader } from '../read/reader';
+import { drawFace, OWN_SHEET, paintFace } from '../wall/face';
 import { OwnNote } from '../wall/ownNote';
 import { project } from '../screen';
 import { el, toPanel, type Scene } from './scene';
@@ -20,11 +21,11 @@ export const seedOf = (line: { at: number }) => (line.at % 9973) / 9973;
 export class Mine {
   private notes = new Map<string, { line: Line; note: OwnNote; button: HTMLButtonElement }>();
   private list = document.createElement('ul'); private card = document.createElement('section'); private chip = document.createElement('button');
-  private open?: string; private back?: HTMLElement; private falling?: { note: OwnNote; start: number; x: number; y: number; rot: number }; private round = -1;
+  private round = -1;
   /** touching a line does nothing while another one is being written */
   asleep = false;
 
-  constructor(private scene: Scene, private store: LineStore) {
+  constructor(private scene: Scene, private store: LineStore, private reader: Reader) {
     const { stage, app } = scene;
     this.list.className = 'mine'; this.list.setAttribute('aria-label', '내가 붙인 한 줄');
     this.card.className = 'card'; this.card.hidden = true; this.card.innerHTML = HTML; this.card.setAttribute('aria-label', '내가 붙인 한 줄');
@@ -37,6 +38,11 @@ export class Mine {
       const all = [...this.notes.values()]; if (!all.length) return;
       this.round = (this.round <= 0 ? all.length : this.round) - 1; this.show(all[this.round].line, this.chip);
     };
+
+    reader.offers.push((paper, { row }) => {
+      const line = this.notes.get(paper.ref)?.line; if (!line) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.textContent = '떼어 내기'; b.onclick = () => this.remove(line); row.append(b);
+    });
 
     for (const line of store.lines) if (this.panelOf(line) >= 0) this.adopt(line, this.hang(line));
   }
@@ -52,7 +58,7 @@ export class Mine {
   tapped(at: { x: number; y: number }): boolean {
     const { camera } = this.scene, here = this.scene.here(), p = toPanel(camera, here, at.x, at.y);
     const hit = camera.wide > 0.02 ? undefined : [...this.notes.values()].reverse().find(n => this.panelOf(n.line) === here && n.note.contains(p.x, p.y));
-    if (hit) this.show(hit.line); else this.close();
+    this.close(); if (hit) this.show(hit.line);
     return !!hit;
   }
 
@@ -72,52 +78,44 @@ export class Mine {
     this.scene.changed();
   }
 
-  /** Opens the card of a line. `head` replaces its usual title, for example right after pinning. */
-  show(line: Line, back?: HTMLElement, head = '내가 붙인 한 줄') {
+  /** Where an own line hangs, for anything that points at it. */
+  locate(id: string) { const l = this.notes.get(id)?.line; return l && { panel: this.panelOf(l), x: l.spot.x, y: l.spot.y, rot: l.spot.rot, ...formOf(l.form) }; }
+
+  /** Takes a line into the hand. */
+  show(line: Line, back?: HTMLElement) {
     if (this.asleep) return;
-    this.open = line.id; this.back = back;
-    this.fill(head, `“${line.text}”`, '떼어 내기', () => this.remove(line));
-    const { camera, approach } = this.scene, h = Math.min(camera.view.h, camera.nearHeight * 1.3);
-    if (back) approach(this.panelOf(line), { x: line.spot.x, y: line.spot.y - h * 0.08 }, h, 900);
-    this.scene.say(`${head}. ${line.mind}: ${line.text}`);
-    el(this.card, '#card-close').focus({ preventScroll: true });
+    this.close();
+    const { camera, approach, art } = this.scene, panel = this.panelOf(line), { x, y, rot } = line.spot, size = formOf(line.form), paper = paperOf(line.paper);
+    if (back) approach(panel, { x, y }, Math.min(camera.view.h, camera.nearHeight * 1.3), 900);
+    this.reader.take({
+      ref: line.id, name: '내가 붙인 한 줄', text: `${line.mind}: ${line.text}`, panel, x, y, rot, ...size, color: paper.color, dark: paper.dark, sheet: OWN_SHEET,
+      write: (on, w) => on.append(paintFace(line, art, Math.round(w * Math.min(3, Math.max(2, devicePixelRatio))))),
+      off: gone => { const n = this.notes.get(line.id)?.note; if (n) n.fade = gone ? 0 : 1; },
+    }, back);
   }
 
-  close() {
-    if (this.card.hidden) return;
-    const back = this.back?.isConnected ? this.back : this.scene.stage;
-    this.card.hidden = true; this.scene.app.classList.remove('reading'); this.open = undefined; back.focus({ preventScroll: true });
-  }
-
-  private fill(head: string, text: string, act: string, run: () => void) {
-    el(this.card, '#card-head').textContent = head; el(this.card, '#card-text').textContent = text;
+  /** The strip at the bottom that tells what has just happened to a line. */
+  tell(head: string, line: Line, act: string, run: () => void) {
+    this.reader.putBack(false);
+    el(this.card, '#card-head').textContent = head; el(this.card, '#card-text').textContent = `“${line.text}”`;
     const b = el(this.card, '#card-act'); b.textContent = act; b.onclick = run; this.card.hidden = false; this.scene.app.classList.add('reading');
+    this.scene.say(`${head} ${line.mind}: ${line.text}`); el(this.card, '#card-close').focus({ preventScroll: true });
   }
 
-  private remove(line: Line) {
-    const n = this.notes.get(line.id); if (!n || this.open !== line.id) return;
+  /** Puts everything away that is open. */
+  close() {
+    this.reader.putBack(); if (this.card.hidden) return;
+    this.card.hidden = true; this.scene.app.classList.remove('reading'); this.scene.stage.focus({ preventScroll: true });
+  }
+
+  /** The paper falls out of the hand. */
+  remove(line: Line) {
+    const n = this.notes.get(line.id); if (!n) return;
     this.store.remove(line.id); this.notes.delete(line.id); n.button.parentElement!.remove(); this.chip.hidden = !this.notes.size; this.round = -1;
-    this.finishFall();
-    if (this.scene.calm()) n.note.dispose(); else { n.note.order = 30; this.falling = { note: n.note, start: -1, x: n.note.x, y: n.note.y, rot: n.note.rot }; }
-    this.back = undefined; this.fill('한 줄을 떼어 냈어요', `“${line.text}”`, '다시 붙이기', () => {
-      this.store.add(line);
-      this.adopt(line, this.hang(line)); this.show(line, undefined, '제자리에 다시 붙였어요');
+    n.note.dispose(); if (this.reader.ref === line.id) this.reader.drop();
+    this.tell('한 줄을 떼어 냈어요. 다시 붙일 수도 있어요.', line, '다시 붙이기', () => {
+      this.store.add(line); this.adopt(line, this.hang(line)); this.close(); this.scene.say('제자리에 다시 붙였어요.');
     });
-    this.scene.say('한 줄을 떼어 냈어요. 다시 붙일 수도 있어요.'); el(this.card, '#card-close').focus({ preventScroll: true }); this.scene.changed();
-  }
-
-  private finishFall() { this.falling?.note.dispose(); this.falling = undefined; }
-
-  /** The pin comes out, the paper loses its hold and floats down. */
-  tick(now: number): boolean {
-    const f = this.falling; if (!f) return false;
-    if (f.start < 0) f.start = now;
-    const t = (now - f.start) / 1000, s = Math.max(0, t - 0.16);
-    f.note.pin = Math.max(0, 1 - t / 0.16); f.note.lift = Math.min(1, s * 4); f.note.soak = Math.max(0, 1 - s * 4);
-    f.note.x = f.x + Math.sin(s * 7) * 0.22 * Math.min(1, s * 3); f.note.y = f.y - s * s * 3.2; f.note.rot = f.rot + Math.sin(s * 6) * 0.35 * Math.min(1, s * 2);
-    f.note.fade = Math.min(1, Math.max(0, 1 - (s - 0.35) / 0.5)); f.note.move();
-    if (s > 0.9) this.finishFall();
-    return true;
   }
 
   /** Keeps the buttons on their papers. */

@@ -1,14 +1,18 @@
 import './style.css';
 import { attachGestures, Camera, type View } from './camera';
 import { WritingFlow } from './compose/flow';
+import type { Scene } from './compose/scene';
 import { FIRST, PANELS } from './data/panels';
 import { SAMPLES, WORDS } from './data/samples';
 import { layoutPanel, paintingFromPixels, type Painting } from './layout';
+import { Examples } from './read/examples';
+import { Reader } from './read/reader';
 import { arrange, panelAt } from './screen';
-import { browserShelf, LineStore } from './store';
+import { browserShelf, LineStore, StampStore } from './store';
 import { TextLayer, type Hung } from './textLayer';
 import { loadFaceArt } from './wall/face';
 import { HANDS } from './wall/ink';
+import { Prints } from './wall/prints';
 import { loadArt, loadTexture, Wall } from './wall/wall';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -57,7 +61,7 @@ const upright = () => innerWidth < innerHeight;
 async function start() {
   const stage = $('stage'), canvas = $<HTMLCanvasElement>('wall');
   const load = async (i: number) => Promise.all([readPainting(PANELS[i].grid), loadTexture(PANELS[i].painting)]);
-  const [first, art, faceArt] = await Promise.all([load(FIRST), loadArt(import.meta.env.BASE_URL), loadFaceArt(import.meta.env.BASE_URL), loadFonts()]);
+  const [first, art, printArt, faceArt] = await Promise.all([load(FIRST), loadArt(import.meta.env.BASE_URL), loadTexture(`${import.meta.env.BASE_URL}art/metoo.webp`), loadFaceArt(import.meta.env.BASE_URL), loadFonts()]);
 
   const screen = arrange(PANELS.length, upright()), origin = screen.panels[FIRST], from = PANELS[FIRST].start;
   const wall = new Wall(canvas, art, screen);
@@ -84,15 +88,15 @@ async function start() {
   const draw = (now: number) => {
     frame = 0;
     const dt = Math.min(50, now - before); before = now;
-    const flying = camera.tick(now, dt), busy = flow.tick(now, dt), moving = flying || busy;
+    const flying = camera.tick(now, dt), busy = flow.tick(now, dt), held = reader.tick(dt), moving = flying || busy || held;
     const { far, wide, view } = camera, whole = wide > 0.9;
     if (!flying) heading = undefined;
     if (wide < 0.4 && heading === undefined) at = camera.panel;        // from further away the last panel stays the current one
     if (far < 0.3 && !moving) { const o = camera.screen.panels[at]; reading[at] = { x: view.x - o.x, y: view.y - o.y }; }
-    wall.render(camera); texts.update(camera, at); flow.mine.update(camera);
+    wall.render(camera); texts.update(camera, at); flow.mine.update(camera); reader.update(camera);
     toggle.textContent = far > 0.6 ? '글 읽기' : '그림 보기';
     zoomIn.disabled = view.h <= camera.closestHeight * 1.001; zoomOut.disabled = view.h >= camera.fitHeight * 0.999;
-    $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; stage.classList.toggle('whole', whole);
+    $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; $('tip').hidden = far > 0.5 || examples.known; stage.classList.toggle('whole', whole);
     $('here').textContent = PANELS[at].title;
     // not `disabled`, that would take the keyboard focus away at the ends of the row
     const first = at === 0, last = at === PANELS.length - 1;
@@ -112,7 +116,7 @@ async function start() {
     fly(close ? { x: o.x + p.x, y: o.y + p.y, h: camera.nearHeight } : camera.panelView(i), 900 + Math.min(walk, 3) * 200 + (camera.wide > 0.4 ? 500 : 0));
   }
 
-  const flow = new WritingFlow({
+  const scene: Scene = {
     stage, app: $('app'), camera, wall, art: faceArt, panels: PANELS, calm: () => calm.matches, changed,
     here: () => at, painting: i => up[i]?.painting,
     approach: (i, p, h, ms) => { const o = camera.screen.panels[i]; at = heading = i; fly({ x: o.x + p.x, y: o.y + p.y, h }, ms); },
@@ -121,11 +125,14 @@ async function start() {
       return d < best.d ? { d, text: SAMPLES[w.line].text } : best;
     }, { d: Infinity }).text,
     say: text => { $('say').textContent = text; },
-  }, $('write'), new LineStore(browserShelf()));
-  flow.onPinned(({ line, kept }) => flow.mine.show(line, undefined, kept ? '붙였어요. 이 한 줄은 이 브라우저에만 저장돼요.' : '붙였어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.'));
+  };
+  const reader = new Reader(scene), flow = new WritingFlow(scene, $('write'), new LineStore(browserShelf()), reader);
+  const examples = new Examples(scene, reader, up, new StampStore(browserShelf()), new Prints(wall, printArt), texts);
+  examples.free = () => !flow.mine.asleep; examples.show(FIRST);
+  flow.onPinned(({ line, kept }) => flow.mine.tell(kept ? '붙였어요. 이 한 줄은 이 브라우저에만 저장돼요.' : '붙였어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.', line, '떼어 내기', () => flow.mine.remove(line)));
 
   attachGestures(stage, camera, () => { heading = undefined; changed(); }, () => calm.matches, p => {
-    if (flow.tapped(p)) return;
+    if (flow.tapped(p) || examples.tapped(p)) return;
     // from afar any panel, in front of one panel its neighbours
     const i = camera.far > 0.9 ? panelAt(camera.screen, p, camera.view, camera.fold, camera.width, camera.height) : undefined;
     if (i !== undefined && (i !== at || camera.wide > 0.4)) goTo(i);
@@ -142,7 +149,7 @@ async function start() {
   zoomOut.onclick = () => { const to = camera.step(true); fly(to, to.h > camera.panelHeight * 1.01 ? 1500 : 420); };
   addEventListener('resize', () => {
     const screen = arrange(PANELS.length, upright());
-    camera.resize(innerWidth, innerHeight, screen); wall.arrange(screen); wall.resize(innerWidth, innerHeight); changed();
+    camera.resize(innerWidth, innerHeight, screen); wall.arrange(screen); wall.resize(innerWidth, innerHeight); reader.resized(); changed();
   });
 
   wall.resize(innerWidth, innerHeight); draw(performance.now());
@@ -150,7 +157,7 @@ async function start() {
 
   // The other five panels follow, nearest first, while one already looks around.
   const rest = PANELS.map((_, i) => i).filter(i => i !== FIRST).sort((a, b) => Math.abs(a - FIRST) - Math.abs(b - FIRST));
-  for (const i of rest) { await pause(); await hang(i, await load(i)); flow.ready(); changed(); }
+  for (const i of rest) { await pause(); await hang(i, await load(i)); flow.ready(); examples.show(i); changed(); }
   $('app').dataset.panels = 'ready';
 }
 
