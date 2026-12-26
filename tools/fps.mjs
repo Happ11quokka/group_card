@@ -14,7 +14,7 @@ console.log(`first panel ${first} ms, all six ${Date.now() - t} ms, long tasks`,
 const run = (name, act) => page.evaluate(async ([name, act]) => {
   const stage = document.getElementById('stage'), gaps = []; let last = performance.now();
   const click = id => document.getElementById(id).click();
-  if (act !== 'pan') click(act);
+  if (act !== 'pan' && act !== 'look') click(act);
   for (let i = 0; i < 110; i++) {
     if (act === 'pan') stage.dispatchEvent(new KeyboardEvent('keydown', { key: i % 40 < 20 ? 'ArrowRight' : 'ArrowLeft' }));
     await new Promise(requestAnimationFrame); const now = performance.now(); gaps.push(now - last); last = now;
@@ -24,5 +24,5 @@ const run = (name, act) => page.evaluate(async ([name, act]) => {
 }, [name, act]);
 console.log(await run('moving among notes', 'pan'));
 console.log(await run('notes to panel', 'toggle')); console.log(await run('moving at panel', 'pan'));
-console.log(await run('panel to whole screen', 'whole')); console.log(await run('whole screen to notes', 'toggle'));
+console.log(await run('panel to whole screen', 'whole')); await page.waitForTimeout(2500); console.log(await run('whole screen, pictures moving', 'look')); console.log(await run('whole screen to notes', 'toggle'));
 await browser.close();
