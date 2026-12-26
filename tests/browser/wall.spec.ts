@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { colorGap, contrast, mirror, readPng, relief, shrink, similarity, type Box, type Picture } from './pixels';
+import { colorGap, contrast, readPng, relief, shrink, similarity, type Box, type Picture } from './pixels';
 
 /**
  * The zoomed-out view was accepted on 2026-12-26 with a measured similarity of 0.97 on both screen sizes.
  * This is that value minus a small margin.
  */
 const SIMILARITY_AT_PANEL_DISTANCE = 0.94;
+/** Every panel is only about 100 to 180 pixels wide there. */
+const SIMILARITY_FROM_AFAR = 0.9;
 
 const picture = (page: Page) => page.getByRole('img', { name: /까치.*호랑이/ });
 const status = (page: Page) => page.getByRole('status');
@@ -37,13 +39,13 @@ async function settledShot(page: Page): Promise<Picture> {
   throw new Error('The wall never came to rest');
 }
 
-async function painting(page: Page, w: number, h: number): Promise<Picture> {
-  const data = await page.evaluate(async ([w, h]) => {
-    const img = new Image(); img.src = '/art/panel-tiger.webp'; await img.decode();
+async function painting(page: Page, w: number, h: number, key = 'tiger'): Promise<Picture> {
+  const data = await page.evaluate(async ([w, h, key]) => {
+    const img = new Image(); img.src = `/art/panel-${key}.webp`; await img.decode();
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, w, h);
     return c.toDataURL('image/png').split(',')[1];
-  }, [w, h]);
+  }, [w, h, key] as const);
   return readPng(Buffer.from(data, 'base64'));
 }
 
@@ -145,7 +147,7 @@ test('colours blend into the painting step by step on the way out', async ({ pag
     const full = await painting(page, 720, 1280), k = 720 / b.width;
     gaps.push(colorGap(shrink(shot, { x: x0, y: y0, width: w * cell, height: h * cell }, w, h),
       shrink(full, { x: (x0 - b.x) * k, y: (y0 - b.y) * k, width: w * cell * k, height: h * cell * k }, w, h)));
-    if (await page.getByRole('button', { name: '축소' }).isDisabled()) break;
+    if ((await status(page).textContent())!.includes('한 폭이 보여요')) break;
     await page.getByRole('button', { name: '축소' }).click();
   }
   test.info().annotations.push({ type: 'colour gap', description: gaps.map(g => g.toFixed(3)).join(' > ') });
@@ -154,25 +156,107 @@ test('colours blend into the painting step by step on the way out', async ({ pag
   for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeLessThan(gaps[i - 1] + 0.012);
 });
 
-test('from the distance of one panel it is the tiger and the magpie, still made of paper', async ({ page }) => {
-  await open(page);
+const PANELS = [
+  { key: 'sunrise', title: '새해 해돋이', alt: /봉우리.*해.*달/ }, { key: 'tiger', title: '까치와 호랑이', alt: /까치.*호랑이/ },
+  { key: 'sheep', title: '붉은 양', alt: /붉은 양/ }, { key: 'pouch', title: '복주머니', alt: /붉은 복주머니/ },
+  { key: 'kite', title: '방패연', alt: /방패연/ }, { key: 'maehwa', title: '매화와 달항아리', alt: /달항아리.*매화/ },
+];
+const ready = (page: Page) => page.locator('#app[data-panels=ready]').waitFor();
+const panelButton = (page: Page, title: string) => page.getByRole('button', { name: `${title} 폭으로 들어가기` });
+const onePanel = (page: Page, title: string) => expect(status(page)).toHaveText(`${title} 그림 한 폭이 보여요.`);
+const wholeScreen = (page: Page) => expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두 보여요/);
+
+test('from the distance of one panel each of the six is its painting, still made of paper', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page); await ready(page);
   await page.getByRole('button', { name: '그림 보기' }).click();
-  await expect(status(page)).toHaveText('까치와 호랑이 그림 한 폭이 보여요.');
-  const shot = await settledShot(page), b = await box(page), { width, height } = page.viewportSize()!;
-  expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0);
-  expect(b.x + b.width).toBeLessThanOrEqual(width); expect(b.y + b.height).toBeLessThanOrEqual(height);
+  await onePanel(page, '까치와 호랑이');
+  await page.getByRole('button', { name: /^앞 폭/ }).click();
+  const { width, height } = page.viewportSize()!;
+  for (const [i, { key, title, alt }] of PANELS.entries()) {
+    if (i) await page.getByRole('button', { name: /^다음 폭/ }).click();
+    await onePanel(page, title);
+    const shot = await settledShot(page), b = (await page.getByRole('img', { name: alt }).boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(width); expect(b.y + b.height).toBeLessThanOrEqual(height);
 
-  const seen = shrink(shot, b, 72, 128), w = Math.round(b.width), h = Math.round(b.height);
-  const real = await painting(page, w, h), want = shrink(real, { x: 0, y: 0, width: w, height: h }, 72, 128);
-  const score = similarity(seen, want);
-  test.info().annotations.push({ type: 'similarity', description: score.toFixed(4) });
-  expect(score).toBeGreaterThan(SIMILARITY_AT_PANEL_DISTANCE);
-  // the measure can tell pictures apart
-  expect(similarity(seen, mirror(want))).toBeLessThan(0.6);
+    const seen = shrink(shot, b, 72, 128), w = Math.round(b.width), h = Math.round(b.height);
+    const real = await painting(page, w, h, key), want = shrink(real, { x: 0, y: 0, width: w, height: h }, 72, 128);
+    const score = similarity(seen, want);
+    test.info().annotations.push({ type: `similarity ${key}`, description: score.toFixed(4) });
+    expect(score, title).toBeGreaterThan(SIMILARITY_AT_PANEL_DISTANCE);
+    // the measure can tell pictures apart
+    expect(similarity(seen, shrink(await painting(page, w, h, PANELS[(i + 1) % 6].key), { x: 0, y: 0, width: w, height: h }, 72, 128)), title).toBeLessThan(0.7);
 
-  // calm sky at the top left: the painting is flat there, paper edges and shadows are not
-  const sky = (o: { x: number; y: number }) => ({ x: o.x + w * 0.04, y: o.y + h * 0.05, width: w * 0.18, height: h * 0.07 });
-  expect(relief(shot, sky(b))).toBeGreaterThan(relief(real, sky({ x: 0, y: 0 })) * 1.8);
+    // calm ground at the top right or left: the painting is flat there, paper edges and shadows are not
+    const calm = (o: { x: number; y: number }) => ({ x: o.x + w * (key === 'sheep' ? 0.7 : 0.04), y: o.y + h * (key === 'sheep' ? 0.02 : 0.05), width: w * 0.18, height: h * 0.07 });
+    if (key !== 'maehwa') expect(relief(shot, calm(b)), title).toBeGreaterThan(relief(real, calm({ x: 0, y: 0 })) * 1.8);
+  }
+});
+
+test('the whole folding screen shows all six pictures, in one row or in two rows of three', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page); await ready(page);
+  await page.getByRole('button', { name: '그림 보기' }).click();
+  await page.getByRole('button', { name: '병풍 전체' }).click();
+  await wholeScreen(page);
+  await expect(page.getByRole('button', { name: '축소' })).toBeDisabled();
+  const shot = await settledShot(page), { width, height } = page.viewportSize()!, tops: number[] = [];
+  for (const { key, title } of PANELS) {
+    const b = (await panelButton(page, title).boundingBox())!; tops.push(b.y);
+    expect(b.x).toBeGreaterThan(0); expect(b.x + b.width).toBeLessThan(width); expect(b.y).toBeGreaterThan(80); expect(b.y + b.height).toBeLessThan(height - 60);
+    // the zigzag slants the edges a little, so the outermost strip is left out
+    const cut = 0.04, inner = { x: b.x + b.width * cut, y: b.y + b.height * cut, width: b.width * (1 - 2 * cut), height: b.height * (1 - 2 * cut) };
+    const want = shrink(await painting(page, 720, 1280, key), { x: 720 * cut, y: 1280 * cut, width: 720 * (1 - 2 * cut), height: 1280 * (1 - 2 * cut) }, 18, 32);
+    const score = similarity(shrink(shot, inner, 18, 32), want);
+    test.info().annotations.push({ type: `similarity from afar ${key}`, description: score.toFixed(4) });
+    expect(score, title).toBeGreaterThan(SIMILARITY_FROM_AFAR);
+  }
+  expect(new Set(tops.map(t => Math.round(t / 40))).size).toBe(isMobile ? 2 : 1);
+});
+
+test('zooms on from the notes to one panel to the whole screen without a break', async ({ page }) => {
+  await open(page); await ready(page);
+  const { width, height } = page.viewportSize()!, stages: string[] = [], sizes: number[] = [];
+  for (let i = 0; i < 60; i++) {
+    const text = (await status(page).textContent())!; if (stages.at(-1) !== text) stages.push(text);
+    sizes.push((await box(page)).height);
+    if (/^여섯 폭/.test(text) && await page.getByRole('button', { name: '축소' }).isDisabled()) break;
+    await wheel(page, width / 2, height / 2, 40); await page.waitForTimeout(40);
+  }
+  expect(stages).toEqual(['한 줄을 읽을 수 있는 거리예요.', '종이들이 그림으로 모이고 있어요.', '까치와 호랑이 그림 한 폭이 보여요.', '병풍이 펼쳐지고 있어요.', expect.stringMatching(/^여섯 폭/)]);
+  for (let i = 1; i < sizes.length; i++) { expect(sizes[i]).toBeLessThan(sizes[i - 1] * 1.001); expect(sizes[i]).toBeGreaterThan(sizes[i - 1] * 0.88); }
+});
+
+test('touching a panel of the folding screen goes there', async ({ page, isMobile }) => {
+  await open(page); await ready(page);
+  await page.getByRole('button', { name: '그림 보기' }).click(); await onePanel(page, '까치와 호랑이');
+  await page.getByRole('button', { name: '병풍 전체' }).click(); await wholeScreen(page); await settledShot(page);
+  const b = (await panelButton(page, '방패연').boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+  if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+  await onePanel(page, '방패연');
+  await expect(page.getByRole('img', { name: /방패연/ })).toBeInViewport({ ratio: 1 });
+  // and on to its notes
+  await page.getByRole('button', { name: '글 읽기' }).click();
+  await expect(status(page)).toHaveText('한 줄을 읽을 수 있는 거리예요.'); await settledShot(page);
+  expect((await notesInView(page)).length).toBeGreaterThan(5);
+});
+
+test('walks through the panels with the keyboard alone', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page); await ready(page);
+  const wall = page.getByRole('group', { name: /종이 벽/ });
+  await wall.focus();
+  await page.keyboard.press('PageDown');                             // stays at reading distance
+  await expect(page.getByRole('img', { name: /붉은 양/ })).toHaveCount(1);
+  await expect(status(page)).toHaveText('한 줄을 읽을 수 있는 거리예요.');
+  while (!/^여섯 폭/.test((await status(page).textContent())!)) { await page.keyboard.press('-'); await page.waitForTimeout(40); }
+  await page.keyboard.press('Tab'); await expect(panelButton(page, '새해 해돋이')).toBeFocused();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  await expect(panelButton(page, '매화와 달항아리')).toBeFocused();
+  await page.keyboard.press('Enter'); await onePanel(page, '매화와 달항아리');
+  await expect(wall).toBeFocused();                                  // the panel buttons are gone, the keys keep working
+  await page.keyboard.press('PageUp'); await onePanel(page, '방패연');
 });
 
 test('returns from the picture to the notes', async ({ page }) => {

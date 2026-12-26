@@ -1,66 +1,110 @@
 // Wall: draws the paper with three.js. Give it sheets and lines, tell it where the camera is.
 import {
-  CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MirroredRepeatWrapping,
-  NoColorSpace, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, WebGLRenderer,
+  CustomBlending, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MirroredRepeatWrapping,
+  NoColorSpace, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, Vector4, WebGLRenderer,
 } from 'three';
 import { luminance, PANEL, rng, type Sheet } from '../layout';
-import type { View } from '../camera';
+import type { Camera } from '../camera';
 import { InkSheet, type Composed, type InkBlock } from './ink';
 import { findRooms, isCovered, letterSize, shareLines, type Written } from './writing';
-import { paperFragment, paperVertex, wallFragment, wallVertex } from './shaders';
+import { BORDER, FOV, PITCH, pose, squeezed, TALL, type Arrangement } from '../screen';
+import { boardFragment, boardVertex, paperFragment, paperVertex, wallFragment, wallVertex } from './shaders';
 
-const FOV = 24;
 /** cells of public/art/sheets.webp, see assets-src/pack.py */
 const PAPER = { deckle: 0, cut: 1, fold: 2, dogear: 3, ruled: 4, grid: 5, torn: 6, stitched: 7 };
 const PIN = { none: -1, wood: 0, brass: 1, tape: 2 };
 
-export interface Art { sheets: Texture; pins: Texture; wall: Texture; silk: Texture; painting: Texture }
+export interface Art { sheets: Texture; pins: Texture; wall: Texture; silk: Texture }
 
-export async function loadArt(base: string, painting: string): Promise<Art> {
-  const loader = new TextureLoader();
-  const load = async (url: string) => {
-    const t = await loader.loadAsync(url);
-    t.colorSpace = NoColorSpace; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 4;
-    return t;
-  };
-  const [sheets, pins, wall, silk, paint] = await Promise.all(
-    [`${base}art/sheets.webp`, `${base}art/pins.webp`, `${base}art/wall.webp`, `${base}art/silk.webp`, painting].map(load));
-  for (const t of [wall, silk]) t.wrapS = t.wrapT = MirroredRepeatWrapping;
-  return { sheets, pins, wall, silk, painting: paint };
+const loader = new TextureLoader();
+export async function loadTexture(url: string): Promise<Texture> {
+  const t = await loader.loadAsync(url);
+  t.colorSpace = NoColorSpace; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 4;
+  return t;
 }
+
+export async function loadArt(base: string): Promise<Art> {
+  const [sheets, pins, wall, silk] = await Promise.all(['sheets', 'pins', 'wall', 'silk'].map(n => loadTexture(`${base}art/${n}.webp`)));
+  for (const t of [wall, silk]) t.wrapS = t.wrapT = MirroredRepeatWrapping;
+  return { sheets, pins, wall, silk };
+}
+
+type Uniforms = Record<string, { value: unknown }>;
+/** premultiplied colours, painted from back to front */
+const PAINT = {
+  transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+} as const;
+
+interface PanelMesh { group: Group; uniforms: Uniforms }
+interface Letters { ink: InkSheet; lines: Composed[][]; words: Composed[]; blocks: Map<Composed, InkBlock | undefined> }
 
 export class Wall {
   private renderer: WebGLRenderer;
   private scene = new Scene();
-  private camera = new PerspectiveCamera(FOV, 1, 0.1, 500);
-  private shared: Record<string, { value: unknown }>;
+  private camera = new PerspectiveCamera(FOV, 1, 0.1, 900);
+  private shared: Uniforms;
+  private panels: PanelMesh[];
+  private letters?: Letters;
+  private rows = [new Vector4(), new Vector4()];
+  private room = new Vector4(0, 0, 1, 1);
 
-  constructor(canvas: HTMLCanvasElement, art: Art) {
+  constructor(canvas: HTMLCanvasElement, art: Art, private screen: Arrangement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     this.renderer.sortObjects = true;
     this.shared = {
       uSheets: { value: art.sheets }, uPins: { value: art.pins }, uWall: { value: art.wall }, uSilk: { value: art.silk },
-      uPainting: { value: art.painting }, uFar: { value: 0 }, uPanel: { value: new Vector2(PANEL.w, PANEL.h) },
+      uFar: { value: 0 }, uFold: { value: 0 }, uPanel: { value: new Vector2(PANEL.w, PANEL.h) }, uBorder: { value: BORDER },
+      uRows: { value: this.rows }, uRoom: { value: this.room },
     };
-    const back = new Mesh(new PlaneGeometry(120, 120), new ShaderMaterial({
+    const back = new Mesh(new PlaneGeometry(400, 400), new ShaderMaterial({
       uniforms: this.shared, vertexShader: wallVertex, fragmentShader: wallFragment, depthTest: false, depthWrite: false,
     }));
-    back.position.set(PANEL.w / 2, PANEL.h / 2, 0); back.renderOrder = 0;
-    this.scene.add(back);
+    back.renderOrder = 0; this.scene.add(back);
+
+    const plane = new PlaneGeometry(PITCH, TALL + 0.3);
+    this.panels = screen.panels.map(() => {
+      const group = new Group(), uniforms: Uniforms = {
+        ...this.shared, uPainting: { value: null }, uCrop: { value: new Vector4(0, 0, 1, 1) }, uLight: { value: new Vector2(1, 1) },
+      };
+      const board = new Mesh(plane, new ShaderMaterial({ uniforms, vertexShader: boardVertex, fragmentShader: boardFragment, ...PAINT }));
+      board.renderOrder = 1; group.add(board); group.visible = false; this.scene.add(group);
+      return { group, uniforms };
+    });
   }
 
-  /** The picture the paper blends into from afar. A video texture works as well. */
-  setPainting(t: Texture) { this.shared.uPainting.value = t; }
+  /**
+   * The picture the paper of a panel blends into from afar. A video texture works as well; when one video shows
+   * several panels, `crop` is the part for this one: x, y of the lower left corner, width, height, all 0..1.
+   */
+  setPainting(panel: number, t: Texture, crop: [number, number, number, number] = [0, 0, 1, 1]) {
+    const u = this.panels[panel].uniforms; u.uPainting.value = t; (u.uCrop.value as Vector4).set(...crop);
+  }
 
-  /** Puts up the sheets of a panel, in the given order. Returns which line went where. */
-  hang(sheets: Sheet[], lines: string[], words: string[], seed: number): Written[] {
-    const ink = new InkSheet(), random = rng(seed), rooms = findRooms(sheets);
+  /** Panels in another arrangement, for example after turning a phone. */
+  arrange(screen: Arrangement) { this.screen = screen; }
+
+  /** Writes all lines into one texture that every panel shares. */
+  private write(lines: string[], words: string[]): Letters {
+    const ink = new InkSheet(), blocks = new Map<Composed, InkBlock | undefined>();
     // every line can be broken into rows in a squarish and in a wide way
     const composed = lines.map((l, i) => [1.05, 2].map(wide => ink.compose(l, [0, 0, 1, 1, 2][i % 5], wide)));
-    const written = shareLines(sheets, rooms, composed, seed), noteOn = new Map(written.map(w => [w.sheet, w]));
     const tiny = words.map((w, i) => ink.compose(w, i % 2, 1.5));
-    const drawn = new Map<Composed, InkBlock | undefined>();
-    const draw = (c: Composed) => { if (!drawn.has(c)) drawn.set(c, ink.write(c)); return drawn.get(c); };
+    // Both ways often end up the same. Blocks of similar height side by side waste the least room.
+    const same = new Map<string, InkBlock | undefined>(), all = [...composed.flat(), ...tiny].sort((a, b) => b.px.h - a.px.h);
+    for (const c of all) {
+      const key = `${c.hand}|${c.rows.join('|')}`;
+      if (!same.has(key)) same.set(key, ink.write(c));
+      blocks.set(c, same.get(key));
+    }
+    ink.texture.needsUpdate = true;
+    return { ink, lines: composed, words: tiny, blocks };
+  }
+
+  /** Puts up the sheets of a panel, in the given order. Returns which line went where. Every panel gets the same lines and words. */
+  hang(panel: number, sheets: Sheet[], lines: string[], words: string[], seed: number): Written[] {
+    const { ink, lines: composed, words: tiny, blocks } = this.letters ??= this.write(lines, words), { group, uniforms } = this.panels[panel];
+    const random = rng(seed), rooms = findRooms(sheets);
+    const written = shareLines(sheets, rooms, composed, seed), noteOn = new Map(written.map(w => [w.sheet, w]));
 
     const n = sheets.length, at = (size: number) => new Float32Array(n * size);
     const place = at(4), form = at(4), tint = at(4), inkUv = at(4), inkBox = at(4), pin = at(4);
@@ -69,7 +113,7 @@ export class Wall {
       let text = note && composed[note.line][note.shape];
       if (!text && room && random() < 0.6) text = tiny[Math.floor(random() * tiny.length)];
       const size = note ? note.size : text && room ? Math.min(letterSize(room, text) * 0.8, 0.14) : 0;
-      const block = text && size > 0.05 ? draw(text) : undefined;
+      const block = text && size > 0.05 ? blocks.get(text) : undefined;
       const paper = pickPaper(s, random());
       const p = random(), px = (random() - 0.5) * s.w * 0.16, py = s.h * 0.42;
       const bare = s.backing || Math.min(s.w, s.h) < 0.42 || isCovered(sheets, i, px, py, 0.05);
@@ -91,13 +135,11 @@ export class Wall {
       g.setAttribute(name, new InstancedBufferAttribute(data, 4));
     g.instanceCount = n;
     const mesh = new Mesh(g, new ShaderMaterial({
-      uniforms: { ...this.shared, uInk: { value: ink.texture } }, vertexShader: paperVertex, fragmentShader: paperFragment,
-      transparent: true, depthTest: false, depthWrite: false,
-      blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+      uniforms: { ...uniforms, uInk: { value: ink.texture } }, vertexShader: paperVertex, fragmentShader: paperFragment, ...PAINT,
     }));
-    mesh.frustumCulled = false; mesh.renderOrder = 1;
-    this.scene.add(mesh);
-    ink.texture.needsUpdate = true;
+    mesh.position.set(-PANEL.w / 2, -PANEL.h / 2, 0);         // sheets count from the lower left corner of the painting
+    mesh.frustumCulled = false; mesh.renderOrder = 2;
+    group.add(mesh);
     return written;
   }
 
@@ -107,12 +149,30 @@ export class Wall {
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
   }
 
-  render(view: View, far: number) {
-    this.shared.uFar.value = far;
-    this.camera.position.set(view.x, view.y, view.h / 2 / Math.tan(FOV * Math.PI / 360));
+  /** `far` 0..1 from reading distance to one panel, `wide` 0..1 from there to the whole screen, `fold` 0..1 from flat to a zigzag */
+  render({ view, far, wide, fold }: Pick<Camera, 'view' | 'far' | 'wide' | 'fold'>) {
+    const a = this.screen, seen = view.h * this.camera.aspect, middle = squeezed(a, view.x, fold), squeeze = squeezed(a, 1, fold) - squeezed(a, 0, fold);
+    this.shared.uFar.value = far; this.shared.uFold.value = fold;
+    this.room.set(a.wall.w / 2, a.wall.h / 2, a.wall.w / 2, Math.max(a.wall.h / 2, 12));
+    this.rows.forEach((r, i) => i * a.columns < a.panels.length
+      ? r.set(a.wall.w / 2, a.panels[i * a.columns].y + PANEL.h / 2, a.wall.w / 2 * squeeze, TALL / 2) : r.set(0, 0, 0, 0));
+    this.panels.forEach(({ group, uniforms }, i) => {
+      const p = pose(a, i, fold), side = p.turn > 0 ? 1 : -1;
+      group.position.set(p.x, p.y, 0); group.rotation.y = p.turn;
+      group.visible = !!uniforms.uPainting.value && Math.abs(p.x - middle) < (seen / 2 + PITCH) && Math.abs(p.y - view.y) < (view.h + TALL) / 2 + 1;
+      // panels turned to the morning light are brighter; both get darker towards the hinge at the back
+      const [left, right] = side > 0 ? [1 - 0.05 * fold, 1 - 0.2 * fold] : [1 - 0.1 * fold, 1 + 0.06 * fold];
+      // in front of one panel its neighbours step back into the shade
+      const aside = smooth(Math.max(Math.abs(p.x - middle) / PITCH, Math.abs(p.y - view.y) / TALL) * 1.6 - 0.4);
+      const dim = 1 - 0.5 * aside * smooth(far * 2.5 - 1.5) * (1 - smooth(wide * 3));
+      (uniforms.uLight.value as Vector2).set(left * dim, right * dim);
+    });
+    this.camera.position.set(middle, view.y, view.h / 2 / Math.tan(FOV * Math.PI / 360));
     this.renderer.render(this.scene, this.camera);
   }
 }
+
+const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
 function pickPaper(s: Sheet, r: number): number {
   if (s.backing) return PAPER.cut;

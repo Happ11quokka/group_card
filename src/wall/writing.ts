@@ -13,8 +13,12 @@ export const LARGEST = 0.17, SMALLEST = 0.066;       // letter sizes in panel un
 
 /** True if a later sheet covers this spot of sheet `i` (relative to its centre, turned with it). */
 export function isCovered(sheets: Sheet[], i: number, lx: number, ly: number, margin = 0): boolean {
-  const s = sheets[i], x = s.x + lx * Math.cos(s.rot) - ly * Math.sin(s.rot), y = s.y + lx * Math.sin(s.rot) + ly * Math.cos(s.rot);
-  return sheets.slice(i + 1).some(o => {
+  return isUnder(sheets[i], sheets.slice(i + 1), lx, ly, margin);
+}
+
+function isUnder(s: Sheet, above: Sheet[], lx: number, ly: number, margin: number): boolean {
+  const x = s.x + lx * Math.cos(s.rot) - ly * Math.sin(s.rot), y = s.y + lx * Math.sin(s.rot) + ly * Math.cos(s.rot);
+  return above.some(o => {
     const dx = x - o.x, dy = y - o.y, c = Math.cos(o.rot), q = Math.sin(o.rot);
     return Math.abs(dx * c + dy * q) < o.w / 2 + margin && Math.abs(dy * c - dx * q) < o.h / 2 + margin;
   });
@@ -25,11 +29,13 @@ export function findRooms(sheets: Sheet[]): (Room | undefined)[] {
   return sheets.map((s, i) => {
     if (s.backing) return undefined;
     const iw = s.w * (1 - 2 * EDGE), ih = s.h * (1 - EDGE - TOP), left = -iw / 2, low = -s.h / 2 + s.h * EDGE;
+    // only sheets that can touch this one at all
+    const reach = Math.hypot(s.w, s.h) / 2 + 0.05, above = sheets.slice(i + 1).filter(o => Math.hypot(o.x - s.x, o.y - s.y) < reach + Math.hypot(o.w, o.h) / 2);
     // sum[y][x] = number of covered cells below and left of (x, y)
     const sum = Array.from({ length: N + 1 }, () => new Uint16Array(N + 1));
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const lx = left + (x + 0.5) / N * iw, ly = low + (y + 0.5) / N * ih;
-      const hit = isCovered(sheets, i, lx, ly, 0.025);
+      const hit = isUnder(s, above, lx, ly, 0.025);
       sum[y + 1][x + 1] = sum[y][x + 1] + sum[y + 1][x] - sum[y][x] + (hit ? 1 : 0);
     }
     let best: Room | undefined, score = 0;

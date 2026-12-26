@@ -26,6 +26,8 @@ export const paperFragment = /* glsl */`
 uniform sampler2D uSheets, uInk, uPins, uPainting;
 uniform float uFar;                                          // 0 reading distance .. 1 whole picture
 uniform vec2 uPanel;
+uniform vec4 uCrop;                                          // the part of uPainting that belongs to this panel: corner, size
+uniform vec2 uLight;                                         // light at the left and right edge of a folded panel
 
 varying vec2 vCell; varying vec2 vLocal; varying vec2 vWorld;
 varying vec4 vForm; varying vec4 vTint; varying vec4 vInk; varying vec4 vInkBox; varying vec4 vPin; varying vec2 vSize;
@@ -58,8 +60,8 @@ void main() {
   vec2 shift = (vec2(fract(vForm.w * 7.13), fract(vForm.w * 13.7)) - .5) * .07;
   // First only the broad colours soak in, like dye; the drawing itself becomes sharp near the end.
   float soak = 4. * (1. - smoothstep(.22, .72, uFar));
-  vec2 at = (vWorld + shift) / uPanel, texel = fwidth(vWorld) / uPanel * vec2(textureSize(uPainting, 0));
-  vec3 paint = textureLod(uPainting, at, max(soak, log2(max(max(texel.x, texel.y), 1.)))).rgb;
+  vec2 at = (vWorld + shift) / uPanel, texel = fwidth(vWorld) / uPanel * uCrop.zw * vec2(textureSize(uPainting, 0));
+  vec3 paint = textureLod(uPainting, uCrop.xy + clamp(at, .002, .998) * uCrop.zw, max(soak, log2(max(max(texel.x, texel.y), 1.)))).rgb;
   float tone = (fract(vForm.w * 29.3) - .5) * .085;          // papers stay a little different from each other
   vec3 far = (paint + tone) * mix(1., grain, .8);
   float k = smoothstep(.14, .84, uFar) * .93;
@@ -78,7 +80,7 @@ void main() {
   float cover = texture2D(uInk, inkUv, -.6).r;
   float soft = clamp(fwidth(cover) * .75, .08, .5);          // stays crisp when the letters are magnified
   cover = mix(cover, smoothstep(.45 - soft, .45 + soft, cover), .75) * step(max(abs(q.x), abs(q.y)), 1.);
-  vec3 pen = vTint.a > .5 ? vec3(.99, .96, .89) : mix(vec3(.12, .10, .13), vec3(.10, .17, .40), step(.72, fract(vForm.w * 5.7)));
+  vec3 pen = vTint.a > .5 ? vec3(.99, .96, .89) : mix(vec3(.12, .10, .13), vec3(.10, .17, .40), step(.72, fract(vForm.w * 5.7)) * step(.62, dot(own, vec3(.299, .587, .114))))   /* blue ink only on light paper */;
   col = mix(col, pen, cover * .92 * (1. - .86 * smoothstep(.35, .85, uFar)));
 
   // ---- result, premultiplied: shadow, then paper
@@ -97,35 +99,58 @@ void main() {
     pin.rgb = mix(pin.rgb, paint, k * .75);
     result = vec4(pin.rgb * pin.a, pin.a) + result * (1. - pin.a);
   }
+  result.rgb *= mix(uLight.x, uLight.y, vWorld.x / uPanel.x);
   gl_FragColor = result;
 }`;
 
-/** The hanji wall with the mounted panel's silk border and its shadow. */
+/** One panel of the folding screen without its paper: silk border and backing board. */
+export const boardVertex = /* glsl */`
+varying vec2 vAt;
+void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+
+export const boardFragment = /* glsl */`
+uniform sampler2D uSilk, uPainting;
+uniform vec2 uPanel, uLight; uniform float uFar, uBorder, uFold; uniform vec4 uCrop;
+varying vec2 vAt;                                            // from the middle of the panel, in units
+void main() {
+  vec2 mid = uPanel * .5, over = abs(vAt) - mid;
+  float d = max(over.x, over.y), aa = fwidth(d);
+  vec3 silk = texture2D(uSilk, vAt / 2.4).rgb * 1.15;
+  silk *= .88 + .24 * smoothstep(0., .10, uBorder - d) * smoothstep(.0, .16, d);
+  silk = mix(silk, vec3(.83, .66, .36), smoothstep(aa, 0., abs(d - .10) - .018) * .85);
+  silk *= mix(.45, 1., smoothstep(0., .05 + aa, uBorder - over.x));      // hinge between two panels
+  // board behind the sheets, in case a torn edge lets it show
+  vec3 paint = texture2D(uPainting, uCrop.xy + clamp(vAt / uPanel + .5, .002, .998) * uCrop.zw).rgb;
+  vec3 board = mix(vec3(.80, .74, .64), paint, .35 + .6 * uFar) * .8;
+  vec3 col = mix(silk, board, smoothstep(aa, -aa, d)) * mix(uLight.x, uLight.y, vAt.x / uPanel.x + .5);
+  float cover = smoothstep(-aa, aa, uBorder - over.y);                   // smooth slanted edges
+  gl_FragColor = vec4(col * cover, cover);
+}`;
+
+/** The hanji wall behind, with the shadow of the folding screen. */
 export const wallVertex = /* glsl */`
 varying vec2 vWorld;
 void main() { vWorld = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 0., 1.); }`;
 
 export const wallFragment = /* glsl */`
-uniform sampler2D uWall, uSilk, uPainting;
-uniform vec2 uPanel; uniform float uFar;
+uniform sampler2D uWall;
+uniform vec4 uRows[2];                                       // middle and half size of every row of panels
+uniform vec4 uRoom;                                          // middle and half size of everything
+uniform float uFold;
 varying vec2 vWorld;
 float box(vec2 p, vec2 half_) { vec2 d = abs(p) - half_; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
-float frame(vec2 p, vec2 half_) { vec2 d = abs(p) - half_; return max(d.x, d.y); }
 void main() {
-  vec2 mid = uPanel * .5, p = vWorld - mid;
-  vec3 col = texture2D(uWall, vWorld / 7.).rgb;
+  // the wall paper is seen in two sizes, so that its fibres stay visible from afar without repeating like tiles
+  vec3 col = mix(texture2D(uWall, vWorld / 7.).rgb, texture2D(uWall, vWorld / 26. + .37).rgb, .35 + .5 * uFold);
   // New Year morning light from the upper left
-  col *= mix(1.05, .86, smoothstep(-14., 16., p.x - p.y * .8));
-  float d = frame(p, mid);
-  float border = .34, aa = fwidth(d);
-  float fall = box(p - vec2(.28, -.42), mid + border);
-  col *= 1. - .28 * exp(-max(fall, 0.) * 1.5) - .22 * exp(-max(box(p, mid + border), 0.) * 9.);
-  vec3 silk = texture2D(uSilk, vWorld / 2.4).rgb * 1.15;
-  silk *= .88 + .24 * smoothstep(0., .10, border - d) * smoothstep(.0, .16, d);
-  silk = mix(silk, vec3(.83, .66, .36), smoothstep(aa, 0., abs(d - .10) - .018) * .85);
-  col = mix(col, silk, smoothstep(aa, -aa, d - border));
-  // board behind the sheets, in case a torn edge lets it show
-  vec3 board = mix(vec3(.80, .74, .64), texture2D(uPainting, vWorld / uPanel).rgb, .35 + .6 * uFar) * .8;
-  col = mix(col, board, smoothstep(aa, -aa, d));
-  gl_FragColor = vec4(col, 1.);
+  vec2 q = (vWorld - uRoom.xy) / uRoom.zw;
+  col *= mix(1.05, .86, smoothstep(-1.5, 1.7, q.x * .8 - q.y * .6));
+  float dark = 0.;
+  for (int i = 0; i < 2; i++) {
+    if (uRows[i].z <= 0.) continue;
+    vec2 p = vWorld - uRows[i].xy;
+    vec2 fall = vec2(.28, -.42) * (1. + 1.6 * uFold);
+    dark = max(dark, .28 * exp(-max(box(p - fall, uRows[i].zw), 0.) * mix(1.5, .75, uFold)) + .22 * exp(-max(box(p, uRows[i].zw), 0.) * 9.));
+  }
+  gl_FragColor = vec4(col * (1. - dark), 1.);
 }`;
