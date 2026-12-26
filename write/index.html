@@ -4,22 +4,61 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>바로 한 줄 쓰기 | 한 줄로 그리는 새해</title>
-  <meta name="description" content="한 줄을 쓰는 화면을 준비하고 있어요.">
+  <meta name="description" content="관공서 일에서 바꾸고 싶은 점을 한 줄로 쓰고, 다른 사람의 한 줄을 읽어요.">
   <meta name="theme-color" content="#e6dbc8">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="/icon.png">
   <link rel="apple-touch-icon" href="/icon.png">
-  <link rel="stylesheet" href="/src/plain.css">
+  <link rel="stylesheet" href="/src/write/write.css">
+  <script type="module" src="/src/write/main.ts"></script>
 </head>
 <body>
-  <main class="sheet">
-    <!-- Holds the address until one can write here (#19). -->
+  <main class="sheet wide">
     <h1>바로 한 줄 쓰기</h1>
-    <p>글을 쓰는 화면을 아직 만들고 있어요. 그동안 데모에서 먼저 써 볼 수 있어요. 데모에 쓴 글은 이 브라우저에만 남아요.</p>
+    <form id="write" novalidate>
+      <ul class="care" id="care">
+        <li>누구나 볼 수 있어요.</li>
+        <li>이름과 연락처는 적지 마세요.</li>
+      </ul>
+      <label for="text">관공서 일에서 바꾸고 싶은 점은 무엇인가요?</label>
+      <div class="paper">
+        <div class="marks" id="marks" aria-hidden="true"></div>
+        <textarea id="text" name="text" rows="3" placeholder="여기에 한 줄을 적어요" autocomplete="off" enterkeyhint="done" aria-describedby="wrong care count"></textarea>
+      </div>
+      <p class="count" id="count"></p>
+      <p class="wrong" id="wrong" role="alert"></p>
+      <fieldset>
+        <legend>어떤 글인가요? 안 골라도 돼요.</legend>
+        <div class="row">
+          <button type="button" data-mind="불편" aria-pressed="false">불편</button>
+          <button type="button" data-mind="제안" aria-pressed="false">제안</button>
+          <button type="button" data-mind="바람" aria-pressed="false">바람</button>
+        </div>
+      </fieldset>
+      <button class="main" id="go">붙이기</button>
+      <p class="unseen" id="say" role="status"></p>
+    </form>
+    <section class="done" id="done" role="group" tabindex="-1" aria-labelledby="done-title" aria-describedby="done-next" hidden>
+      <h2 id="done-title">붙였어요</h2>
+      <blockquote id="done-words"></blockquote>
+      <p id="done-next">지금은 확인 중이에요. 확인하고 나면 모두에게 보여요.</p>
+      <button type="button" class="wide" id="again">한 줄 더 쓰기</button>
+    </section>
+    <section id="mine" aria-labelledby="mine-title" hidden>
+      <h2 id="mine-title">내가 쓴 한 줄</h2>
+      <ul class="cards" id="mine-lines" aria-labelledby="mine-title"></ul>
+    </section>
+    <section aria-labelledby="lines-title">
+      <h2 id="lines-title">모두의 한 줄</h2>
+      <p id="lines-note" role="status">글을 불러오고 있어요.</p>
+      <button type="button" class="wide" id="lines-retry" hidden>다시 불러오기</button>
+      <ul class="cards" id="lines" aria-labelledby="lines-title"></ul>
+      <button type="button" class="wide" id="lines-more" hidden>더 보기</button>
+    </section>
     <nav aria-label="어디로 갈까요">
-      <a href="/demo/">데모에서 써 보기</a>
       <a class="small" href="/">처음으로</a>
     </nav>
+    <p class="note">공모전에 내려고 개인이 만든 페이지예요. 민원을 접수하는 곳이 아니에요.</p>
   </main>
 </body>
 </html>

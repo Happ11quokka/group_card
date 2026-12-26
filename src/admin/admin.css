@@ -1,0 +1,7 @@
+@import '../write/write.css';
+
+.sheet input { display: block; width: 100%; min-height: 3.25rem; margin-top: .5rem; padding: .5rem 1rem; border: 0; border-radius: 0; background: #fffaf0; color: inherit; font: inherit; font-size: 1.25rem; box-shadow: 0 0 0 2px #2a242899 inset; }
+.sheet .lists { margin-top: 1rem; } .sheet .lists button { flex: 1 1 auto; padding-inline: .625rem; }
+.decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr)); gap: .625rem; margin-top: .75rem; }
+.sheet .decide button { min-height: 3.75rem; font-size: 1.25rem; }
+.sheet .decide [data-to=shown][aria-pressed=true] { background: #1c5c40; } .sheet .decide [data-to=hidden][aria-pressed=true] { background: var(--brick); }

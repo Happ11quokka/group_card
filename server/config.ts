@@ -11,6 +11,8 @@ export interface Config {
   secret: string;
   /** without it nobody can be the admin */
   adminPassword?: string;
+  /** the browser gives cookies back over https only */
+  secure: boolean;
   season: Season;
 }
 
@@ -47,5 +49,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (from !== undefined && from >= until) wrong.push('OPEN_FROM이 OPEN_UNTIL보다 늦어요.');
 
   if (wrong.length) throw new Misconfigured(wrong);
-  return { port, host: given('HOST'), database: url ? { url } : { folder: given('DATABASE_FOLDER') }, secret, adminPassword: given('ADMIN_PASSWORD'), season: { from, until } };
+  return { port, host: given('HOST'), database: url ? { url } : { folder: given('DATABASE_FOLDER') }, secret, adminPassword: given('ADMIN_PASSWORD'), secure: !trying, season: { from, until } };
 }
