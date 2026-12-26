@@ -29,6 +29,7 @@ const HTML = `
   <div class="reveal-buttons">
     <button type="button" class="plain" id="reveal-skip">건너뛰기</button>
     <button type="button" class="main" id="reveal-whole">병풍 전체 보기</button>
+    <button type="button" class="plain" id="reveal-share">이미지 저장</button>
     <button type="button" class="plain" id="reveal-close">닫기</button>
   </div>`;
 // a brush that goes round once and a little further; light underneath, so that it shows on every colour
@@ -48,11 +49,15 @@ export class Reveal {
     this.ring.className = 'ring'; this.ring.innerHTML = RING; this.ring.setAttribute('aria-hidden', 'true');
     scene.stage.append(this.ring); scene.app.append(this.box); this.words = el(this.box, '#reveal-words');
     el(this.box, '#reveal-skip').onclick = () => this.skip();
+    el(this.box, '#reveal-share').onclick = () => { if (this.line) this.onShare?.(this.line); };
     el(this.box, '#reveal-close').onclick = () => this.close();
     el(this.box, '#reveal-whole').onclick = () => { this.close(); whole(); };
     scene.stage.addEventListener('pointerdown', () => { this.stopping = false; }, true);       // a new touch; see `tapped`
     this.box.addEventListener('keydown', e => { if (e.key === 'Escape') { if (this.beat === 'end') this.close(); else this.skip(); } });
   }
+
+  /** makes the picture to send of the line that is shown (#14) */
+  onShare?: (line: Line) => void;
 
   /** Called at every beat, for example for sounds. 'end' also comes after skipping, but not when the visitor has taken over. */
   onBeat(listener: (beat: Beat, line: Line) => void) { this.listeners.push(listener); }

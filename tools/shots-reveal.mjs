@@ -8,6 +8,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const errors = [];
 await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true]].map(async ([name, width, height, deviceScaleFactor, hasTouch]) => {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch, isMobile: hasTouch });
+  await page.addInitScript(() => localStorage.setItem('saehae-hanjul:intro', '1'));                  // without the opening
   page.on('console', m => ['error', 'warning'].includes(m.type()) && errors.push(`${name}: ${m.text()}`));
   page.on('pageerror', e => errors.push(`${name}: ${e}`));
   const tap = async name => { const b = page.getByRole('button', { name }); await (hasTouch ? b.tap() : b.click()); };

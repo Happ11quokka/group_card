@@ -9,7 +9,8 @@ export default defineConfig({
   workers: 3,
   timeout: 45_000,
   reporter: [['list']],
-  use: { baseURL: `http://127.0.0.1:${port}`, channel: 'chrome', locale: 'ko-KR' },     // the Chrome installed on this machine
+  // everybody has seen the opening already, except in intro.spec.ts
+  use: { storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${port}`, localStorage: [{ name: 'saehae-hanjul:intro', value: '1' }] }] }, baseURL: `http://127.0.0.1:${port}`, channel: 'chrome', locale: 'ko-KR' },     // the Chrome installed on this machine
   projects: [
     { name: 'pc', use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 1440, height: 900 } } },
     { name: 'phone', use: { ...devices['Pixel 7'], channel: 'chrome', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 } },

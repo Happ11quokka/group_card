@@ -36,7 +36,7 @@ const HTML = `
 
 function css(c: number[]) { return `rgb(${c.map(v => Math.round(v * 255)).join(' ')})`; }
 
-interface Hooks { go(): void; ask(): Refusal | undefined; close(): void; calm(): boolean; say(text: string): void }
+interface Hooks { go(): void; ask(): Refusal | undefined; close(): void; calm(): boolean; say(text: string): void; /** the seal is down */ sealed(): void }
 
 export class Desk {
   readonly box = document.createElement('section');
@@ -133,7 +133,7 @@ export class Desk {
       if (byKeyboard) el(this.box, `[data-paper='${this.draft.paper}']`).focus();
       else if (matchMedia('(hover: hover) and (pointer: fine)').matches) this.text.focus({ preventScroll: true });
     };
-    if (this.hooks.calm()) { next(); return; }
+    if (this.hooks.calm()) { this.hooks.sealed(); next(); return; }
     // the stone comes over, presses, and leaves its print
     const picture = el(from, '.stone-picture'), a = picture.getBoundingClientRect(), b = this.seal.getBoundingClientRect();
     const stone = picture.cloneNode() as HTMLElement; stone.classList.add('flying');
@@ -146,7 +146,7 @@ export class Desk {
       { transform: 'none', opacity: 1, easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: over, offset: 0.46, easing: 'cubic-bezier(.7,0,1,1)' },
       { transform: down, offset: 0.6 }, { transform: down, offset: 0.76, opacity: 1, easing: 'cubic-bezier(.2,0,.4,1)' }, { transform: `translate(${dx}px, ${dy - 60}px) scale(${k})`, opacity: 0 },
     ], { duration: 820 });
-    setTimeout(() => { this.show(); navigator.vibrate?.(12); this.paper.animate([{ transform: 'rotate(-1.2deg)' }, { transform: 'rotate(-1.2deg) translateY(3px) scale(.988)' }, { transform: 'rotate(-1.2deg)' }], 200); }, 500);
+    setTimeout(() => { this.show(); this.hooks.sealed(); navigator.vibrate?.(12); this.paper.animate([{ transform: 'rotate(-1.2deg)' }, { transform: 'rotate(-1.2deg) translateY(3px) scale(.988)' }, { transform: 'rotate(-1.2deg)' }], 200); }, 500);
     fly.onfinish = () => { stone.remove(); picture.style.visibility = ''; next(); };
   }
 

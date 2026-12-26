@@ -8,7 +8,7 @@ await page.locator('#toggle').click(); await page.locator('#whole').click(); awa
 await page.addStyleTag({ content: `
   #app > :not(#stage, header.title) { display: none !important }
   header.title { position: fixed; inset: 26px 0 auto; margin: auto; width: max-content; max-width: none; scale: 1.25; transform-origin: top; text-align: left }
-  header.title .example { display: none }
+  header.title :is(.example, #sound) { display: none }
   .panels { display: none !important }` });
 await page.waitForTimeout(500);
 await page.screenshot({ path: 'public/share.jpg', type: 'jpeg', quality: 84, scale: 'css', clip: { x: 0, y: 0, width: 1200, height: 630 } });

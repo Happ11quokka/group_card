@@ -11,6 +11,7 @@ await Promise.all([['phone', 390, 844, 3, true], ['pc', 1440, 900, 1, false]].ma
   page.on('request', r => { const u = new URL(r.url()); if (u.protocol.startsWith('http') && u.host !== host || r.method() !== 'GET') others.push(r.method() + ' ' + r.url()); });
   page.on('requestfinished', async r => { if (open) first += (await r.sizes()).responseBodySize; });
   const t = Date.now(); await page.goto(url); await page.locator('#app[data-panels=ready]').waitFor(); const ready = Date.now() - t; await page.waitForTimeout(500); open = false;
+  await page.locator('.intro').waitFor({ state: 'detached' });
   await page.screenshot({ path: `${dir}/${name}-1-open.png` });
   await page.locator('#write').click(); await page.getByRole('radio', { name: /제안/ }).first().click({ force: true }).catch(() => page.getByText('제안', { exact: true }).first().click());
   await page.getByRole('textbox').fill('등본 한 장이면 다 되는 새해'); await page.screenshot({ path: `${dir}/${name}-2-write.png` });

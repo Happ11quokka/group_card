@@ -4,6 +4,7 @@ import { chromium } from '@playwright/test';
 const [url, slow = '6'] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+await page.addInitScript(() => localStorage.setItem('saehae-hanjul:intro', '1'));                  // without the opening
 const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(slow) });
 await page.addInitScript(() => {
   window.long = []; new PerformanceObserver(l => l.getEntries().forEach(e => window.long.push(Math.round(e.duration)))).observe({ type: 'longtask', buffered: true });

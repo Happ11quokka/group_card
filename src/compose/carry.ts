@@ -20,6 +20,8 @@ interface Hooks {
   back(): void;
   /** right before the pin goes in; false stops it */
   allow(): boolean;
+  /** the hand presses paper and pin against the wall; the pin is in after HIT ms */
+  press(): void;
   /** the pin touches the wall */
   hit(spot: Spot): void;
   /** everything has come to rest; the note now belongs to the caller */
@@ -210,7 +212,7 @@ export class Carry {
     if (!this.note || this.pinning || this.drag) return;
     if (this.entry) { this.soon = true; return; }
     if (!this.hooks.allow()) return;
-    this.pinning = { start: -1, hit: false }; this.scene.changed();
+    this.pinning = { start: -1, hit: false }; this.hooks.press(); this.scene.changed();
   }
 
   private hit() {

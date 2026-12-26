@@ -1,7 +1,7 @@
 // Wall: draws the paper with three.js. Give it sheets and lines, tell it where the camera is.
 import {
   CustomBlending, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MirroredRepeatWrapping,
-  NoColorSpace, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, Vector4, WebGLRenderer,
+  NoColorSpace, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { luminance, PANEL, rng, type Sheet } from '../layout';
 import type { Camera } from '../camera';
@@ -202,6 +202,21 @@ export class Wall {
     });
     this.camera.position.set(middle, view.y, view.h / 2 / Math.tan(FOV * Math.PI / 360));
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** One panel in its silk border as it hangs there now, seen from afar, `width` pixels wide. Off screen; the wall has to be rendered again afterwards. */
+  picture(panel: number, width: number): HTMLCanvasElement {
+    const w = Math.round(width), h = Math.round(width * TALL / PITCH), target = new WebGLRenderTarget(w, h, { depthBuffer: false }), pixels = new Uint8Array(w * h * 4);
+    const { aspect } = this.camera, { amount } = this.spot, alive = this.panels[panel].uniforms.uAlive, moved = alive.value, { x, y } = pose(this.screen, panel, 0);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.spot.amount = 0; alive.value = 0;       // the still painting, not the middle of a blink
+    this.renderer.setRenderTarget(target);
+    this.render({ view: { x, y, h: TALL }, far: 1, wide: 0, fold: 0 });
+    this.renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+    this.renderer.setRenderTarget(null); target.dispose();
+    this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); this.spot.amount = amount; alive.value = moved;
+    const c = document.createElement('canvas'), image = new ImageData(w, h); c.width = w; c.height = h;
+    for (let row = 0; row < h; row++) image.data.set(pixels.subarray((h - 1 - row) * w * 4, (h - row) * w * 4), row * w * 4);
+    c.getContext('2d')!.putImageData(image, 0, 0); return c;
   }
 }
 

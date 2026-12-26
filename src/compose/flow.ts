@@ -24,10 +24,11 @@ export class WritingFlow {
 
   constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore, reader: Reader) {
     this.mine = new Mine(scene, store, reader);
-    this.desk = new Desk(scene.app, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), calm: scene.calm, say: scene.say });
+    this.desk = new Desk(scene.app, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), calm: scene.calm, say: scene.say, sealed: () => this.onNoise?.('seal') });
     this.carry = new Carry(scene, {
       back: () => { this.carry.stop(); this.write(); },
       allow: () => !this.stopped(),
+      press: () => this.onNoise?.('pin'),
       hit: spot => {
         const line: Line = { ...this.draft, mind: this.draft.mind!, text: tidy(this.draft.text), id: `${this.at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, spot, at: this.at };
         this.last = { line, kept: this.store.add(line) };
@@ -36,6 +37,9 @@ export class WritingFlow {
     });
     opener.addEventListener('click', () => this.write());
   }
+
+  /** what is to be heard right now: `pin` when the hand starts to press, `seal` when the seal is down */
+  onNoise?: (noise: 'pin' | 'seal') => void;
 
   /** Called once a line hangs on the wall and has come to rest. This is where the reveal scene starts. */
   onPinned(listener: (e: Pinned) => void) { this.listeners.push(listener); }

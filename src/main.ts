@@ -5,11 +5,14 @@ import type { Scene } from './compose/scene';
 import { FIRST, PANELS } from './data/panels';
 import { SAMPLES, WORDS } from './data/samples';
 import { layoutPanel, paintingFromPixels, type Painting } from './layout';
+import { Intro } from './intro';
 import { Motion } from './motion';
 import { Examples } from './read/examples';
 import { Reader } from './read/reader';
 import { Reveal } from './reveal';
 import { arrange, panelAt } from './screen';
+import { Share } from './share/share';
+import { Sound } from './sound';
 import { browserShelf, LineStore, StampStore } from './store';
 import { TextLayer, type Hung } from './textLayer';
 import { loadFaceArt } from './wall/face';
@@ -19,6 +22,10 @@ import { loadArt, loadTexture, Wall } from './wall/wall';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const sound = new Sound($<HTMLButtonElement>('sound'));
+/** walks up to the wall while the light of the opening goes */
+let arrive = (_ms: number) => {};
+const intro = new Intro($('app'), ms => arrive(ms));
 
 async function readPainting(url: string): Promise<Painting> {
   const img = new Image(); img.src = url; await img.decode();
@@ -34,7 +41,7 @@ async function loadFonts() {
 
 /** Instead of an empty screen: what is wrong, what to do, and the pictures and lines as an ordinary page. */
 function showFallback(title: string, text: string) {
-  document.documentElement.classList.add('no3d');
+  document.documentElement.classList.add('no3d'); intro.skip();
   $('app').removeAttribute('aria-busy');
   $('fallback-title').textContent = title; $('fallback-text').textContent = text;
   $('fallback-pictures').replaceChildren(...PANELS.map(p => {
@@ -135,7 +142,11 @@ async function start() {
   const reveal = new Reveal(scene, flow.mine, motion, () => $('whole').click());
   flow.onPinned(({ line, kept }) => reveal.play(line, kept));
   flow.mine.find = line => reveal.play(line);
-  reader.onTake = () => reveal.close();
+  reader.onTake = () => { reveal.close(); sound.play('paper', 0.6); };
+  examples.onStamp = there => { if (there) sound.play('stamp'); };
+  flow.onNoise = noise => { if (noise === 'pin') { sound.play('paper', 0.8, 0.19); sound.play('pin', 1, 0, 0.19); } else sound.play('stamp', 0.8); };
+  const share = new Share(scene);
+  reveal.onShare = line => void share.open(line); flow.mine.share = line => void share.open(line);
   // the clip has the time of writing to arrive
   $('write').addEventListener('click', () => { reveal.leave(); motion.sleep(); motion.prepare(at); });
 
@@ -162,6 +173,8 @@ async function start() {
 
   wall.resize(innerWidth, innerHeight); draw(performance.now());
   $('app').removeAttribute('aria-busy');
+  arrive = ms => { const { view } = camera; camera.flyTo({ ...view, h: view.h * 1.35 }, 0); fly(view, ms); };
+  intro.ready();
 
   // The other five panels follow, nearest first, while one already looks around.
   const rest = PANELS.map((_, i) => i).filter(i => i !== FIRST).sort((a, b) => Math.abs(a - FIRST) - Math.abs(b - FIRST));
@@ -173,6 +186,7 @@ if (!has3d()) {
   showFallback('이 기기에서는 3D 벽을 볼 수 없어요',
     '브라우저를 최신으로 바꾸거나, 설정에서 하드웨어 가속을 켜거나, 다른 기기로 열어 보세요. 그림과 글은 아래에서 바로 볼 수 있어요.');
 } else {
+  void intro.play();
   start().catch(e => {
     console.error(e);
     showFallback('벽을 불러오지 못했어요', '인터넷 연결을 확인하고 다시 열어 주세요. 그림과 글은 아래에서도 볼 수 있어요.');

@@ -9,7 +9,7 @@
 .reveal-buttons { display: flex; gap: 8px; pointer-events: auto; }
 .reveal :is(.plain, .main) { min-height: 46px; }
 .reveal #reveal-skip { position: absolute; right: var(--edge); bottom: var(--foot); }
-.reveal:not(.done) :is(#reveal-whole, #reveal-close), .reveal.done #reveal-skip { display: none; }
+.reveal:not(.done) :is(#reveal-whole, #reveal-share, #reveal-close), .reveal.done #reveal-skip { display: none; }
 .reveal:not(.done) { min-height: calc(46px + var(--foot)); }
 .revealing :is(.tools, .example, .chip, .walk, .hint) { visibility: hidden; }
 

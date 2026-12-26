@@ -24,6 +24,8 @@ export class Mine {
   private round = -1;
   /** what happens when somebody wants to see where in the painting a line is */
   find?: (line: Line) => void;
+  /** makes a picture of a line to keep or send (#14) */
+  share?: (line: Line) => void;
   /** touching a line does nothing while another one is being written */
   asleep = false;
 
@@ -45,6 +47,7 @@ export class Mine {
       const line = this.notes.get(paper.ref)?.line; if (!line) return;
       const add = (text: string, run: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.textContent = text; b.onclick = run; row.append(b); };
       add('떼어 내기', () => this.remove(line)); if (this.find) add('그림에서 찾기', () => { this.close(); this.find!(line); });
+      if (this.share) add('이미지 저장', () => this.share!(line));
     });
 
     for (const line of store.lines) if (this.panelOf(line) >= 0) this.adopt(line, this.hang(line));

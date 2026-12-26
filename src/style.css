@@ -39,6 +39,15 @@ canvas { display: block; width: 100%; height: 100%; }
 .title h1 { font-size: clamp(21px, 2.1vw, 30px); line-height: 1.2; letter-spacing: -.02em; }
 .title p { margin-top: 4px; font-size: clamp(12.5px, 1vw, 15px); line-height: 1.4; }
 
+/* beside the title; on narrow screens a small horn in the corner of its slip, where nothing of the wall is lost */
+.title #sound { position: absolute; left: calc(100% + 8px); top: 0; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 14px 0 11px; border: 0; font: inherit; font-size: 15px; color: inherit; white-space: nowrap; pointer-events: auto; cursor: pointer;
+  background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #3a241826, 0 8px 20px #3a241833; }
+#sound path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#sound .horn { fill: currentColor; }
+#sound:not(.on) .waves, #sound.on .cross { display: none; }
+#sound:hover { filter: brightness(1.06); }
+#sound:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
 .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; pointer-events: none; }
 #app:not([aria-busy='true']) .loading { display: none; }
@@ -91,6 +100,9 @@ canvas { display: block; width: 100%; height: 100%; }
   /* the bottom belongs to the thumb and the panel names, so the note about the examples is the last line of the title */
   .title { min-width: 234px; padding: 9px 12px 28px 24px; top: max(8px, env(safe-area-inset-top)); }
   .title p { margin-top: 2px; }
+  .title #sound { left: auto; right: 0; width: 48px; height: 38px; padding: 0; justify-content: center; background: none; box-shadow: none; }
+  #sound::after { content: ''; position: absolute; inset: -8px -6px -6px -4px; }
+  #sound span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .example { font-size: 12px; line-height: 16px; padding: 0; background: none; box-shadow: none; bottom: auto; left: calc(var(--edge) + 24px); top: calc(max(8px, env(safe-area-inset-top)) + 57px); }
   .tools { left: var(--edge); }
   .tools #write { flex: 1; height: 54px; margin: 0; padding: 0 8px; font-size: 19px; }
@@ -107,7 +119,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .fallback h3 { margin-top: 28px; }
 .fallback figcaption { font-size: 14px; margin-top: 5px; }
 .fallback ul { padding-left: 1.2em; margin-top: 10px; }
-.no3d :is(.stage, .panels, .tools, .walk, .hint, .example, .loading) { display: none; }
+.no3d :is(#sound, .stage, .panels, .tools, .walk, .hint, .example, .loading) { display: none; }
 .no3d body { overflow: auto; }
 .no3d .title { position: absolute; z-index: 4; }
 

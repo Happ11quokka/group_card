@@ -7,6 +7,7 @@ const browser = await chromium.launch({ channel: 'chrome' }), errors = [];
 const own = { form: 'memo', paper: 'yellow', topics: [], stickers: [], mind: '제안', text: '등본 한 장이면 다 되는 새해가 오면 좋겠어요', id: 'shot-1', spot: { panel: 'tiger', x: 6.6, y: 10.2, rot: 0.04 }, at: 1 };
 await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true]].map(async ([name, width, height, deviceScaleFactor, hasTouch]) => {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch, isMobile: hasTouch });
+  await page.addInitScript(() => localStorage.setItem('saehae-hanjul:intro', '1'));                  // without the opening
   page.on('console', m => ['error', 'warning'].includes(m.type()) && errors.push(`${name}: ${m.text()}`));
   page.on('pageerror', e => errors.push(`${name}: ${e}`));
   await page.addInitScript(l => localStorage.setItem('saehae-hanjul:lines', JSON.stringify({ version: 1, lines: [l] })), own);

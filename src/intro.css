@@ -1,0 +1,17 @@
+/* The opening: a hanok door, sunlight, and behind it the wall itself. Drawn over the page, which goes on loading below. */
+.intro { position: fixed; inset: 0; z-index: 10; overflow: hidden; overflow: clip; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+/* what stands outside: nothing but light, until the wall can be seen in it */
+.intro-sky { position: absolute; inset: 0; background: radial-gradient(circle at var(--x) var(--y), #fffdf4 0, #fff1cb 22%, #ffd98f 58%, #f3b862 100%); }
+.intro-eye { position: absolute; inset: 0; perspective: var(--away); perspective-origin: var(--x) var(--y); }
+.intro-walk { position: absolute; inset: 0; transform-style: preserve-3d; }
+.intro-walk > * { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; backface-visibility: visible; }
+.intro-leaf::after { content: ''; position: absolute; inset: 0; background: #3a1c0c; opacity: var(--shade, 0); }
+.intro-dusk, .intro-glare { position: absolute; inset: 0; pointer-events: none; }
+.intro-dusk { background: #2a140a; opacity: 0; }
+.intro-glare { background: radial-gradient(circle at var(--x) var(--y), #fff8e2 0, #ffecbdd9 26%, #ffdb9466 60%, #ffcf7a26 100%); opacity: 0; }
+.intro-wait { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 18px; opacity: 0; }
+.intro-buttons { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: var(--foot); display: flex; gap: 8px; }
+.intro-buttons button { min-height: 46px; }
+/* the name of the campaign is there from the first moment and stays when the door is gone */
+.arriving .title { z-index: 11; }
+.arriving :is(.tools, .example, .chip, .walk, .hint, .tip, .loading) { visibility: hidden; }
