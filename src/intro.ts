@@ -7,7 +7,8 @@
 // while the page is still putting up paper.
 //
 // It never holds anybody up: seen once, it does not come again; whoever does not want it touches it; and if its pictures
-// are later than the wall, there is just the wall.
+// are later than the wall, there is just the wall. Only on the way from the village to the public wall it is the door one has just
+// pressed, so there it opens every time (`always`).
 import './intro.css';
 
 /** in pixels of the original picture, see pack-intro.py */
@@ -41,7 +42,7 @@ export class Intro {
   private opened = false; private late = 0; private unwanted = false;
 
   /** `arrive`: the wall can be seen through the light from now on and has `ms` until it stands there alone */
-  constructor(private app: HTMLElement, private calm: () => boolean, private arrive: (ms: number) => void) {
+  constructor(private app: HTMLElement, private calm: () => boolean, private arrive: (ms: number) => void, private always = false) {
     let begin = () => {}; this.begun = new Promise(done => { begin = done; }); this.begin = begin;
   }
 
@@ -53,7 +54,7 @@ export class Intro {
 
   /** true: it is on the screen */
   private async prepare() {
-    if (seen() || this.calm()) return false;
+    if ((!this.always && seen()) || this.calm()) return false;
     const shape = innerWidth / innerHeight < 0.85 ? 'tall' : 'wide';
     let late = false; const timer = setTimeout(() => { late = true; }, PATIENCE);
     const film = this.film(shape); film.catch(() => {});
@@ -103,7 +104,7 @@ export class Intro {
 
     all('#intro-skip').onclick = () => this.skip(); box.onclick = e => { if (!(e.target as HTMLElement).closest('.intro-buttons')) this.skip(); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') this.skip(); }; addEventListener('keydown', key);
-    remember(); this.app.classList.add('arriving'); this.stage.inert = true; this.app.append(box);
+    if (!this.always) remember(); this.app.classList.add('arriving'); this.stage.inert = true; this.app.append(box);
     this.undo = () => { removeEventListener('resize', place); removeEventListener('keydown', key); };
     // the closed doors are there; the film has a moment to take over from them
     const patience = () => new Promise<undefined>(done => setTimeout(done, CURTAIN));

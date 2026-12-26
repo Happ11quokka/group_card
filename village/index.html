@@ -29,6 +29,7 @@
 
     <div class="foot" id="foot">
       <p class="hint" id="hint">바닥을 누르면 양이 걸어가요</p>
+      <p class="hint" id="lanterns" hidden></p>
       <div class="deed" id="deed" hidden></div>
       <nav id="places" aria-label="장소"></nav>
     </div>
@@ -40,6 +41,14 @@
       <a class="other" href="/changes/">의견을 내서 바뀐 일 읽기</a>
       <button type="button" id="retry" hidden>다시 열기</button>
     </section>
+
+    <dialog id="full" aria-labelledby="full-title">
+      <div class="reading">
+        <h2 id="full-title" tabindex="-1" autofocus>다 채운 병풍</h2>
+        <ul id="full-list"></ul>
+        <button type="button" id="full-close">닫기</button>
+      </div>
+    </dialog>
 
     <dialog id="readings" aria-labelledby="readings-title">
       <div class="reading">

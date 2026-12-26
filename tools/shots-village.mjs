@@ -1,7 +1,7 @@
 // Screenshots of the village for looking at by eye: every place, a walk through all of it, and spots at the edges.
-// usage: node tools/shots-village.mjs http://localhost:4318/village/ <out dir> [names of windows, e.g. phone,pc] [places|walk|edges]
+// usage: node tools/shots-village.mjs http://localhost:4318/village/ <out dir> [names of windows, e.g. phone,pc] [places|walk|edges] [나도요, e.g. 300] [folding screens, e.g. 3]
 import { chromium } from '@playwright/test';
-const [url, dir, only = 'phone,pc', what = 'places,walk,edges'] = process.argv.slice(2);
+const [url, dir, only = 'phone,pc', what = 'places,walk,edges', metoo, screens = '1'] = process.argv.slice(2);
 const WINDOWS = { pc: [1440, 900, 1], phone: [390, 844, 2], small: [280, 640, 2], side: [844, 390, 2], tablet: [820, 1180, 1], wide: [2560, 1080, 1] };
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=metal'] });
 for (const name of only.split(',')) {
@@ -9,6 +9,7 @@ for (const name of only.split(',')) {
   page.on('console', m => ['error', 'warning'].includes(m.type()) && console.log(`${name}: ${m.text()}`)); page.on('pageerror', e => console.log(`${name}: ${e}`));
   const shot = n => page.screenshot({ path: `${dir}/${name}-${n}.png` }), button = n => page.getByRole('button', { name: n, exact: true });
   const there = () => page.locator('#places [aria-current]').waitFor(); const rest = () => page.waitForTimeout(1500);
+  if (metoo) await page.route('**/api/state', r => r.fulfill({ json: { open: true, until: 9e15, lines: Number(metoo), metoo: Number(metoo), screens: Number(screens), perScreen: 738 } }));                // instead of what the server knows
   await page.goto(url); await page.locator('#village:not([aria-busy])').waitFor(); await page.waitForTimeout(700);
   if (what.includes('places')) { await rest(); await shot('gate'); for (const [n, f] of [['마당', 'yard'], ['사랑방', 'study']]) { await button(n).click(); await page.waitForTimeout(100); await there(); await rest(); await shot(f); } console.log(name, 'calls, triangles:', await page.locator('#scene').getAttribute('data-drawn')); }
   if (what.includes('walk')) {

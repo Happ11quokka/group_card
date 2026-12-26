@@ -8,6 +8,7 @@ import { attachGestures, Camera, usual, type View } from '../camera';
 import '../compose/compose.css';
 import { toPanel, type Scene } from '../compose/scene';
 import { PANELS } from '../data/panels';
+import { Intro } from '../intro';
 import { Lamp } from '../lamp';
 import { Photos } from '../photo/photos';
 import { Reader } from '../read/reader';
@@ -36,8 +37,15 @@ const AGAIN = [0, 1000, 2500, 6000];
 /** longest wait for all six pictures before the wall is shown, and for the handwriting before the lines are, in ms */
 const PICTURES = 6000, FONTS = 12_000;
 
+/** Through the doors of a hanok from the village (src/village/main.ts). The address says so once: whoever loads the page again is here already. */
+let door: Intro | undefined, arrive = (_ms: number) => {};
+{
+  const to = new URL(location.href); if (to.searchParams.get('from') === 'village') { to.searchParams.delete('from'); history.replaceState(history.state, '', to); door = new Intro($('app'), () => calm.on, ms => arrive(ms), true); }
+}
+
 /** Instead of an empty window: what is wrong, and the way to the page where everything works without 3D. */
 function showInstead(title: string, text: string, again = false) {
+  door?.skip();
   document.documentElement.classList.add('no3d'); $('app').removeAttribute('aria-busy');
   $('instead-title').textContent = title; $('instead-text').textContent = text; $('retry').hidden = !again; $('retry').onclick = () => location.reload();
   $('pictures').replaceChildren(...PANELS.map(p => Object.assign(new Image(), { src: p.painting, alt: p.alt, width: 1080, height: 1920, loading: 'lazy' })));
@@ -222,8 +230,9 @@ async function start() {
   const hang = async (i: number) => { for (const wait of AGAIN) { if (wait) await pause(wait); try { wall.setPainting(i, await loadTexture(PANELS[i].painting)); changed(); return; } catch (e) { console.warn(PANELS[i].key, e); } } texts.absent.add(i); changed(); };
   const all = Promise.all(PANELS.map((_, i) => hang(i))); await Promise.race([all, pause(PICTURES)]);
   fit(); draw(performance.now()); $('app').removeAttribute('aria-busy');
+  arrive = ms => { const { view } = camera; camera.flyTo({ ...view, h: view.h * 1.25 }, 0); fly(view, ms); }; door?.ready();
   await receive(await asked); began(); await all; $('app').dataset.panels = 'ready';
 }
 
 if (!has3d()) showInstead('이 기기에서는 3D 그림을 볼 수 없어요', '쉬운 화면에서 한 줄을 쓰고, 모두의 글을 읽을 수 있어요.');
-else start().catch(e => { console.error(e); showInstead('그림을 불러오지 못했어요', '인터넷 연결을 확인하고 다시 열어 주세요. 쉬운 화면은 바로 열려요.', true); });
+else { void door?.play(); start().catch(e => { console.error(e); showInstead('그림을 불러오지 못했어요', '인터넷 연결을 확인하고 다시 열어 주세요. 쉬운 화면은 바로 열려요.', true); }); }

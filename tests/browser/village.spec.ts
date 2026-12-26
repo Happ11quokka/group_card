@@ -3,6 +3,8 @@ import { Ground, type Point } from '../../src/village/walk';
 import { expect, test, type Page } from './test';
 
 const ground = new Ground(FREE, TAKEN), names = PLACES.map(p => p.name);
+/** what is said of the screen and the lanterns in the yard before anybody has written, see yard.spec.ts */
+const FIRST_DAY = ' 병풍에는 아직 글이 없어요. 첫 한 줄을 기다려요. 청사초롱은 아직 켜지지 않았어요. 글에 ‘나도요’를 누르면 초롱이 켜져요.';
 const button = (page: Page, name: string) => page.getByRole('navigation', { name: '장소' }).getByRole('button', { name }), status = (page: Page) => page.getByRole('status');
 /** where the sheep stands on the plan */
 const at = (page: Page) => page.locator('#scene').evaluate(c => (c as HTMLCanvasElement).dataset.at!.split(' ').map(Number)) as Promise<Point>;
@@ -53,7 +55,7 @@ test('with less motion the sheep is there at once', async ({ page }) => {
   for (const p of [PLACES[2], PLACES[0], PLACES[1]]) {
     // in the same moment, before anything could have moved
     const [there, said] = await button(page, p.name).evaluate(b => { (b as HTMLElement).click(); return [(document.getElementById('scene') as HTMLCanvasElement).dataset.at, document.getElementById('status')!.textContent] as const; });
-    expect(there!.split(' ').map(Number)).toEqual(p.spot); expect(said).toBe(p.told);
+    expect(there!.split(' ').map(Number)).toEqual(p.spot); expect(said).toBe(p.told + (p.id === 'yard' ? FIRST_DAY : ''));
   }
   const before = await at(page); await page.keyboard.press('ArrowLeft'); expect(far(before, await at(page))).toBeCloseTo(0.5, 1);
 });
@@ -73,8 +75,8 @@ test('the first look is light, comes from here alone, and brings no code for mod
   const triangles = Number((await page.locator('#scene').getAttribute('data-drawn'))!.split(' ')[1]); if (isMobile) expect(triangles).toBeLessThan(25_000); else expect(triangles).toBeGreaterThan(25_000);
 });
 
-test('nothing covers anything else on any size of window', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'goes through all sizes by itself'); await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page);
+for (const [when, state] of [['on the first day', undefined], ['with many lanterns and full screens', { open: true, until: 9e15, lines: 2100, metoo: 12345, screens: 3, perScreen: 738 }]] as const) test(`nothing covers anything else on any size of window, ${when}`, async ({ page, isMobile }) => {
+  test.skip(isMobile, 'goes through all sizes by itself'); await page.emulateMedia({ reducedMotion: 'reduce' }); if (state) await page.route('**/api/state', r => r.fulfill({ json: state })); await open(page); await expect(page.locator('#deed > *')).toHaveCount(state ? 2 : 1);
   for (const [width, height, letters] of [[280, 640, 1], [320, 568, 1], [360, 640, 1], [390, 844, 1], [667, 375, 1], [844, 390, 1], [820, 1180, 1], [1440, 900, 1], [2560, 1080, 1], [280, 640, 2], [390, 844, 2], [1440, 900, 2]]) {
     await page.setViewportSize({ width, height }); await page.evaluate(n => { document.documentElement.style.fontSize = `${n * 100}%`; }, letters);
     for (const name of names) {
