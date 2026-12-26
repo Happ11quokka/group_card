@@ -101,7 +101,7 @@ export class Lamp {
     const here = this.last ?? this.start, from = here ? spot(here) : scene.camera.view, away = (s: Stop) => Math.hypot(spot(s).x - from.x, spot(s).y - from.y);
     this.leave = false;
     const pick = () => { const read = new Set([...this.seen].map(s => s.words)); return this.stops.filter(s => !read.has(s.words)).sort((a, b) => away(a) - away(b))[0]; };
-    let to = pick(); if (!to) { this.seen.clear(); to = pick(); } if (!to) return;
+    let to = pick(); if (!to) { this.seen.clear(); if (this.last) this.seen.add(this.last); to = pick() ?? this.last; } if (!to) return;       // round again, not to the one that is there
     this.seen.add(to); this.last = to; scene.approach(to.panel, to, scene.camera.nearHeight, 700 + Math.min(1500, away(to) * 60)); scene.say(`${scene.panels[to.panel].title}: ${to.words}`); scene.changed();
   }
 

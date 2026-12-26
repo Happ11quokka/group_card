@@ -55,6 +55,7 @@
 
 .hand .hand-note, .hand .hand-row button { font-size: 1.0625rem; } .hand .hand-row .metoo { font-size: 1.3125rem; } .hand .hand-row .metoo.done { font-size: 1.0625rem; }
 .hand .hand-row:focus { outline: none; }
+.hand-links:not(:empty) + .hand-row:has(.metoo) { margin-top: 22px; }     /* the stamp stands higher than its button */
 
 .instead { max-width: 40rem; margin-inline: auto; padding: 2.5rem 1.25rem; font-size: 1.125rem; line-height: 1.6; }
 .instead h1 { font-size: 1.625rem; line-height: 1.3; }
@@ -74,8 +75,10 @@
 .sending :is(.own-paper, .tray, #desk-close) { pointer-events: none; opacity: .8; } #desk-go[aria-disabled='true'] { cursor: default; }
 /* a phone held sideways: above the paper, beside the drawers */
 @media (max-height: 520px) and (min-width: 600px) {
+  #app .cloth { grid-template-rows: auto 1fr auto auto; } #app .cloth:has(.answering:not([hidden])) { grid-template-rows: auto auto 1fr auto auto; }
   .care { grid-area: 1 / 1; max-width: 330px; } #app .own-paper { grid-area: 2 / 1 / 5 / 2; } #app .tray { grid-area: 1 / 2 / 3 / 3; } #app .desk .notice { grid-area: 3 / 2; } #app .desk-go { grid-area: 4 / 2; }
-  #app .answering:not([hidden]) { grid-area: 2 / 1; max-width: 330px; } #app .answering:not([hidden]) ~ .own-paper { grid-area: 3 / 1 / 5 / 2; }
+  #app .answering:not([hidden]) { grid-area: 2 / 1; max-width: 330px; } #app .answering:not([hidden]) ~ .own-paper { grid-area: 3 / 1 / 6 / 2; }
+  #app .answering:not([hidden]) ~ .tray { grid-area: 1 / 2 / 4 / 3; } #app .desk .answering:not([hidden]) ~ .notice { grid-area: 4 / 2; } #app .answering:not([hidden]) ~ .desk-go { grid-area: 5 / 2; }
 }
 /* no room for the names of the pictures between the pictures and the words about the light */
 @media (max-width: 339.9px) { .lit .panels span { visibility: hidden; } }
