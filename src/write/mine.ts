@@ -41,7 +41,7 @@ export class Mine {
 
   private item(line: OwnLine) {
     const li = placed(line, line.status), words = li.querySelector('.words')!, row = document.createElement('div'), wrong = document.createElement('p'), means = MEANING[line.status];
-    if (means) { const p = document.createElement('p'); p.className = 'about'; p.textContent = means; li.append(p); }
+    if (means) { const p = document.createElement('p'); p.className = 'about'; p.textContent = means; li.insertBefore(p, li.querySelector('.to-picture')); }
     words.id = `mine-${line.id}`; row.className = 'row'; wrong.className = 'wrong'; wrong.setAttribute('role', 'alert');
     const first = button('지우기', () => {
       const sure = document.createElement('p'), stay = button('그만두기', () => { wrong.textContent = ''; row.replaceChildren(first); first.focus(); }); sure.id = `sure-${line.id}`; sure.textContent = '정말 지울까요? 되돌릴 수 없어요.';

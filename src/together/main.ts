@@ -134,7 +134,8 @@ async function start() {
     const read = all.filter(l => !l.waiting).length; $('count').textContent = read ? `모두의 한 줄 ${read.toLocaleString('ko')}개가 붙어 있어요` : '모두의 한 줄이 이 종이를 채워요';
     const link = (n: number, words: string) => Object.assign(document.createElement('a'), { href: wayTo(n), textContent: words });
     $('screens').hidden = screens < 2; $('screens').replaceChildren(...screen > 1 ? [link(screen - 1, '지난 병풍')] : [], Object.assign(document.createElement('span'), { textContent: `${screen}번째 병풍` }), ...screen < screens ? [link(screen + 1, '다음 병풍')] : []);
-    fit(); $('app').dataset.lines = 'ready'; if (id) void visit(id);
+    const goal = camera.flying && camera.goal; fit(); if (goal) fly(goal, 700);                    // somebody is already on the way to a picture
+    $('app').dataset.lines = 'ready'; if (id) void visit(id);
   }
   $('again').onclick = async () => { $('again').hidden = true; $('notice-text').textContent = '글을 불러오고 있어요.'; await receive(await gather().catch((e: unknown) => e)); };
   addEventListener('hashchange', async () => { const { id } = wanted(); if (!id) return; if (lines.at(id)) { reader.putBack(false); void visit(id); } else location.reload(); });
