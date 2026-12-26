@@ -42,13 +42,16 @@
 
 /* ---- its blank end */
 .j-end { min-height: calc(var(--k) * 12); padding-bottom: calc(var(--k) * 5); }
-.j-end textarea { display: block; width: 100%; min-height: 2.2em; border: 0; border-bottom: 2px dashed #2a242866; outline: 0; padding: 0; background: none; resize: none; overflow: hidden; color: #221b24; caret-color: var(--brick);
-  font: 400 calc(var(--k) * 8)/1.1 'Nanum Pen Script', 'Gowun Batang', serif; word-break: keep-all; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; touch-action: auto; }
+.j-write { position: relative; }
+.j-write .marks { position: absolute; inset: 0; }
+.j-end textarea { position: relative; display: block; width: 100%; min-height: 2.2em; border: 0; border-bottom: 2px dashed #2a242866; outline: 0; padding: 0; background: none; resize: none; overflow: hidden; color: #221b24; caret-color: var(--brick); touch-action: auto; }
+.j-end :is(textarea, .marks) { font: 400 calc(var(--k) * 8)/1.1 'Nanum Pen Script', 'Gowun Batang', serif; word-break: keep-all; overflow-wrap: anywhere; letter-spacing: 0; }
+.j-end textarea { user-select: text; -webkit-user-select: text; }
 .j-end textarea::placeholder { color: #221b24; opacity: .55; }
 .j-end textarea:focus-visible { border-bottom: 3px solid var(--brick); margin-bottom: -1px; }
 .j-count { font-size: 13.5px; line-height: 1.5; margin-top: 4px; }
 .j-count.over { color: #8c2213; text-decoration: underline 2px; text-underline-offset: 3px; }
-.j-notice { font-size: 15.5px; line-height: 1.4; color: #8c2213; }
+.j-notice { white-space: pre-line; font-size: 15.5px; line-height: 1.4; color: #8c2213; }
 .j-seals { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: 2px; }
 .j-seals p { flex: 1; font-size: 14px; line-height: 1.35; }
 .j-seals button { border: 0; background: none; padding: 0; width: 52px; height: 52px; display: grid; place-items: center; cursor: pointer; }

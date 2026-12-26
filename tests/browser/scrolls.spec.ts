@@ -83,7 +83,11 @@ test('a line goes on where the others stopped, stays after a reload and can be t
   await field(page).fill('가'.repeat(63)); await button(page, '바람 낙관 찍고 잇기').click();
   await expect(open(page).getByRole('alert')).toHaveText(/3자만 줄여 주세요/);
   expect(await field(page).evaluate((t: HTMLTextAreaElement) => [t.selectionStart, t.selectionEnd])).toEqual([60, 63]);
+  // contact data is marked where it stands, and the marks go when it is gone
+  await field(page).fill('저도 갈게요. 010-1234-5678로 전화 주세요'); await button(page, '바람 낙관 찍고 잇기').click();
+  await expect(open(page).getByRole('alert')).toHaveText(/전화번호/); await expect(open(page).locator('mark')).toHaveText('010-1234-5678');
   await expect(lines(page)).toHaveCount(before);
+  await field(page).fill('저도 갈게요'); await expect(open(page).getByRole('alert')).toBeEmpty(); await expect(open(page).locator('mark')).toHaveCount(0);
 
   await field(page).fill(MINE); await expect(open(page).getByText('40자 남았어요')).toBeVisible();
   await button(page, '바람 낙관 찍고 잇기').click();

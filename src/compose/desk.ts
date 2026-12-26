@@ -4,6 +4,7 @@ import { formOf, letters, MINDS, paperOf, PAPERS, tidy, type Draft, type Mind, t
 import { TOPICS } from '../data/scrolls';
 import type { Refusal } from '../gate';
 import { AREA, fitText, HAND, PEN, SEAL } from '../wall/face';
+import { markWords } from './marks';
 import { el } from './scene';
 
 const HTML = `
@@ -31,7 +32,8 @@ const HTML = `
     </div>
     <div class="own-paper" id="own-paper">
       <div class="skins"><i class="skin"></i></div>
-      <textarea id="line-text" rows="1" spellcheck="false" autocomplete="off" enterkeyhint="done" aria-label="한 줄 쓰기" aria-describedby="line-count" placeholder="여기에 한 줄을 적어요"></textarea>
+      <div class="marks" id="line-marks" aria-hidden="true"></div>
+      <textarea id="line-text" rows="1" spellcheck="false" autocomplete="off" enterkeyhint="done" aria-label="한 줄 쓰기" aria-describedby="line-count desk-notice" placeholder="여기에 한 줄을 적어요"></textarea>
       <p class="count" id="line-count"></p>
       <button type="button" class="seal" id="seal"><span class="slip skin"></span><span class="print"></span></button>
     </div>
@@ -44,14 +46,16 @@ const HTML = `
 
 function css(c: number[]) { return `rgb(${c.map(v => Math.round(v * 255)).join(' ')})`; }
 
-interface Hooks { go(): void; close(): void; /** on to the end of one of the hanging scrolls */ scroll(topic: number): void; calm(): boolean; say(text: string): void }
+interface Hooks { go(): void; ask(): Refusal | undefined; close(): void; /** on to the end of one of the hanging scrolls */ scroll(topic: number): void; calm(): boolean; say(text: string): void }
 
 type Tray = 'mind' | 'paper' | 'form' | 'scroll';
 
 export class Desk {
   readonly box = document.createElement('section');
   readonly paper: HTMLElement;
-  private text: HTMLTextAreaElement; private count: HTMLElement; private notice: HTMLElement; private seal: HTMLElement;
+  private text: HTMLTextAreaElement; private count: HTMLElement; private notice: HTMLElement; private seal: HTMLElement; private marks: HTMLElement;
+  /** marks are on the paper and wait to be mended */
+  private mending = false;
   private draft!: Draft; private pen = document.createElement('canvas').getContext('2d')!;
 
   constructor(parent: HTMLElement, private hooks: Hooks) {
@@ -59,10 +63,10 @@ export class Desk {
     this.box.setAttribute('role', 'dialog'); this.box.setAttribute('aria-modal', 'true'); this.box.setAttribute('aria-labelledby', 'desk-title');
     parent.append(this.box);
     this.paper = el(this.box, '#own-paper'); this.text = el(this.box, '#line-text'); this.count = el(this.box, '#line-count');
-    this.notice = el(this.box, '#desk-notice'); this.seal = el(this.box, '#seal');
+    this.notice = el(this.box, '#desk-notice'); this.seal = el(this.box, '#seal'); this.marks = el(this.box, '#line-marks');
     this.paper.style.setProperty('--seal-x', `${SEAL.x * 100}%`); this.paper.style.setProperty('--seal-y', `${SEAL.y * 100}%`);
     this.paper.style.setProperty('--seal-size', `${SEAL.size * 100}%`); this.paper.style.setProperty('--seal-turn', `${SEAL.turn}rad`);
-    this.text.style.fontFamily = HAND.font.replace(/^.*#px /, '');
+    this.marks.style.fontFamily = this.text.style.fontFamily = HAND.font.replace(/^.*#px /, '');
 
     this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.onclick = () => this.pull(b.dataset.tray as Tray));
     this.box.querySelectorAll<HTMLElement>('[data-mind]').forEach(b => b.onclick = e => this.stamp(b.dataset.mind as Mind, b, e.detail === 0));
@@ -97,7 +101,7 @@ export class Desk {
 
   open(draft: Draft) {
     this.draft = draft; this.text.value = draft.text; this.box.hidden = false; this.box.classList.remove('leaving');
-    this.warn(''); this.room(); this.show(); this.pull(draft.mind ? 'paper' : 'mind'); this.write();
+    this.warn(''); this.mark(); this.room(); this.show(); this.pull(draft.mind ? 'paper' : 'mind'); this.write();
     el(this.box, draft.mind ? `[data-paper='${draft.paper}']` : `[data-mind]`).focus({ preventScroll: true });
     if (!this.hooks.calm()) el(this.box, '.cloth').animate([{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1)' });
   }
@@ -106,13 +110,25 @@ export class Desk {
 
   /** Shows what has to be mended and brings the visitor there. */
   refuse(no: Refusal) {
-    this.warn(no.message);
+    this.warn(no.message); this.mark(no);
     if (no.field === 'mind') { this.pull('mind'); el(this.box, '[data-mind]').focus(); }
     else { this.text.focus(); if (no.from !== undefined) this.text.setSelectionRange(no.from, no.to ?? no.from); }
     if (!this.hooks.calm()) this.paper.animate([0, -7, 6, -4, 2, 0].map(x => ({ transform: `translateX(${x}px) rotate(-1.2deg)` })), 340);
   }
 
-  private warn(text: string) { this.notice.textContent = text; }
+  private warn(text: string) { if (this.notice.textContent !== text) { this.notice.textContent = text; this.room(); } }
+
+  /** Marks what has to be mended right where it stands on the paper. */
+  private mark(no?: Refusal) {
+    this.mending = !!no?.marks?.length; markWords(this.marks, this.text, no?.marks);
+  }
+
+  /** While something is marked every change is looked at again, so that the marks go as soon as the place is mended. */
+  private mended() {
+    const no = this.hooks.ask(), left = no?.marks ? no : undefined;
+    this.warn(left?.message ?? ''); this.mark(left);
+    if (!no) this.hooks.say('고쳤어요. 이제 벽으로 가져갈 수 있어요.');
+  }
 
   private pull(tray: Tray) {
     this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.tray === tray || (tray === 'scroll' && b.dataset.tray === 'form'))));
@@ -170,15 +186,17 @@ export class Desk {
     let v = this.text.value.replace(/\s*\n\s*/g, ' ');
     const all = letters(v); if (all.length > most * 2) v = all.slice(0, most * 2).join('');       // a whole pasted letter
     if (v !== this.text.value) this.text.value = v;
-    this.draft.text = v; this.warn(''); this.write();
+    this.draft.text = v; if (this.mending) this.mended(); else this.warn('');
+    this.write();
   }
 
   /** Lays the words out exactly as they will be on the wall. */
   private write() {
     const px = this.paper.offsetWidth, t = fitText(this.text.value || this.text.placeholder, this.pen); if (!px) return;
-    const s = this.text.style;
-    s.left = `${AREA.x * px}px`; s.width = `${AREA.w * px}px`; s.top = `${AREA.y * px}px`; s.height = `${AREA.h * px}px`;
-    s.fontSize = `${t.size * px}px`; s.lineHeight = `${t.line * px}px`; s.paddingTop = `${(t.top - AREA.y) * px}px`;
+    for (const { style: s } of [this.text, this.marks]) {
+      s.left = `${AREA.x * px}px`; s.width = `${AREA.w * px}px`; s.top = `${AREA.y * px}px`; s.height = `${AREA.h * px}px`;
+      s.fontSize = `${t.size * px}px`; s.lineHeight = `${t.line * px}px`; s.paddingTop = `${(t.top - AREA.y) * px}px`;
+    }
     this.text.scrollTop = 0;
     const left = formOf(this.draft.form).letters - letters(tidy(this.text.value)).length;
     this.count.textContent = left < 0 ? `${-left}자 넘었어요` : `${left}자 남았어요`;
@@ -201,6 +219,7 @@ export class Desk {
     this.box.style.setProperty('--room', `${h}px`); this.box.style.setProperty('--room-top', `${v?.offsetTop ?? 0}px`);
     // only little height left: put everything away that is not needed for typing
     this.box.classList.toggle('tight', this.box.classList.contains('typing') && h < 560 && innerWidth < 700);
+    this.box.style.setProperty('--notice', `${this.notice.textContent ? this.notice.offsetHeight + 12 : 0}px`);       // the paper makes room for it
   }
 
   private keepFocus(e: KeyboardEvent) {

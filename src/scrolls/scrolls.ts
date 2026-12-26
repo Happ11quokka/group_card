@@ -6,7 +6,8 @@
 import './scrolls.css';
 import type { Camera } from '../camera';
 import { asScroll, ownOf, threadOf, TOPICS } from '../data/scrolls';
-import { refuse } from '../gate';
+import { markWords } from '../compose/marks';
+import { refuse, type Refusal } from '../gate';
 import { formOf, letters, lineFrom, MINDS, newDraft, tidy, type Draft, type Line, type Mind } from '../line';
 import { scrollPlace } from '../screen';
 import type { LineStore } from '../store';
@@ -32,6 +33,8 @@ const el = <T extends HTMLElement>(root: ParentNode, selector: string) => root.q
 interface Surroundings {
   stage: HTMLElement; app: HTMLElement; camera: Camera; store: LineStore;
   calm(): boolean; changed(): void; say(text: string): void;
+  /** a scroll is about to come forward: whatever else is going on should end */
+  opening(): void;
 }
 
 interface Jokja {
@@ -168,7 +171,7 @@ export class Scrolls {
   private blank(j: Jokja) {
     const last = j.thread.lastElementChild!.querySelector('span')!.textContent!.trim();
     j.end.innerHTML = `
-      <textarea rows="1" spellcheck="false" autocomplete="off" enterkeyhint="done" aria-label="이어 쓰기" placeholder="여기에 이어서 적어요"></textarea>
+      <div class="j-write"><div class="marks" aria-hidden="true"></div><textarea rows="1" spellcheck="false" autocomplete="off" enterkeyhint="done" aria-label="이어 쓰기" placeholder="여기에 이어서 적어요"></textarea></div>
       <p class="j-count"></p><p class="j-notice" role="alert"></p>
       <div class="j-seals" role="group" aria-label="낙관을 찍으면 글이 이어져요">
         <p aria-hidden="true">낙관을 찍으면 이어져요</p>
@@ -178,7 +181,11 @@ export class Scrolls {
     text.addEventListener('input', () => {
       const most = formOf('scroll').letters, all = letters(text.value.replace(/\s*\n\s*/g, ' ')), v = all.slice(0, most * 2).join('');
       if (v !== text.value) text.value = v;
-      j.draft.text = v; this.warn(j, ''); this.fit(j);
+      j.draft.text = v;
+      // while something is marked every change is looked at again, so that the marks go as soon as the place is mended
+      const marked = text.getAttribute('aria-invalid') === 'true', no = marked ? refuse({ ...j.draft, mind: j.draft.mind ?? MINDS[0].key }) : undefined;
+      this.warn(j, no?.marks ? no : undefined); if (marked && !no) this.around.say('고쳤어요. 이제 낙관을 찍을 수 있어요.');
+      this.fit(j);
     });
     text.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;       // Enter that ends a Korean syllable is not ours
@@ -201,7 +208,12 @@ export class Scrolls {
     if (left === 10 || left === 0 || left === -1) this.around.say(count.textContent);
     this.measure();
   }
-  private warn(j: Jokja, text: string) { const p = j.end.querySelector('.j-notice'); if (p && p.textContent !== text) { p.textContent = text; this.measure(); } }
+  /** Says what has to be mended and marks the places; without a refusal all is well again. */
+  private warn(j: Jokja, no?: Refusal) {
+    const p = el(j.end, '.j-notice'), text = no?.message ?? '';
+    markWords(el(j.end, '.marks'), el(j.end, 'textarea'), no?.marks);
+    if (p.textContent !== text) { p.textContent = text; this.measure(); }
+  }
   private tell(text: string) { this.word.textContent = text; this.undo.hidden = true; if (text) this.around.say(text); }
   private typing(yes: boolean) { this.layer.classList.toggle('typing', yes); this.measure(); }
 
@@ -234,7 +246,7 @@ export class Scrolls {
     el(this.layer, '.scroll-names').inert = true;
     if (!j.end.firstElementChild) this.blank(j);
     this.tell(''); this.word.textContent = '앞의 글은 모두 가상의 예시예요';
-    if (first) { this.near = this.nearSpeed = 0; this.lifted = 1; this.swing.still(); }
+    if (first) { this.around.opening(); this.near = this.nearSpeed = 0; this.lifted = 1; this.swing.still(); }
     this.measure();
   }
 
@@ -277,7 +289,7 @@ export class Scrolls {
   private sign(j: Jokja, mind: Mind) {
     j.draft.mind = mind; const no = refuse(j.draft), text = el<HTMLTextAreaElement>(j.end, 'textarea');
     if (no) {
-      this.warn(j, no.message); text.focus({ preventScroll: true });
+      this.warn(j, no); text.focus({ preventScroll: true });
       if (no.field === 'text' && no.from !== undefined) text.setSelectionRange(no.from, no.to ?? no.from);
       if (!this.around.calm()) this.swing.push(9);
       j.paper.go(j.paper.most); this.run(); return;
