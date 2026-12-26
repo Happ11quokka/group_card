@@ -17,8 +17,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /** Space at the top and bottom of the screen that belongs to the title and the buttons, in CSS pixels: in front of one panel, and of the whole screen. */
 export interface Insets { panel: Inset; whole: Inset }
 export interface Inset { top: number; bottom: number }
-/** As long as nobody has measured it. */
-const usual = (width: number, height: number): Insets => { const i = width < 840 && height > 480 ? { top: 92, bottom: 126 } : { top: 26, bottom: 78 }; return { panel: i, whole: i }; };
+/** What title and buttons take when nobody has measured both cases; on an upright phone `below` and `foot` more than that at the top and at the bottom. */
+export const usual = (width: number, height: number, below = 0, foot = 0): Insets => { const i = width < 840 && height > 480 ? { top: 92 + below, bottom: 126 + foot } : { top: 26, bottom: 78 }; return { panel: i, whole: i }; };
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Three distances: reading notes, one panel, the whole folding screen. Zooming between them is continuous. */

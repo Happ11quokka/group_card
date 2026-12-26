@@ -3,7 +3,7 @@
 import { MINDS, tidy, type Mind } from '../line';
 import type { PublicLine, State } from '../shared/api';
 import { getLines, Refused } from '../shared/client';
-import { card } from './card';
+import { placed } from './card';
 import { List } from './list';
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,7 +18,7 @@ export class All {
     const list = new List<PublicLine>(this.box, el<HTMLButtonElement>('lines-more'), async before => {
       const { q, mind } = this, page = await getLines({ q, mind, before });
       if (q === this.q && mind === this.mind) { this.total = page.total; this.retry.hidden = true; this.tell(); } return page;       // else it answers an earlier search
-    }, line => card(line), e => { this.note.textContent = e instanceof Refused ? e.message : '글을 불러오지 못했어요.'; this.retry.hidden = false; });
+    }, line => placed(line), e => { this.note.textContent = e instanceof Refused ? e.message : '글을 불러오지 못했어요.'; this.retry.hidden = false; });
     this.retry.onclick = () => void list.begin();
     void state.then(now => { this.open = now?.open ?? true; this.tell(); });
 

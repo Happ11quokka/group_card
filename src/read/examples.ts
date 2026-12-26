@@ -13,6 +13,7 @@ import { INK, isDark, printPlace, type Prints } from '../wall/prints';
 import type { Note } from '../wall/wall';
 import { tiePlace, type Tie } from '../wall/ties';
 import type { Paper, Reader, Tag } from './reader';
+import { contains, noteAt } from './touch';
 
 /** An example as it hangs. */
 interface Found { panel: number; note: Note; sheet: Sheet }
@@ -83,18 +84,10 @@ export class Examples {
   /** The example under a point of the screen. Fingers are not exact: words close by count when there is only a scrap. */
   private under(at: { x: number; y: number }): Found | undefined {
     const { camera } = this.scene, panel = this.scene.here(), h = this.hung[panel]; if (!h || camera.wide > 0.02) return undefined;
-    const p = toPanel(camera, panel, at.x, at.y), near = 16 / camera.pxPerUnit;
-    /** distance to a box that is turned with its sheet, 0 = inside */
-    const away = (s: Sheet, b: { x: number; y: number; w: number; h: number }) => {
-      const dx = p.x - s.x, dy = p.y - s.y, c = Math.cos(s.rot), q = Math.sin(s.rot);
-      return Math.hypot(Math.max(0, Math.abs(dx * c + dy * q - b.x) - b.w / 2), Math.max(0, Math.abs(dy * c - dx * q - b.y) - b.h / 2));
-    };
-    const notes = h.written.map(note => ({ panel, note, sheet: h.sheets[note.sheet] })), inside = (s: Sheet) => !away(s, { x: 0, y: 0, w: s.w, h: s.h });
+    const p = toPanel(camera, panel, at.x, at.y), found = (note?: Note) => note && { panel, note, sheet: h.sheets[note.sheet] };
     // papers that are lit lie on top of all others
-    if (this.dim) { const lit = notes.filter(n => inside(n.sheet) && !this.dim!(panel, n.note)).sort((a, b) => b.note.sheet - a.note.sheet)[0]; if (lit) return lit; }
-    const top = h.sheets.findLastIndex(inside); if (top < 0) return undefined;
-    const hit = notes.find(n => n.note.sheet === top);
-    return hit ?? notes.map(n => ({ n, d: away(n.sheet, n.note.room) })).filter(o => o.d < near).sort((a, b) => a.d - b.d)[0]?.n;
+    if (this.dim) { const lit = h.written.filter(n => contains(h.sheets[n.sheet], p) && !this.dim!(panel, n)).sort((a, b) => b.sheet - a.sheet)[0]; if (lit) return found(lit); }
+    return found(noteAt(h, p, 16 / camera.pxPerUnit));
   }
 
   /** A short touch on the wall. True if it took a paper or put one back. */

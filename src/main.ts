@@ -113,7 +113,7 @@ function survey() {
     let top = 26; while (first(top) < all.top && top < all.top) top += 4;
     whole = { top, bottom: whole.bottom }; nameless = 8.9 * scale(top) < letter * 3.62;
   }
-  return { screen: arrange(PANELS.length, upright(), names), insets: { panel, whole }, nameless };
+  return { screen: arrange(PANELS.length, upright(), { names }), insets: { panel, whole }, nameless };
 }
 
 async function start() {

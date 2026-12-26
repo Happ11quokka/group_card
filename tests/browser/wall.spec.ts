@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { colorGap, contrast, readPng, relief, shrink, similarity, type Box, type Picture } from './pixels';
+import { colorGap, contrast, painting, relief, settledShot, shrink, similarity, type Box } from './pixels';
 
 /**
  * The zoomed-out view was accepted on 2026-12-26 with a measured similarity of 0.97 on both screen sizes.
@@ -32,27 +32,6 @@ const notesInView = (page: Page) => page.getByRole('list', { name: /벽에 붙�
     return [{ text: li.textContent!, letter: parseFloat(getComputedStyle(li).fontSize) * scale, x: r.x, y: r.y, width: r.width, height: r.height }];
   });
 });
-
-/** Waits until two frames in a row look the same, then returns the screen in CSS pixels. */
-async function settledShot(page: Page): Promise<Picture> {
-  let last = await page.screenshot({ scale: 'css' });
-  for (let i = 0; i < 40; i++) {
-    const next = await page.screenshot({ scale: 'css' });
-    if (next.equals(last)) return readPng(next);
-    last = next;
-  }
-  throw new Error('The wall never came to rest');
-}
-
-async function painting(page: Page, w: number, h: number, key = 'tiger'): Promise<Picture> {
-  const data = await page.evaluate(async ([w, h, key]) => {
-    const img = new Image(); img.src = `/art/panel-${key}.webp`; await img.decode();
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, w, h);
-    return c.toDataURL('image/png').split(',')[1];
-  }, [w, h, key] as const);
-  return readPng(Buffer.from(data, 'base64'));
-}
 
 async function wheel(page: Page, x: number, y: number, amount: number) {
   await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { clientX: x, clientY: y, deltaY: amount, bubbles: true, cancelable: true });
