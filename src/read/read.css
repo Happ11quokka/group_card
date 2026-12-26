@@ -32,3 +32,5 @@
   background: #2a2428e6; color: #fff6e6; }
 @media (max-width: 1239.9px) { .tip { bottom: calc(var(--foot) + 66px); } }
 :is(.writing, .reading, .revealing) .tip { visibility: hidden; }
+/* nothing to take while writing, and from afar there are the panels to choose from */
+.writing #notes, .stage.whole #notes { visibility: hidden; }
