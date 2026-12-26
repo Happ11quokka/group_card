@@ -1,7 +1,8 @@
 // Leads from "한 줄 남기기" to a pinned line: desk -> in the hand -> on the wall.
 import './compose.css';
 import { refuse } from '../gate';
-import { lineFrom, newDraft, type Draft, type Line } from '../line';
+import { lineFrom } from '../finish';
+import { newDraft, type Draft, type Line } from '../line';
 import type { Taken } from '../placing';
 import type { LineRef } from '../ref';
 import { panelAt } from '../screen';
