@@ -19,7 +19,7 @@ export function agree(li: HTMLLIElement, line: PublicLine, gone: () => void) {
   };
   const leave = (text: string) => { const p = document.createElement('p'); p.textContent = text; delete li.dataset.id; li.replaceChildren(p); li.tabIndex = -1; li.focus(); gone(); };
 
-  const too = button('', () => void run(async () => { line.metoo = await metoo(line.id, !saidMetoo(line.id)); show(); })), bad = button('신고', () => ask()); bad.className = 'report';
+  const too = button('', () => void run(async () => { line.metoo = await metoo(line.id, !saidMetoo(line.id)); show(); })), bad = button('신고', () => ask()), stay = button('그만두기', () => { said.textContent = ''; rest(); bad.focus(); }); bad.className = stay.className = 'report';
   const show = () => { too.textContent = `나도요${line.metoo ? ` ${line.metoo.toLocaleString('ko')}` : ''}`; too.ariaPressed = String(saidMetoo(line.id)); };
   for (const b of [too, bad]) b.setAttribute('aria-describedby', words.id);
   const rest = () => row.replaceChildren(too, bad);
@@ -27,7 +27,7 @@ export function agree(li: HTMLLIElement, line: PublicLine, gone: () => void) {
     const why = document.createElement('p'); why.textContent = WHY; why.tabIndex = -1; said.textContent = '';
     row.replaceChildren(why, ...REASONS.map(reason => button(reason, () => void run(async () => {
       const done = await report(line.id, reason); if (done.hidden) return leave(reported(done)); rest(); said.textContent = reported(done); bad.focus();
-    }))), button('그만두기', () => { said.textContent = ''; rest(); bad.focus(); })); why.focus();
+    }))), stay); why.focus();
   };
   show(); rest(); li.append(row, said);
 }
