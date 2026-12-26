@@ -17,7 +17,7 @@ const ROOMS = {
   tall: { x: 840, y: -210, w: 880, h: 1920 },
 };
 /** in ms from the first picture */
-const TIME = { open: 600, swing: 2100, walk: 1500, over: 4000, clear: 2400, brief: 260 };
+const TIME = { open: 600, swing: 2100, walk: 1500, over: 4000, clear: 2400, late: 900, brief: 260 };
 /** The leaves are hinged at the outer edge and swing outwards, away from the room, as yeodaji doors of a hanok do; almost all the way round. */
 const WIDE_OPEN = 118;
 /** the pictures may be this late, no more */
@@ -30,7 +30,7 @@ const picture = async (name: string) => { const i = new Image(); i.src = `${impo
 
 export class Intro {
   private box?: HTMLElement; private runs: Animation[] = []; private wall = false; private timers: number[] = [];
-  private opened = false;
+  private opened = false; private since = 0;
 
   /** `arrive`: the wall can be seen through the light from now on and has `ms` until it stands there alone */
   constructor(private app: HTMLElement, private arrive: (ms: number) => void) {}
@@ -47,7 +47,7 @@ export class Intro {
   }
 
   /** The wall is up. From now on the opening may let it be seen. */
-  ready() { this.wall = true; if (this.opened) this.clear(TIME.clear); }
+  ready() { this.wall = true; if (this.opened) this.clear(performance.now() - this.since > TIME.over ? TIME.late : TIME.clear); }
 
   private show(shape: keyof typeof ROOMS, src: Record<'room' | 'light' | 'left' | 'right', string>) {
     const box = this.box = document.createElement('section'), room = ROOMS[shape];
@@ -84,7 +84,7 @@ export class Intro {
     run(all('.intro-wait'), [{ opacity: 0 }, { opacity: 1 }], { delay: TIME.over, duration: 400 });          // a slow phone: the light stays until the wall is there
     all('#intro-skip').onclick = () => this.skip(); box.onclick = e => { if (!(e.target as HTMLElement).closest('.intro-buttons')) this.skip(); };
     box.addEventListener('keydown', e => { if (e.key === 'Escape') this.skip(); });
-    remember(); this.app.classList.add('arriving'); this.stage.inert = true; this.app.append(box);
+    this.since = performance.now(); remember(); this.app.classList.add('arriving'); this.stage.inert = true; this.app.append(box);
     all('#intro-skip').focus({ preventScroll: true });
     this.timers.push(window.setTimeout(() => { this.opened = true; if (this.wall) this.clear(TIME.clear); }, TIME.walk + 200));
   }
