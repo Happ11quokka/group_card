@@ -25,9 +25,11 @@
 
     <p class="loading" id="loading">종이를 붙이고 있어요</p>
     <p class="status" id="status" role="status"></p>
+    <p class="status" id="say" aria-live="polite"></p>
 
     <p class="example">벽에 붙은 글은 모두 <b>가상의 예시</b>예요</p>
-    <div class="tools" role="group" aria-label="보기">
+    <div class="tools" role="group" aria-label="쓰기와 보기">
+      <button type="button" id="write">한 줄 남기기</button>
       <button type="button" id="toggle">그림 보기</button>
       <button type="button" id="in" aria-label="확대">+</button>
       <button type="button" id="out" aria-label="축소">−</button>

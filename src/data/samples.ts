@@ -1,6 +1,6 @@
 import raw from './samples.txt?raw';
+import type { Mind } from '../line';
 
-export type Mind = '불편' | '제안' | '바람';
 export interface SampleLine { mind: Mind; topic: string; text: string }
 
 const MINDS: Record<string, Mind> = { 불: '불편', 제: '제안', 바: '바람' };

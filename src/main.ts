@@ -3,7 +3,10 @@ import { attachGestures, Camera, type View } from './camera';
 import { TIGER, type PanelInfo } from './data/panels';
 import { SAMPLES, WORDS } from './data/samples';
 import { layoutPanel, PANEL, paintingFromPixels, type Painting } from './layout';
+import { WritingFlow } from './compose/flow';
+import { browserShelf, LineStore } from './store';
 import { TextLayer } from './textLayer';
+import { loadFaceArt } from './wall/face';
 import { HANDS } from './wall/ink';
 import { loadArt, Wall } from './wall/wall';
 
@@ -43,7 +46,8 @@ function has3d() {
 
 async function start(panel: PanelInfo) {
   const stage = $('stage'), canvas = $<HTMLCanvasElement>('wall');
-  const [painting, art] = await Promise.all([readPainting(panel.grid), loadArt(import.meta.env.BASE_URL, panel.painting), loadFonts()]);
+  const [painting, art, faceArt] = await Promise.all([
+    readPainting(panel.grid), loadArt(import.meta.env.BASE_URL, panel.painting), loadFaceArt(import.meta.env.BASE_URL), loadFonts()]);
 
   const wall = new Wall(canvas, art);
   canvas.addEventListener('webglcontextlost', () => showFallback(
@@ -61,8 +65,9 @@ async function start(panel: PanelInfo) {
   // Draw only when something changed; an idle wall costs no battery.
   const draw = (now: number) => {
     frame = 0;
-    const moving = camera.tick(now, Math.min(50, now - before)); before = now;
-    wall.render(camera.view, camera.far); texts.update(camera);
+    const dt = Math.min(50, now - before); before = now;
+    const flying = camera.tick(now, dt), busy = flow.tick(now, dt), moving = flying || busy;
+    wall.render(camera.view, camera.far); texts.update(camera); flow.mine.update(camera);
     if (camera.far < 0.3) reading = camera.view;
     toggle.textContent = camera.far > 0.6 ? '글 읽기' : '그림 보기';
     zoomIn.disabled = camera.view.h <= camera.closestHeight * 1.001; zoomOut.disabled = camera.view.h >= camera.fitHeight * 0.999;
@@ -70,6 +75,17 @@ async function start(panel: PanelInfo) {
   };
   const changed = () => { if (!frame) { before = performance.now(); frame = requestAnimationFrame(draw); } };
   const fly = (to: View, ms: number) => { camera.flyTo(to, calm.matches ? 0 : ms); changed(); };
+
+  // what lies close to a spot, for describing it in words
+  const neighbour = (x: number, y: number) => written.reduce<{ d: number; text?: string }>((best, w) => {
+    const d = Math.hypot(sheets[w.sheet].x - x, sheets[w.sheet].y - y);
+    return d < best.d ? { d, text: SAMPLES[w.line].text } : best;
+  }, { d: Infinity }).text;
+  const flow = new WritingFlow({
+    stage, app: $('app'), camera, wall, art: faceArt, panel, painting, calm: () => calm.matches, fly, changed, neighbour,
+    say: text => { $('say').textContent = text; },
+  }, $('write'), new LineStore(browserShelf()));
+  flow.onPinned(({ line, kept }) => flow.mine.show(line, undefined, kept ? '붙였어요. 이 한 줄은 이 브라우저에만 저장돼요.' : '붙였어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.'));
 
   attachGestures(stage, camera, changed, () => calm.matches);
   toggle.onclick = () => camera.far > 0.6 ? fly({ ...reading, h: camera.nearHeight }, 1600)

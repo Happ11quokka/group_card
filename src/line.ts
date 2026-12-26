@@ -1,0 +1,59 @@
+// A line: what a visitor leaves on the wall. This is the shape that is stored, so later forms
+// (postcard, photo sticker, scroll) and mentions fill in fields that already exist here.
+import type { Rgb } from './layout';
+
+export type Mind = '불편' | '제안' | '바람';
+export type LineForm = 'memo' | 'postcard' | 'photo' | 'scroll';
+export type PaperKey = 'blue' | 'red' | 'yellow' | 'white' | 'black';
+
+/** Centre and size relative to the paper (0..1, y down), turn in radians, clockwise. */
+export interface Sticker { kind: string; x: number; y: number; size: number; rot: number }
+
+/** Where a line hangs: centre in units of its panel (see PANEL) and turn in radians, counter-clockwise. */
+export interface Spot { panel: string; x: number; y: number; rot: number }
+
+/** Everything the visitor decides before the line has a place. */
+export interface Draft {
+  mind?: Mind; form: LineForm; paper: PaperKey; text: string;
+  /** free topics without the leading # */
+  topics: string[];
+  /** id of the line this one points at */
+  replyTo?: string;
+  stickers: Sticker[];
+  /** key of a picture that is kept on this device only */
+  photo?: string;
+}
+
+export interface Line extends Draft { id: string; mind: Mind; spot: Spot; at: number }
+
+export const newDraft = (): Draft => ({ form: 'memo', paper: 'yellow', text: '', topics: [], stickers: [] });
+
+/** In the order of the cells in public/art/seals.webp and stones.webp. */
+export const MINDS: { key: Mind; hint: string }[] = [
+  { key: '불편', hint: '이런 게 불편했어요' },
+  { key: '제안', hint: '이렇게 바꿔 봐요' },
+  { key: '바람', hint: '이런 새해가 되길' },
+];
+
+/** Obangsaek, the five traditional directions' colours. `dark` papers are written on in white. */
+export const PAPERS: { key: PaperKey; name: string; adjective: string; color: Rgb; dark: boolean }[] = [
+  { key: 'yellow', name: '노랑', adjective: '노란', color: [0.97, 0.71, 0.17], dark: false },
+  { key: 'red', name: '빨강', adjective: '빨간', color: [0.77, 0.17, 0.13], dark: true },
+  { key: 'blue', name: '파랑', adjective: '파란', color: [0.08, 0.32, 0.76], dark: true },
+  { key: 'white', name: '하양', adjective: '하얀', color: [0.96, 0.92, 0.85], dark: false },
+  { key: 'black', name: '검정', adjective: '검은', color: [0.19, 0.17, 0.19], dark: true },
+];
+export const paperOf = (key: PaperKey) => PAPERS.find(p => p.key === key)!;
+
+/** Size on the wall in panel units, and how many letters fit. Postcards (120) come with their own ticket. */
+export const FORMS: Partial<Record<LineForm, { w: number; h: number; letters: number }>> = {
+  memo: { w: 1.12, h: 1.12, letters: 40 },
+};
+export const formOf = (key: LineForm) => FORMS[key] ?? FORMS.memo!;
+
+const splitter = 'Segmenter' in Intl ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : undefined;
+/** Letters as people count them: one emoji is one letter. */
+export const letters = (text: string): string[] => splitter ? Array.from(splitter.segment(text), s => s.segment) : [...text];
+
+/** A line is one line: no line breaks, no runs of spaces, nothing invisible. */
+export const tidy = (text: string) => text.replace(/[\u200b\u2060\ufeff]/g, '').replace(/\s+/g, ' ').trim();

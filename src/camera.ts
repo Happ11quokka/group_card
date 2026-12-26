@@ -32,6 +32,9 @@ export class Camera {
   get far() { return this.farAt(this.view.h); }
   private farAt(h: number) { return clamp(Math.log(h / this.nearHeight) / Math.log(this.fitHeight / this.nearHeight), 0, 1); }
 
+  /** where a flight is heading, or where the camera is */
+  get goal(): View { return this.flight?.to ?? this.view; }
+
   resize(width: number, height: number) {
     const far = this.far, wasFit = far > 0.98, px = this.pxPerUnit;
     this.width = width; this.height = height;

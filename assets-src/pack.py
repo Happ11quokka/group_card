@@ -62,3 +62,36 @@ pins.save(art / 'pins.webp', quality=86, method=6, exact=True)
 for key, size in {'wall': 1024, 'silk': 512}.items():
     im = Image.open(raw / f'tex-{key}.png').convert('RGB').crop((180, 180, 1868, 1868)).resize((size, size), Image.LANCZOS)
     im.save(art / f'{key}.webp', quality=80, method=6)
+
+# ---- writing a line: mood seals and the desk they lie on
+def ink(path):
+    """red print on white -> the same ink on nothing"""
+    a = np.array(Image.open(path).convert('RGB')).astype(np.float32)
+    al = np.clip((250 - a[..., 1:].max(2)) / 175, 0, 1)
+    al[:a.shape[0] // 14, :a.shape[1] // 14] = 0             # stray label in the corner
+    rgb = np.clip((a - 255 * (1 - al[..., None])) / np.maximum(al[..., None], .05), 0, 255)
+    im = Image.fromarray(np.uint8(np.dstack([rgb, al * 255])))
+    ys, xs = np.where(al > .6); return im.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+
+MOODS = ['complaint', 'proposal', 'hope']                    # order is used by src/line.ts
+P = 320; prints = Image.new('RGBA', (P * 3, P), (0, 0, 0, 0))
+for i, name in enumerate(MOODS):
+    im = ink(raw / f'seal-{name}-a.png').resize((P - 16,) * 2, Image.LANCZOS)
+    cell = Image.new('RGBA', (P, P), (0, 0, 0, 0)); cell.paste(im, (8, 8)); prints.paste(bleed(cell, 6), (i * P, 0))
+prints.save(art / 'seals.webp', quality=86, method=6, exact=True)
+
+im = Image.open(raw / 'seal-stones-a.png').convert('RGBA'); a = np.array(im)
+a[:a.shape[0] // 11, :a.shape[1] // 9, 3] = 0
+solid = (a[..., 3] > 128).sum(0) > a.shape[0] * .02; edge = np.flatnonzero(np.diff(np.r_[0, solid.astype(int), 0]))
+W, H = 220, 440; stones = Image.new('RGBA', (W * 3, H), (0, 0, 0, 0))
+for i in range(3):
+    x0, x1 = edge[i * 2], edge[i * 2 + 1]; part = a[:, x0:x1]
+    ys = np.flatnonzero((part[..., 3] > 128).any(1)); one = Image.fromarray(part[ys[0]:ys[-1] + 1])
+    one.thumbnail((W - 8, H - 8), Image.LANCZOS)
+    stones.paste(one, (i * W + (W - one.width) // 2, H - 4 - one.height))   # they all stand on the same line
+stones.save(art / 'stones.webp', quality=84, method=6)
+
+im = Image.open(raw / 'seal-mat-a.png').convert('RGB'); w, h = im.size
+a = np.array(im).astype(np.float32); k = np.clip((a[..., :1] - a[..., 2:] - 60) / 50, 0, 1) * .62       # quieter persimmon, labels lie on it
+im = Image.fromarray(np.uint8(a * (1 - k) + np.array([226, 206, 184]) * k))
+im.crop((w // 10, h // 10, w // 10 + int(h * .88 * 4 / 3), h // 10 + int(h * .88))).resize((1200, 900), Image.LANCZOS).save(art / 'mat.webp', quality=78, method=6)

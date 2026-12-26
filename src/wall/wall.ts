@@ -1,7 +1,7 @@
 // Wall: draws the paper with three.js. Give it sheets and lines, tell it where the camera is.
 import {
   CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MirroredRepeatWrapping,
-  NoColorSpace, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, WebGLRenderer,
+  NoColorSpace, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, Vector4, WebGLRenderer,
 } from 'three';
 import { luminance, PANEL, rng, type Sheet } from '../layout';
 import type { View } from '../camera';
@@ -29,11 +29,31 @@ export async function loadArt(base: string, painting: string): Promise<Art> {
   return { sheets, pins, wall, silk, painting: paint };
 }
 
+type Uniforms = Record<string, { value: unknown }>;
+
+/** Sheets as one instanced draw. `own` = the visitor's own paper, see OWN in the shader. */
+export function paperMesh(attributes: Record<string, Float32Array>, count: number, uniforms: Uniforms, own = false): Mesh<InstancedBufferGeometry, ShaderMaterial> {
+  const g = new InstancedBufferGeometry(), quad = new PlaneGeometry(1, 1);
+  g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
+  for (const [name, data] of Object.entries(attributes)) g.setAttribute(name, new InstancedBufferAttribute(data, 4));
+  g.instanceCount = count;
+  const mesh = new Mesh(g, new ShaderMaterial({
+    uniforms, vertexShader: paperVertex, fragmentShader: paperFragment, defines: own ? { OWN: '' } : {},
+    transparent: true, depthTest: false, depthWrite: false,
+    blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+  }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 export class Wall {
   private renderer: WebGLRenderer;
-  private scene = new Scene();
+  readonly scene = new Scene();
   private camera = new PerspectiveCamera(FOV, 1, 0.1, 500);
-  private shared: Record<string, { value: unknown }>;
+  /** uniforms every paper on the wall uses */
+  readonly shared: Uniforms;
+  /** where a pin has just gone in: x, y, seconds since then, strength */
+  readonly knock = new Vector4(0, 0, 9, 0);
 
   constructor(canvas: HTMLCanvasElement, art: Art) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -41,6 +61,7 @@ export class Wall {
     this.shared = {
       uSheets: { value: art.sheets }, uPins: { value: art.pins }, uWall: { value: art.wall }, uSilk: { value: art.silk },
       uPainting: { value: art.painting }, uFar: { value: 0 }, uPanel: { value: new Vector2(PANEL.w, PANEL.h) },
+      uKnock: { value: this.knock },
     };
     const back = new Mesh(new PlaneGeometry(120, 120), new ShaderMaterial({
       uniforms: this.shared, vertexShader: wallVertex, fragmentShader: wallFragment, depthTest: false, depthWrite: false,
@@ -85,17 +106,8 @@ export class Wall {
       pin.set([kind, px, kind === PIN.tape ? s.h * 0.485 : py, (random() - 0.5) * (kind === PIN.tape ? 0.3 : 3)], i * 4);
     });
 
-    const g = new InstancedBufferGeometry(), quad = new PlaneGeometry(1, 1);
-    g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
-    for (const [name, data] of Object.entries({ iPlace: place, iForm: form, iTint: tint, iInk: inkUv, iInkBox: inkBox, iPin: pin }))
-      g.setAttribute(name, new InstancedBufferAttribute(data, 4));
-    g.instanceCount = n;
-    const mesh = new Mesh(g, new ShaderMaterial({
-      uniforms: { ...this.shared, uInk: { value: ink.texture } }, vertexShader: paperVertex, fragmentShader: paperFragment,
-      transparent: true, depthTest: false, depthWrite: false,
-      blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-    }));
-    mesh.frustumCulled = false; mesh.renderOrder = 1;
+    const mesh = paperMesh({ iPlace: place, iForm: form, iTint: tint, iInk: inkUv, iInkBox: inkBox, iPin: pin }, n, { ...this.shared, uInk: { value: ink.texture } });
+    mesh.renderOrder = 1;
     this.scene.add(mesh);
     ink.texture.needsUpdate = true;
     return written;
