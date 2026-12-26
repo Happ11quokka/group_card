@@ -4,6 +4,7 @@ import { refuse } from '../gate';
 import { newDraft, tidy, type Draft, type Line } from '../line';
 import { panelAt } from '../screen';
 import type { LineStore } from '../store';
+import type { Reader } from '../read/reader';
 import type { OwnNote } from '../wall/ownNote';
 import { Carry } from './carry';
 import { Desk } from './desk';
@@ -21,8 +22,8 @@ export class WritingFlow {
   private desk: Desk; private carry: Carry; private draft: Draft = newDraft();
   private at = 0; private last?: Pinned; private listeners: ((e: Pinned) => void)[] = [];
 
-  constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore) {
-    this.mine = new Mine(scene, store);
+  constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore, reader: Reader) {
+    this.mine = new Mine(scene, store, reader);
     this.desk = new Desk(scene.app, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), calm: scene.calm, say: scene.say });
     this.carry = new Carry(scene, {
       back: () => { this.carry.stop(); this.write(); },
@@ -80,5 +81,5 @@ export class WritingFlow {
   }
 
   /** true while something still moves */
-  tick(now: number, dt: number): boolean { const a = this.carry.tick(now, dt), b = this.mine.tick(now); return a || b; }
+  tick(now: number, dt: number): boolean { return this.carry.tick(now, dt); }
 }

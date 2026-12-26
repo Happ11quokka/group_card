@@ -78,7 +78,7 @@ test('one line goes up without a name or a login and is still there after a relo
   const again = await spot(page);
   expect(again.x).toBeCloseTo(there.x, 2); expect(again.y).toBeCloseTo(there.y, 2);
   // it is also drawn there, looking the same
-  await button(page, '내 한 줄').click(); await button(page, '닫기').click();
+  await button(page, '내 한 줄').click(); await button(page, '제자리로').click();
   const after = await rest(page), now = (await mine(page).boundingBox())!;
   expect(colorGap(shrink(before, place, 24, 24), shrink(after, now, 24, 24))).toBeLessThan(0.05);
 });
@@ -185,7 +185,6 @@ test('an own line can be taken off, put back and stays off', async ({ page }) =>
   await expect(mine(page)).toHaveCount(0);
   await button(page, '다시 붙이기').click();
   await expect(mine(page)).toHaveCount(1);
-  await button(page, '닫기').click();
   // and by touching the paper on the wall itself
   await rest(page); const b = (await mine(page).boundingBox())!;
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);

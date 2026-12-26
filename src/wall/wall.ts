@@ -31,7 +31,7 @@ export async function loadArt(base: string): Promise<Art> {
 
 export type Uniforms = Record<string, { value: unknown }>;
 /** premultiplied colours, painted from back to front */
-const PAINT = {
+export const PAINT = {
   transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
 } as const;
 
@@ -49,7 +49,11 @@ export function paperMesh(attributes: Record<string, Float32Array>, count: numbe
   return mesh;
 }
 
-interface PanelMesh { group: Group; uniforms: Uniforms }
+/** An example as it hangs: which line and where on its sheet, how much room its words take, on which kind of paper and in whose hand (see HANDS). */
+export interface Note extends Written { words: { w: number; h: number }; paper: number; hand: number }
+const handOf = (line: number) => [0, 0, 1, 1, 2][line % 5];
+
+interface PanelMesh { group: Group; uniforms: Uniforms; sheets?: Mesh<InstancedBufferGeometry> }
 interface Letters { ink: InkSheet; lines: Composed[][]; words: Composed[]; blocks: Map<Composed, InkBlock | undefined> }
 
 export class Wall {
@@ -115,7 +119,7 @@ export class Wall {
   private write(lines: string[], words: string[]): Letters {
     const ink = new InkSheet(), blocks = new Map<Composed, InkBlock | undefined>();
     // every line can be broken into rows in a squarish and in a wide way
-    const composed = lines.map((l, i) => [1.05, 2].map(wide => ink.compose(l, [0, 0, 1, 1, 2][i % 5], wide)));
+    const composed = lines.map((l, i) => [1.05, 2].map(wide => ink.compose(l, handOf(i), wide)));
     const tiny = words.map((w, i) => ink.compose(w, i % 2, 1.5));
     // Both ways often end up the same. Blocks of similar height side by side waste the least room.
     const same = new Map<string, InkBlock | undefined>(), all = [...composed.flat(), ...tiny].sort((a, b) => b.px.h - a.px.h);
@@ -129,20 +133,20 @@ export class Wall {
   }
 
   /** Puts up the sheets of a panel, in the given order. Returns which line went where. Every panel gets the same lines and words. */
-  hang(panel: number, sheets: Sheet[], lines: string[], words: string[], seed: number): Written[] {
+  hang(panel: number, sheets: Sheet[], lines: string[], words: string[], seed: number): Note[] {
     const { ink, lines: composed, words: tiny, blocks } = this.letters ??= this.write(lines, words), { group, uniforms } = this.panels[panel];
     const random = rng(seed), rooms = findRooms(sheets);
     const written = shareLines(sheets, rooms, composed, seed), noteOn = new Map(written.map(w => [w.sheet, w]));
 
     const n = sheets.length, at = (size: number) => new Float32Array(n * size);
-    const place = at(4), form = at(4), tint = at(4), inkUv = at(4), inkBox = at(4), pin = at(4);
+    const papers: number[] = [], place = at(4), form = at(4), tint = at(4), inkUv = at(4), inkBox = at(4), pin = at(4);
     sheets.forEach((s, i) => {
       const note = noteOn.get(i), room = rooms[i];
       let text = note && composed[note.line][note.shape];
       if (!text && room && random() < 0.6) text = tiny[Math.floor(random() * tiny.length)];
       const size = note ? note.size : text && room ? Math.min(letterSize(room, text) * 0.8, 0.14) : 0;
       const block = text && size > 0.05 ? blocks.get(text) : undefined;
-      const paper = pickPaper(s, random());
+      const paper = papers[i] = pickPaper(s, random());
       const p = random(), px = (random() - 0.5) * s.w * 0.16, py = s.h * 0.42;
       const bare = s.backing || Math.min(s.w, s.h) < 0.42 || isCovered(sheets, i, px, py, 0.05);
       const kind = bare ? PIN.none : p < 0.42 ? PIN.wood : p < 0.74 ? PIN.brass : p < 0.94 ? PIN.tape : PIN.none;
@@ -158,9 +162,18 @@ export class Wall {
     });
 
     const mesh = paperMesh({ iPlace: place, iForm: form, iTint: tint, iInk: inkUv, iInkBox: inkBox, iPin: pin }, n, { ...uniforms, uInk: { value: ink.texture } });
-    mesh.renderOrder = 2;
+    mesh.renderOrder = 2; this.panels[panel].sheets = mesh;
     group.add(mesh);
-    return written;
+    return written.map(w => {
+      const c = composed[w.line][w.shape];
+      return { ...w, words: { w: c.w * w.size, h: c.h * w.size }, paper: papers[w.sheet], hand: handOf(w.line) };
+    });
+  }
+
+  /** Takes a sheet off the wall while it is in somebody's hand, or puts it back. */
+  takeOff(panel: number, sheet: number, s: Sheet, off: boolean) {
+    const place = this.panels[panel].sheets?.geometry.getAttribute('iPlace'); if (!place) return;
+    place.setZ(sheet, off ? 0 : s.w); place.setW(sheet, off ? 0 : s.h); place.needsUpdate = true;
   }
 
   resize(width: number, height: number) {
