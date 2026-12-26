@@ -82,10 +82,13 @@ test('the admin may leave a reported line hidden, and only what was shown can be
   for (const reason of [null, '', '그냥', 5]) expect((await report(request, bad.id, reason)).status()).toBe(400); expect((await report(request, bad.id, '광고', { 'X-Device': '', 'X-Real-IP': somewhere() })).status()).toBe(400); for (const id of [wait.id, 'nonsense']) expect((await report(request, id)).status()).toBe(404);
   // twice from one device, at once: one report
   expect((await Promise.all([1, 2, 3].map(() => report(request, bad.id, '개인정보', headers)))).map(a => a.status())).toEqual([200, 200, 200]);
+  // several people at the same moment: hidden once, and every reason is kept
+  const other = await shown(request, '여럿이 함께 신고한 글'); expect(await Promise.all(['광고', '광고', '다른 이유'].map(async r => (await report(request, other.id, r)).json()))).toEqual([1, 2, 3].map(() => ({ hidden: true })));
+  expect((await (await request.get('/api/admin/lines?status=reported')).json()).lines[0].reports).toHaveLength(3); await decide(request, other.id, 'hidden');
   const { lines } = await (await request.get('/api/admin/lines?status=reported')).json(); expect(lines).toMatchObject([{ text: '가려질 글', status: 'hidden', reported: true, reports: [{ reason: '개인정보' }] }]); expect(lines[0].reports).toHaveLength(1); expect(lines[0]).not.toHaveProperty('slot');
   await page.goto('/admin/'); await page.getByLabel('관리자 비밀번호').fill(ADMIN_PASSWORD); await button(page, '들어가기').click(); await button(page, '숨기기').click(); await expect(button(page, /^신고된 글/)).toHaveText('신고된 글'); await expect(button(page, '숨기기')).toHaveAttribute('aria-pressed', 'true');
   await page.reload(); await expect(cards(page)).toHaveText(/아직 확인 중인 글/); expect((await report(request, bad.id)).status()).toBe(404);
-  await button(page, '신고된 글').click(); await expect(page.getByText('신고된 글이 없어요.')).toBeVisible(); await button(page, '가린 글').click(); await expect(cards(page)).toContainText(/가려질 글[^]*신고 1번: 개인정보/);
+  await button(page, '신고된 글').click(); await expect(page.getByText('신고된 글이 없어요.')).toBeVisible(); await button(page, '가린 글').click(); await expect(cards(page).filter({ hasText: '가려질 글' })).toContainText('신고 1번: 개인정보');
 });
 
 test('a reported line gives its place up, and has it again if it is still free', async ({ request }) => {

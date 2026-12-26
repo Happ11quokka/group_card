@@ -14,7 +14,7 @@ export function agree(li: HTMLLIElement, line: PublicLine, gone: () => void) {
   const words = li.querySelector('.words')!, row = document.createElement('div'), said = document.createElement('p'); words.id = `line-${line.id}`; row.className = 'row'; said.className = 'wrong'; said.setAttribute('role', 'alert');
   /** One thing at a time; whatever goes wrong is said on the card, and a line that is gone gives way to a word about that. */
   const run = async (work: () => Promise<void>) => {
-    if (li.ariaBusy === 'true') return; li.ariaBusy = 'true'; said.textContent = '';
+    if (li.ariaBusy === 'true') return; li.ariaBusy = 'true'; said.textContent = ''; if (!said.isConnected) li.append(said);         // there before its words, or screen readers may miss them
     try { await work(); } catch (e) { if (!(e instanceof Refused)) throw e; if (e.failure.error === 'missing') leave(e.message); else said.textContent = e.message; } finally { li.ariaBusy = 'false'; }
   };
   const leave = (text: string) => { const p = document.createElement('p'); p.textContent = text; delete li.dataset.id; li.replaceChildren(p); li.tabIndex = -1; li.focus(); gone(); };
@@ -29,5 +29,5 @@ export function agree(li: HTMLLIElement, line: PublicLine, gone: () => void) {
       const done = await report(line.id, reason); if (done.hidden) return leave(reported(done)); rest(); said.textContent = reported(done); bad.focus();
     }))), stay); why.focus();
   };
-  show(); rest(); li.append(row, said);
+  show(); rest(); li.append(row);
 }
