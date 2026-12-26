@@ -59,7 +59,8 @@ export class Scrolls {
   private swing = new Swing();
   private press?: { id: number; i: number; x: number; y: number; on: boolean; t: number; v: number };       // a hand on a scroll on the wall
   private drag?: { id: number; x: number; y: number; t: number; v: number; by: 'roll' | 'paper' };  // a hand on the open one
-  private pulled = false; private frame = 0; private before = 0; private from?: HTMLElement; private greeted = false;
+  private pulled = false;                          // the present touch belongs to a scroll
+  private frame = 0; private before = 0; private from?: HTMLElement; private greeted = false;
   private wide = 0; private arranged?: unknown;        // what the measures were taken for
 
   constructor(private around: Surroundings) {
@@ -73,7 +74,7 @@ export class Scrolls {
     names.setAttribute('role', 'group'); names.setAttribute('aria-label', '족자 네 개'); names.append(...this.all.map(j => j.name));
     this.layer.append(names, this.back, ...this.all.map(j => j.box), this.bar); app.append(this.layer);
 
-    this.back.onclick = () => this.close();
+    this.back.onclick = () => this.close(); this.back.onmousedown = e => e.preventDefault();       // keeps the focus in the scroll
     el(this.bar, '[data-do=close]').onclick = () => this.close();
     this.go.onclick = () => this.write();
     this.layer.addEventListener('keydown', e => this.key(e));
@@ -103,6 +104,9 @@ export class Scrolls {
       if (p.on) this.draw(e);
     }, true);
     for (const t of ['pointerup', 'pointercancel'] as const) stage.addEventListener(t, e => { if (e.pointerId === this.press?.id) this.letGo(t === 'pointerup'); }, true);
+
+    // After a touch a phone also plays a mouse click at that spot, which would now hit whatever the scroll has brought there.
+    stage.addEventListener('touchend', e => { if (this.pulled && e.cancelable) e.preventDefault(); }, { passive: false });
 
     const view = window.visualViewport;
     const resized = () => this.measure();
@@ -204,16 +208,11 @@ export class Scrolls {
   // ---- opening and closing
   private front() { return this.open === undefined ? undefined : this.all[this.open]; }
 
-  /** A short touch on the wall. True if it was meant for a scroll. */
-  tapped(p: { x: number; y: number }): boolean {
-    if (this.pulled) { this.pulled = false; return true; }
-    const i = this.at(p.x, p.y); if (i === undefined) return false;
-    this.show(i, { from: this.all[i].name }); return true;
-  }
+  /** A touch on the wall has ended. True if it was meant for a scroll, which has dealt with it already. */
+  tapped(): boolean { return this.pulled; }
 
   /** Unrolls a scroll. `draft` = words that were already written at the desk; then it opens at its end. */
   show(i: number, { draft, from }: { draft?: Draft; from?: HTMLElement } = {}) {
-    if (this.open !== undefined && this.open !== i) this.finish();
     const j = this.all[i];
     if (draft && (draft.text || draft.mind)) j.draft = asScroll({ ...draft, text: draft.text || j.draft.text });
     this.take(i); this.from = from; this.settle();
@@ -224,9 +223,13 @@ export class Scrolls {
   /** Takes a scroll off the wall; it still lies exactly where it hung. */
   private take(i: number) {
     if (this.open === i && !this.closing) return;
+    if (this.open !== undefined && this.open !== i) this.finish();
     const j = this.all[i], { app } = this.around, first = this.open === undefined;
     this.open = i; this.closing = false; this.peek(undefined);
     for (const c of app.children) if (c !== this.layer && !c.classList.contains('status') && c !== this.around.stage) (c as HTMLElement).inert = true;
+    // taken while the camera was still on its way back: the hand stopped it, but it was meant to arrive
+    const { camera, changed, calm } = this.around;
+    if (camera.wide > 0.9 && camera.view.h < camera.fitHeight * 0.999) { camera.flyTo(camera.wholeView(), calm() ? 0 : 300); changed(); }
     app.classList.add('unrolled'); this.layer.classList.add('open'); j.box.classList.add('front'); this.rest(j.box, false); j.box.setAttribute('aria-modal', 'true');
     el(this.layer, '.scroll-names').inert = true;
     if (!j.end.firstElementChild) this.blank(j);
@@ -243,7 +246,8 @@ export class Scrolls {
 
   close() {
     const j = this.front(); if (!j || this.closing) return;
-    this.closing = true; this.nearGoal = 0; this.drag = undefined; this.layer.classList.remove('settled', 'typing');
+    // the wall is free again at once: a scroll can be caught on its way back, or another one taken
+    this.closing = true; this.nearGoal = 0; this.drag = undefined; this.around.stage.inert = false; this.layer.classList.remove('settled', 'typing');
     (document.activeElement as HTMLElement | null)?.blur();
     j.paper.least = this.hung(); j.paper.go(j.paper.least);
     if (this.around.calm()) { this.near = 0; j.paper.jump(j.paper.least); }
@@ -260,7 +264,7 @@ export class Scrolls {
     j.end.replaceChildren(); this.open = undefined; this.closing = false; this.near = this.nearGoal = this.nearSpeed = 0; this.swing.still(); this.back.style.opacity = '';
     this.measure();
     const back = this.from?.isConnected && this.from.checkVisibility({ visibilityProperty: true }) ? this.from : stage;
-    this.from = undefined; back.focus({ preventScroll: true }); this.around.changed();
+    this.from = undefined; if (!document.activeElement || document.activeElement === document.body) back.focus({ preventScroll: true }); this.around.changed();
   }
 
   // ---- writing
@@ -340,7 +344,9 @@ export class Scrolls {
   }
   /** `opens` false: called off, for example by a second finger. */
   private letGo(opens: boolean) {
-    const p = this.press; this.press = undefined; if (!p?.on) return;
+    const p = this.press; this.press = undefined; if (!p) return;
+    // only touched, however long: opens by itself
+    if (!p.on) { if (opens) { this.pulled = true; this.show(p.i, { from: this.all[p.i].name }); } return; }
     const j = this.all[p.i];
     if (!opens || this.near < 0.35) { this.from = this.all[p.i].name; this.close(); return; }
     this.from = j.name; this.settle(); 
@@ -387,7 +393,7 @@ export class Scrolls {
   }
   /** The scroll whose place lies under a point. */
   private at(x: number, y: number): number | undefined {
-    const c = this.around.camera; if (this.open !== undefined || c.wide < 0.5 || this.around.app.classList.contains('writing')) return undefined;
+    const c = this.around.camera; if ((this.open !== undefined && !this.closing) || c.wide < 0.5 || this.around.app.classList.contains('writing')) return undefined;
     const i = this.all.findIndex((_, i) => { const a = scrollPlace(c.screen, i, c.view, c.fold, c.width, c.height); return x > a.x - 6 && x < a.x + a.w + 6 && y > a.y - 6 && y < a.y + a.h + 24; });
     return i < 0 ? undefined : i;
   }

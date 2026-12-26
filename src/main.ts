@@ -130,7 +130,7 @@ async function start() {
   flow.onScroll((topic, draft) => scrolls.show(topic, { draft, from: $('write') }));
 
   attachGestures(stage, camera, () => { heading = undefined; changed(); }, () => calm.matches, p => {
-    if (scrolls.tapped(p) || flow.tapped(p)) return;
+    if (scrolls.tapped() || flow.tapped(p)) return;
     // from afar any panel, in front of one panel its neighbours
     const i = camera.far > 0.9 ? panelAt(camera.screen, p, camera.view, camera.fold, camera.width, camera.height) : undefined;
     if (i !== undefined && (i !== at || camera.wide > 0.4)) goTo(i);

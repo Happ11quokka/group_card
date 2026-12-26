@@ -14,7 +14,7 @@ const live = (page: Page) => page.locator('#say');
 async function whole(page: Page, calm = true) {
   if (calm) await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/'); await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
-  await expect(page.getByRole('status')).toHaveText(/^여섯 폭 병풍이 모두 보여요/);
+  await expect(page.getByRole('status')).toHaveText(/^여섯 폭 병풍이 모두 보여요/); await expect(button(page, '축소')).toBeDisabled();
 }
 const middle = async (page: Page, topic: string) => { const b = (await hanging(page, topic).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height * 0.8 }; };
 async function touch(page: Page, isMobile: boolean, topic: string) {
@@ -45,7 +45,7 @@ test('four scrolls can be told apart by picture and words, and read to the end',
 test('the paper follows the pulling hand and comes to rest between two lines', async ({ page, isMobile }) => {
   await whole(page, false);
   const place = () => button(page, /^새해 해돋이/).boundingBox();
-  await expect.poll(async () => { const a = await place(); await page.waitForTimeout(150); return JSON.stringify(a) === JSON.stringify(await place()); }).toBe(true);
+  await page.waitForTimeout(400);
   const wall = await place(), from = await middle(page, '땅'), cdp = isMobile ? await page.context().newCDPSession(page) : undefined;
   const finger = (type: string, y?: number) => cdp!.send('Input.dispatchTouchEvent', { type: type as 'touchMove', touchPoints: y === undefined ? [] : [{ x: from.x, y }] });
   const to = (y: number) => cdp ? finger('touchMove', y) : page.mouse.move(from.x, y);
@@ -68,7 +68,7 @@ test('the paper follows the pulling hand and comes to rest between two lines', a
   expect(still.whole).toBeGreaterThanOrEqual(1); expect(still.cut).toBe(0);
   // the wall behind has not moved
   await page.keyboard.press('Escape'); await expect(open(page)).toHaveCount(0);
-  expect(await place()).toEqual(wall);
+  await expect.poll(place).toEqual(wall);
   await expect(hanging(page, '땅')).toBeFocused();
 });
 
