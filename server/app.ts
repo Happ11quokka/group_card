@@ -1,14 +1,15 @@
 // What the server answers: the API below /api/, and the built pages for everything else.
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import type { State } from '../src/shared/api';
+import { compress } from 'hono/compress';
+import type { ScreenLines, State } from '../src/shared/api';
 import { wrongWith } from '../src/shared/check';
 import { admin } from './admin';
 import type { Config } from './config';
 import type { Db } from './db';
 import { HEADERS } from './headers';
 import { isId, isNumber, jsonOf, newLine } from './incoming';
-import { Nowhere, openLines } from './lines';
+import { Nowhere, openLines, PER_SCREEN } from './lines';
 import { pages } from './pages';
 import { mayWrite, season } from './permit';
 import { refuse } from './refuse';
@@ -32,7 +33,7 @@ export function api({ db, config }: Parts) {
   /** for the host: this server is up and reaches its database */
   app.get('/health', async c => { await db.query('select 1'); return c.json({ ok: true }); });
 
-  app.get('/state', async c => c.json<State>({ ...season(config.season), ...config.season, lines: await lines.shown() }));
+  app.get('/state', async c => c.json<State>({ ...season(config.season), ...config.season, lines: await lines.shown(), screens: await lines.screens(), perScreen: PER_SCREEN }));
 
   app.get('/lines', async c => {
     const limit = Number(c.req.query('limit') ?? PAGE); if (!Number.isInteger(limit) || limit < 1) return refuse(c, { error: 'invalid', message: '글을 몇 개씩 볼지 알 수 없어요.' });
@@ -50,6 +51,12 @@ export function api({ db, config }: Parts) {
     const no = await mayWrite(c, config); if (no) return refuse(c, no);
     const wrong = wrongWith(line.text, line.form); if (wrong) return refuse(c, { error: 'text', message: wrong.message, marks: wrong.marks });
     const added = await lines.add(line, device); return c.json(added.line, added.fresh ? 201 : 200);
+  });
+
+  // a full one has many hundred lines
+  app.get('/screens/:screen', compress(), async c => {
+    const screen = Number(c.req.param('screen')); if (!Number.isInteger(screen) || screen < 1 || screen > await lines.screens()) return refuse(c, { error: 'missing', message: '그런 병풍은 아직 없어요.' });
+    return c.json<ScreenLines>({ screen, lines: await lines.screen(screen) });
   });
 
   app.route('/admin', admin(config, lines));

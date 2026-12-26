@@ -15,7 +15,7 @@ const ease = (t: number) => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Space at the top and bottom of the screen that belongs to the title and the buttons, in CSS pixels. Same sizes as in style.css. */
-const insets = (width: number, height: number, more: number) => width < 840 && height > 480 ? { top: 92 + more, bottom: 126 } : { top: 26, bottom: 78 };
+const insets = (width: number, height: number, more: number, foot: number) => width < 840 && height > 480 ? { top: 92 + more, bottom: 126 + foot } : { top: 26, bottom: 78 };
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Three distances: reading notes, one panel, the whole folding screen. Zooming between them is continuous. */
@@ -26,8 +26,8 @@ export class Camera {
   private flight?: { from: View; to: View; start: number; ms: number; slow: boolean };
   private glide = { x: 0, y: 0 };               // units per ms, after letting go
 
-  /** `start` in wall coordinates; width and height of the canvas in CSS pixels; `below`: how much of an upright phone something under the title takes away */
-  constructor(public screen: Arrangement, start: { x: number; y: number }, public width: number, public height: number, public below = 0) {
+  /** `start` in wall coordinates; width and height of the canvas in CSS pixels; `below`: how much of an upright phone something under the title takes away; `foot`: how much more than usual the buttons take */
+  constructor(public screen: Arrangement, start: { x: number; y: number }, public width: number, public height: number, public below = 0, public foot = 0) {
     this.view = { ...start, h: 1 };
     this.view = this.limit({ ...start, h: this.nearHeight });
   }
@@ -52,13 +52,13 @@ export class Camera {
   get panel() { return nearestPanel(this.screen, { x: this.view.x, y: this.view.y + this.shift(this.view.h) }); }
 
   private fitting(w: number, h: number, room: number) {
-    const i = insets(this.width, this.height, this.below);
+    const i = insets(this.width, this.height, this.below, this.foot);
     return Math.max(h * room * this.height / Math.max(120, this.height - i.top - i.bottom), w * room * this.height / this.width);
   }
   private farAt(h: number) { return clamp(Math.log(h / this.nearHeight) / Math.log(this.panelHeight / this.nearHeight), 0, 1); }
   private wideAt(h: number) { return clamp(Math.log(h / this.panelHeight) / Math.log(this.fitHeight / this.panelHeight), 0, 1); }
   /** how far the middle of the free space lies above the middle of the canvas, in units */
-  private shift(h: number) { const i = insets(this.width, this.height, this.below); return (i.bottom - i.top) / 2 * h / this.height * smooth(this.farAt(h)); }
+  private shift(h: number) { const i = insets(this.width, this.height, this.below, this.foot); return (i.bottom - i.top) / 2 * h / this.height * smooth(this.farAt(h)); }
 
   /** The view of one panel, filling the free space. */
   panelView(i: number): View {
@@ -68,10 +68,10 @@ export class Camera {
   wholeView(): View { const a = this.screen.whole, h = this.fitHeight; return { x: a.x + a.w / 2, y: a.y + a.h / 2 - this.shift(h), h }; }
 
   /** Turning a phone may rearrange the panels: one stays in front of the same spot of the same panel. */
-  resize(width: number, height: number, screen = this.screen) {
+  resize(width: number, height: number, screen = this.screen, below = this.below, foot = this.foot) {
     const at = this.wide > 0.98 ? 'whole' : this.far > 0.98 ? 'panel' : 'near', i = this.panel, px = this.pxPerUnit;
     const from = this.screen.panels[i], to = screen.panels[i];
-    this.stop(); this.width = width; this.height = height; this.screen = screen;
+    this.stop(); Object.assign(this, { width, height, screen, below, foot });
     this.view = at === 'whole' ? this.wholeView() : at === 'panel' ? this.panelView(i)
       : this.limit({ x: this.view.x - from.x + to.x, y: this.view.y - from.y + to.y, h: height / px });
   }

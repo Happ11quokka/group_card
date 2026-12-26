@@ -1,5 +1,5 @@
 // The only way from the pages to the server, and what this browser remembers about its own public lines.
-import type { AdminLine, AdminPage, Failure, NewLine, OwnLine, Page, PublicLine, Query, Reason, State, Status } from './api';
+import type { AdminLine, AdminPage, Failure, NewLine, OwnLine, Page, PublicLine, Query, Reason, ScreenLines, State, Status } from './api';
 
 export class Refused extends Error {
   constructor(readonly failure: Failure, readonly status: number) { super(failure.message); }
@@ -61,11 +61,13 @@ export const own = (): Own[] => read().own;
 export const saidMetoo = (id: string) => read().metoo.includes(id);
 
 export const getState = () => ask<State>('state');
-export const getScreen = (screen: number) => ask<{ screen: number; lines: PublicLine[] }>(`screens/${screen}`);
+export const getScreen = (screen: number) => ask<ScreenLines>(`screens/${screen}`);
 export function getLines(query: Query = {}) {
   const p = new URLSearchParams(); for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== '') p.set(k, String(v));
   return ask<Page>(`lines?${p}`);
 }
+/** any line that everybody can read */
+export const getLine = (id: string) => ask<PublicLine>(`lines/${id}`);
 export const getOwn = (o: Own) => ask<OwnLine>(`lines/${o.id}`, { headers: { 'X-Line-Key': o.key } });
 
 /** `kept` false: this browser cannot remember that the line is its own */

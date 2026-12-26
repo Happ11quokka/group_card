@@ -29,14 +29,15 @@ export interface Arrangement {
   scrolls: Area[];
 }
 
-/** One row on wide screens, two rows of three on upright ones. */
-export function arrange(count: number, upright: boolean): Arrangement {
+/** One row on wide screens, two rows of three on upright ones. Without `scrolls` the pictures get their room. */
+export function arrange(count: number, upright: boolean, scrolls = true): Arrangement {
   const columns = upright ? Math.ceil(count / 2) : count, rows = Math.ceil(count / columns);
   const w = columns * PITCH, h = rows * TALL + (rows - 1) * ROW_GAP;
   const panels = Array.from({ length: count }, (_, i) => ({
     x: (i % columns) * PITCH + BORDER, y: h - TALL - Math.floor(i / columns) * (TALL + ROW_GAP) + BORDER,
   }));
   const wall: Area = { x: 0, y: 0, w, h }, folded = w * SQUEEZE, left = (w - folded) / 2, right = left + folded;
+  if (!scrolls) return { columns, panels, wall, whole: { x: left - (upright ? 0.5 : 1.5), y: -ROW_GAP, w: folded + (upright ? 1 : 3), h: h + ROW_GAP + 0.6 }, scrolls: [] };
   if (upright) {
     // the scrolls hang side by side under the second row
     const strip = 9.6, gap = 0.9, sw = (folded - 3 * gap) / 4;

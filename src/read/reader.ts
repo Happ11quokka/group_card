@@ -15,6 +15,8 @@ export interface Paper {
   name: string; text: string;
   /** its place on the wall */
   panel: number; x: number; y: number; rot: number; w: number; h: number;
+  /** width : height in the hand, if it is another paper there than on the wall */
+  shape?: number;
   color: Rgb; dark: boolean;
   /** cell of public/art/sheets.webp; -1 = no sheet, `write` brings everything */
   sheet: number;
@@ -81,7 +83,7 @@ export class Reader {
   /** the free space above the buttons */
   private room = { w: 1, h: 1, x: 0, y: 0 };
 
-  constructor(private scene: Scene) {
+  constructor(private scene: Pick<Scene, 'app' | 'stage' | 'camera' | 'wall' | 'calm' | 'changed'>) {
     const { app } = scene, { box, shade } = this;
     shade.className = 'hand-shade'; box.className = 'hand'; box.hidden = true; box.innerHTML = HTML;
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-describedby', 'hand-text');
@@ -144,7 +146,7 @@ export class Reader {
 
   /** As large as there is room for. Very long papers are held a little shorter, or their words would stay small. */
   private fit(held: Held) {
-    const { w, h } = held.paper, shape = Math.min(1.7, Math.max(0.66, w / h));
+    const { w, h, shape: other = w / h } = held.paper, shape = Math.min(1.7, Math.max(0.66, other));
     const foot = el(this.box, '.hand-foot').offsetHeight, high = innerHeight - foot, low = innerHeight < 520;
     const room = this.room = { w: Math.min(innerWidth - 40, 440), h: Math.min(high - (low ? 28 : 90), 430), x: innerWidth / 2, y: high / 2 + (low ? 0 : 8) };
     held.w = Math.round(Math.min(room.w, room.h * shape)); held.h = Math.round(held.w / shape);
