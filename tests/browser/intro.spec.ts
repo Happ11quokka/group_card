@@ -25,6 +25,11 @@ test('without the film the doors open by themselves', async ({ page }) => {
   await expect(opening(page)).toHaveCount(0, { timeout: 12_000 }); await expect(write(page)).toBeVisible();
 });
 
+test('a browser that never answers whether it plays the film holds nobody up', async ({ page }) => {
+  await page.addInitScript(() => { HTMLMediaElement.prototype.play = () => new Promise(() => {}); });
+  await page.goto('/'); await expect(opening(page)).toBeVisible(); await expect(opening(page)).toHaveCount(0, { timeout: 12_000 }); await expect(write(page)).toBeVisible();
+});
+
 test('it can be skipped at any time, with the button, a touch or a key', async ({ page }) => {
   for (const skip of [() => button(page, '건너뛰기').click(), () => page.mouse.click(200, 420), () => page.keyboard.press('Escape')]) {
     await page.goto('/'); await page.evaluate(() => localStorage.clear()); await page.reload();

@@ -24,6 +24,8 @@ const FILMS = { wide: { x: 0, y: 0, w: 2560, h: 1440 }, tall: { x: 840, y: 47.8,
 const TIME = { open: 600, swing: 2100, walk: 1500, through: 2300, clear: 2200, late: 900, brief: 260 };
 /** the film may keep the closed doors waiting this long */
 const CURTAIN = 900;
+/** whatever happens, the wall is free this long after it is up */
+const LONGEST = 8000;
 /** The leaves are hinged at the outer edge and swing outwards, away from the room, as yeodaji doors of a hanok do; almost all the way round; in the film not quite as far. */
 const WIDE_OPEN = 118, FILM_OPEN = 82;
 /** the pictures may be this late, no more */
@@ -39,11 +41,12 @@ export class Intro {
   private opened = false; private late = 0;
 
   /** `arrive`: the wall can be seen through the light from now on and has `ms` until it stands there alone */
-  constructor(private app: HTMLElement, private arrive: (ms: number) => void) {}
+  constructor(private app: HTMLElement, private arrive: (ms: number) => void) {
+    let begin = () => {}; this.begun = new Promise(done => { begin = done; }); this.begin = begin;
+  }
 
   /** The doors are moving, or there is no opening. Until then heavy work should wait a moment: on a phone it would keep the film from starting. */
-  readonly begun = new Promise<void>(done => { this.begin = done; });
-  private begin!: () => void;
+  readonly begun: Promise<void>; private begin: () => void;
 
   /** Shows the opening, unless there is a reason not to. */
   async play() { if (!await this.prepare()) this.begin(); }
@@ -72,7 +75,10 @@ export class Intro {
   }
 
   /** The wall is up. From now on the opening may let it be seen. */
-  ready() { this.wall = true; if (this.opened) this.clear(performance.now() > this.late ? TIME.late : TIME.clear); }
+  ready() {
+    this.wall = true; this.timers.push(window.setTimeout(() => this.skip(), LONGEST));
+    if (this.opened) this.clear(performance.now() > this.late ? TIME.late : TIME.clear);
+  }
 
   private show(shape: keyof typeof ROOMS, src: Record<'room' | 'light' | 'left' | 'right', string>, coming: Promise<HTMLVideoElement>) {
     const box = this.box = document.createElement('section'), room = ROOMS[shape];
@@ -100,11 +106,13 @@ export class Intro {
     remember(); this.app.classList.add('arriving'); this.stage.inert = true; this.app.append(box);
     this.undo = () => { removeEventListener('resize', place); removeEventListener('keydown', key); };
     // the closed doors are there; the film has a moment to take over from them
-    const late = new Promise<undefined>(done => setTimeout(done, CURTAIN));
-    void Promise.race([coming.catch(() => undefined), late]).then(async film => {
+    const patience = () => new Promise<undefined>(done => setTimeout(done, CURTAIN));
+    void Promise.race([coming.catch(() => undefined), patience()]).then(async film => {
       if (film && this.box === box) {
         this.reel = film; this.fit(); all('.intro-eye').after(film);
-        try { await film.play(); } catch { film.remove(); film = undefined; }
+        // refused, or no answer at all: some browsers leave the question open
+        const plays = await Promise.race([film.play().then(() => true, () => false), patience()]);
+        if (!plays) { film.pause(); film.remove(); film = undefined; }
       }
       if (this.box === box) this.open(film);
       this.begin();
