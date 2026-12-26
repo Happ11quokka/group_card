@@ -1,6 +1,6 @@
 // The easy page: write one line, see what became of it, and read what everybody can read. No 3D here.
-import type { OwnLine, PublicLine } from '../shared/api';
-import { getLines, getOwn, own, Refused } from '../shared/client';
+import { CLOSED, type OwnLine, type PublicLine } from '../shared/api';
+import { getLines, getOwn, getState, own, Refused } from '../shared/client';
 import { card } from './card';
 import { Form } from './form';
 import { List } from './list';
@@ -31,4 +31,7 @@ const list = new List<PublicLine>(el('lines'), el<HTMLButtonElement>('lines-more
 }, line => card(line), e => { note.textContent = e instanceof Refused ? e.message : '글을 불러오지 못했어요.'; retry.hidden = false; });
 retry.onclick = () => void list.begin();
 
-void showMine(); void list.begin();
+/** Said before anybody has written for nothing. Without an answer the server says it when the line is sent. */
+async function showClosed() { const { closed } = await getState().catch(e => { if (e instanceof Refused) return { closed: undefined }; throw e; }); if (closed) el('closed').textContent = CLOSED[closed]; }
+
+void showClosed(); void showMine(); void list.begin();

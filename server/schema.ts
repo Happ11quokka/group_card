@@ -21,4 +21,7 @@ export const STEPS: string[] = [
   );
   create index lines_newest on lines (status, at desc, id desc);
   create index lines_answers on lines (reply_to);`,
+  // What the admin has set while the server runs (server/writing.ts), and the way to find the same words from the same device.
+  `create table settings (name text primary key, value jsonb not null);
+  create index lines_by_device on lines (device_hash);`,
 ];

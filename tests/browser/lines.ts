@@ -1,12 +1,15 @@
 // Lines for tests that are about something else than writing or approving them: straight to the server, as a page would send them.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { APIRequestContext } from '@playwright/test';
 import type { NewLine, OwnLine } from '../../src/shared/api';
 import { ADMIN_PASSWORD } from './server';
 import { expect } from './test';
 
+/** An address as the proxy in front of the public server would name it, another one for every line: the server takes only so many from one. */
+export const somewhere = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}`;
+
 /** What the server says to a line; anything may be sent instead of what belongs there. */
-export const send = (request: APIRequestContext, line: Partial<Record<keyof NewLine, unknown>> & Record<string, unknown>, headers: Record<string, string> = { 'X-Device': randomUUID() }) =>
+export const send = (request: APIRequestContext, line: Partial<Record<keyof NewLine, unknown>> & Record<string, unknown>, headers: Record<string, string> = { 'X-Device': randomUUID(), 'X-Real-IP': somewhere() }) =>
   request.post('/api/lines', { headers, data: { paper: 'yellow', form: 'memo', stickers: [], key: randomUUID(), ...line } });
 
 export async function write(request: APIRequestContext, text: string, more: Partial<NewLine> = {}): Promise<OwnLine & { key: string }> {

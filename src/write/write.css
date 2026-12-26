@@ -41,3 +41,6 @@ fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; } legend { pad
 .sheet .card .about { display: flex; flex-wrap: wrap; gap: .25rem .625rem; margin-top: .375rem; font-size: 1.0625rem; color: #5b5055; }
 .mind { color: var(--brick); }
 .status { color: #1c5c40; } .status[data-status=waiting] { color: #7a4a00; } .status[data-status=hidden] { color: var(--brick); }
+
+.sheet .closed { margin-top: 0; } .sheet .closed:not(:empty) { margin-top: 1rem; padding: .75rem 1rem; background: #fffaf0; box-shadow: 0 0 0 2px var(--brick) inset; }
+.sheet .guide { margin-top: .25rem; } .guide a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-size: 1.0625rem; text-underline-offset: 4px; }

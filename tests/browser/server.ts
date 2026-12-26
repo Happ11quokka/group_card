@@ -10,7 +10,7 @@ import pg from 'pg';
 export const ADMIN_PASSWORD = 'only for the tests';
 /** Settings as in docs/phase2.md. An empty one counts as not there, so that nothing set on this machine reaches a test. */
 export type Settings = Record<string, string>;
-export const TRYING: Settings = { NODE_ENV: 'test', HOST: '127.0.0.1', DATABASE_URL: '', DATABASE_FOLDER: '', SECRET: '', ADMIN_PASSWORD, OPEN_FROM: '', OPEN_UNTIL: '2999-01-01T00:00:00+09:00' };
+export const TRYING: Settings = { NODE_ENV: 'test', HOST: '127.0.0.1', DATABASE_URL: '', DATABASE_FOLDER: '', SECRET: '', ADMIN_PASSWORD, OPEN_FROM: '', OPEN_UNTIL: '2999-01-01T00:00:00+09:00', CONTACT: 'maker@example.org', STORED_IN: '시험용 컴퓨터', ADDRESS_HEADER: 'X-Real-IP', RAILWAY_PROJECT_ID: '' };
 
 /** Runs until it listens, or until it has ended by itself. */
 export function run(settings: Settings) {

@@ -1,19 +1,28 @@
 // The one place that is asked right before a new line is taken, after it has a sound shape and before its words are looked at. Whatever
-// has to be true of the moment or of the person goes in here. Today anybody may write while the season lasts. An agency that takes this
-// over puts its identity check here (본인확인, 정보통신망법 제44조의5): the request has the cookies and headers it needs for that.
+// has to be true of the moment or of the person goes in here. Today anybody may write while lines are taken, only not too much at once.
+// An agency that takes this over puts its identity check here (본인확인, 정보통신망법 제44조의5): the request has the cookies and headers it
+// needs for that.
 import type { Context } from 'hono';
-import type { Failure, State } from '../src/shared/api';
-import type { Config, Season } from './config';
+import { CLOSED, type Failure, type NewLine } from '../src/shared/api';
+import type { Config } from './config';
+import { type Counts, later, placeOf, type Use } from './counts';
+import { slowDown } from './refuse';
+import type { Writing } from './writing';
 
-/** Whether lines are taken now. */
-export function season({ from, until }: Season, now = Date.now()): Pick<State, 'open' | 'closed'> {
-  const closed = from !== undefined && now < from ? 'before' : now >= until ? 'after' : undefined; return { open: !closed, closed };
-}
+const MINUTES = 6e4, DAY = 864e5;
+/**
+ * Whoever wants to can have a new device number for every line, so the address is what holds a flood back. But a school, an office or
+ * thousands of phones of one provider share a single address: there is room for a class of 40 where everybody writes three lines at once.
+ */
+const uses = (line: NewLine, device: string, place: string): (Use & { say: (wait: string) => string })[] => [
+  { what: 'line from a device', who: device, most: 10, within: 10 * MINUTES, say: w => `짧은 시간에 글을 많이 붙였어요. ${w} 뒤에 다시 쓸 수 있어요.` },
+  ...[{ what: 'line from a place', most: 150, within: 10 * MINUTES }, { what: 'line from a place in a day', most: 1500, within: DAY }]
+    .map(u => ({ ...u, who: place, say: (w: string) => `같은 인터넷을 쓰는 곳에서 글이 한꺼번에 많이 왔어요. ${w} 뒤에 다시 쓸 수 있어요.` })),
+  { what: 'same words from a place', who: `${place}\n${line.text.normalize('NFKC').toLowerCase().replace(/[\p{C}\p{P}\p{Z}]/gu, '')}`, most: 20, within: DAY, say: () => '똑같은 글이 여러 번 왔어요. 조금 다르게 적어 주세요.' },
+];
 
-const CLOSED = { before: '아직 글을 받기 전이에요. 조금 뒤에 다시 와 주세요.', after: '글 받는 기간이 끝났어요. 붙어 있는 글은 계속 읽을 수 있어요.' };
-
-/** undefined: go on */
-export async function mayWrite(_: Context, config: Config): Promise<Failure | undefined> {
-  const { closed } = season(config.season); if (closed) return { error: 'closed', message: CLOSED[closed] };
-  return undefined;
+/** A `Failure`, or go on; `undo` when no line came of it, so that whoever mends a word is not counted twice. */
+export async function mayWrite(c: Context, line: NewLine, device: string, { config, counts, writing }: { config: Config; counts: Counts; writing: Writing }): Promise<Failure | { undo: () => void }> {
+  const { closed } = await writing.now(); if (closed) return { error: 'closed', message: CLOSED[closed] };
+  const taken = counts.take(uses(line, device, placeOf(c, config.addressHeader))); return taken.over ? slowDown(taken.over.say(later(taken.wait)), taken.wait) : taken;
 }

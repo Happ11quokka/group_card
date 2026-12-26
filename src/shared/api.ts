@@ -20,15 +20,24 @@ export interface PublicLine {
 /** The writer's own view of a line. */
 export interface OwnLine extends PublicLine { status: Status }
 
+/** paused: by the admin, or because something the page about personal data has to say is not set */
+export type Closed = 'before' | 'after' | 'paused';
+/** Why nobody can write now; reading always goes on. */
+export const CLOSED: Record<Closed, string> = {
+  before: '아직 글을 받기 전이에요. 조금 뒤에 다시 와 주세요.', after: '글 받는 기간이 끝났어요. 붙어 있는 글은 계속 읽을 수 있어요.', paused: '지금은 글 받기를 잠시 멈췄어요. 붙어 있는 글은 계속 읽을 수 있어요.',
+};
+
 export interface State {
   /** new lines are taken right now */
   open: boolean;
   /** why not, when `open` is false */
-  closed?: 'before' | 'after';
+  closed?: Closed;
   /** ms; without `from` it began with the server */
   from?: number; until: number;
   /** how many lines everybody can read */
   lines: number;
+  /** what only the server knows for /privacy/: the mail address of the maker, and where the lines are kept */
+  contact?: string; storedIn?: string;
 }
 
 export interface NewLine {
@@ -50,11 +59,13 @@ export type Reason = typeof REASONS[number];
 
 export type Problem = 'text' | 'closed' | 'too-many' | 'missing' | 'not-allowed' | 'invalid' | 'server';
 /** `message` is plain Korean and can be shown as it is. `marks` are string indexes in the text that was sent. */
-export interface Failure { error: Problem; message: string; marks?: { from: number; to: number }[] }
+export interface Failure { error: Problem; message: string; marks?: { from: number; to: number }[]; /** with `too-many`: seconds until there is room again */ wait?: number }
 
 export interface AdminLine extends OwnLine { reports: { reason: Reason; at: number }[] }
 /** newest first, as in `Page`; `waiting`: how many are not looked at yet, whichever list this is */
 export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number }
+/** `paused`: the switch, also when lines are not taken for another reason. `why`: what is missing before they can be, in plain Korean */
+export interface AdminState extends State { paused: boolean; why?: string }
 
 /*
   There:
@@ -67,16 +78,17 @@ export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number 
   POST   /api/admin/logout                                  204
   GET    /api/admin/lines?status&before                     AdminPage, the waiting ones without `status`
   POST   /api/admin/lines/:id      { status: 'shown' | 'hidden' }   AdminLine
+  GET    /api/admin/writing                                 AdminState
+  POST   /api/admin/writing        { on?: boolean, lastDay?: '2027-02-07' }   AdminState, at once; `closed` while `why` stands in the way
   Below /api/admin `not-allowed` means: sign in (again), and `closed`: this server has no password for the admin.
 
-  Agreed, comes with its ticket. State grows along: `screens` and `perScreen` (#21), `metoo` (#23), `closed: 'paused'` and `contact` (#24).
+  Agreed, comes with its ticket. State grows along: `screens` and `perScreen` (#21), `metoo` (#23).
   GET    /api/lines?q&mind                                  Page                                                  #22
   DELETE /api/lines/:id            X-Line-Key               204                                                   #22
   GET    /api/screens/:screen                               { screen, lines: PublicLine[] }, the shown lines       #21
   PUT    /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
   DELETE /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
   POST   /api/lines/:id/report     { reason }  X-Device     204                                                   #23
-  POST   /api/admin/writing        { on: boolean }          State                                                 #24
 
   Everything that goes wrong answers with a Failure and a fitting status code (server/refuse.ts).
 */
