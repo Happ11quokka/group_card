@@ -10,8 +10,8 @@ export interface PublicLine {
   id: string; text: string; mind?: Mind; paper: PaperKey; form: PublicForm; stickers: Sticker[];
   /** the line this one goes on from, if that one is still shown */
   replyTo?: string;
-  /** which folding screen, from 1, and which place on it: an index into src/data/slots.json */
-  screen: number; slot: number;
+  /** which folding screen, from 1, and which place on it: an index into src/data/slots.json. Every line has both from #21 on */
+  screen?: number; slot?: number;
   /** how many devices said "나도요" */
   metoo: number;
   /** ms */
@@ -27,6 +27,8 @@ export interface State {
   closed?: 'before' | 'after';
   /** ms; without `from` it began with the server */
   from?: number; until: number;
+  /** how many lines everybody can read */
+  lines: number;
 }
 
 export interface NewLine {
@@ -51,27 +53,30 @@ export type Problem = 'text' | 'closed' | 'too-many' | 'missing' | 'not-allowed'
 export interface Failure { error: Problem; message: string; marks?: { from: number; to: number }[] }
 
 export interface AdminLine extends OwnLine { reports: { reason: Reason; at: number }[] }
+/** newest first, as in `Page`; `waiting`: how many are not looked at yet, whichever list this is */
+export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number }
 
 /*
   There:
   GET    /api/health                                        { ok: true }, or 500 without the database
   GET    /api/state                                         State
+  POST   /api/lines                NewLine  X-Device        201 OwnLine, 200 when the key was there already
+  GET    /api/lines?before&limit                            Page
+  GET    /api/lines/:id            [X-Line-Key]             PublicLine, or OwnLine with the key
+  POST   /api/admin/login          { password }             204, cookie: HttpOnly, SameSite=Strict, Path=/api/admin, Secure in public
+  POST   /api/admin/logout                                  204
+  GET    /api/admin/lines?status&before                     AdminPage, the waiting ones without `status`
+  POST   /api/admin/lines/:id      { status: 'shown' | 'hidden' }   AdminLine
+  Below /api/admin `not-allowed` means: sign in (again), and `closed`: this server has no password for the admin.
 
-  Agreed, comes with its ticket. State grows along: `lines` (shown ones, #19), `screens` and `perScreen` (#21), `metoo` (#23),
-  `closed: 'paused'` and `contact` (#24).
-  POST   /api/lines                NewLine  X-Device        201 OwnLine, 200 when the key was there already        #19
-  GET    /api/lines?q&mind&before&limit                     Page                                                  #19, q and mind #22
-  GET    /api/lines/:id            [X-Line-Key]             PublicLine, or OwnLine with the key                    #19
+  Agreed, comes with its ticket. State grows along: `screens` and `perScreen` (#21), `metoo` (#23), `closed: 'paused'` and `contact` (#24).
+  GET    /api/lines?q&mind                                  Page                                                  #22
   DELETE /api/lines/:id            X-Line-Key               204                                                   #22
   GET    /api/screens/:screen                               { screen, lines: PublicLine[] }, the shown lines       #21
   PUT    /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
   DELETE /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
   POST   /api/lines/:id/report     { reason }  X-Device     204                                                   #23
-  POST   /api/admin/login          { password }             204, cookie: HttpOnly, SameSite=Strict, Path=/api/admin, Secure in public   #19
-  POST   /api/admin/logout                                  204                                                   #19
-  GET    /api/admin/lines?status&before                     { lines: AdminLine[]; next?; waiting: number }        #19
-  POST   /api/admin/lines/:id      { status: 'shown' | 'hidden' }   AdminLine                                     #19
   POST   /api/admin/writing        { on: boolean }          State                                                 #24
 
-  Everything that goes wrong answers with a Failure and a fitting status code (`refuse` in server/app.ts).
+  Everything that goes wrong answers with a Failure and a fitting status code (server/refuse.ts).
 */

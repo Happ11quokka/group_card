@@ -11,7 +11,12 @@ async function start() {
   const http = serve({ fetch: server({ db, config }, fileURLToPath(new URL('../dist', import.meta.url))).fetch, port: config.port, hostname: config.host }, at => console.log(`listening on port ${at.port}`));
   // a new deployment takes over: answer what has begun, then go
   let going = false;
-  const stop = () => { if (going) return; going = true; setTimeout(() => process.exit(1), 8000).unref(); http.close(() => void db.close().finally(() => process.exit(0))); };
+  const stop = () => {
+    if (going) return; going = true; setTimeout(() => process.exit(1), 8000).unref();
+    http.close(() => void db.close().finally(() => process.exit(0)));
+    // browsers open connections in advance and leave them unused; nobody has to wait for those
+    setTimeout(() => { if ('closeAllConnections' in http) http.closeAllConnections(); }, 2000).unref();
+  };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
 start().catch((e: Error) => { console.error(e.message); process.exit(1); });
