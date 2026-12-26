@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { colorGap, contrast, mirror, readPng, relief, shrink, similarity, type Box, type Picture } from './pixels';
 
 /**
- * PROVISIONAL. The creator has to approve the zoomed-out view in person (last criterion of ticket #2);
- * then this becomes the measured value of the approved picture, minus a small margin.
+ * The zoomed-out view was accepted on 2026-12-26 with a measured similarity of 0.97 on both screen sizes.
+ * This is that value minus a small margin.
  */
-const SIMILARITY_AT_PANEL_DISTANCE = 0.9;
+const SIMILARITY_AT_PANEL_DISTANCE = 0.94;
 
 const picture = (page: Page) => page.getByRole('img', { name: /까치.*호랑이/ });
 const status = (page: Page) => page.getByRole('status');
