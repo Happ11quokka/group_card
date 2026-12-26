@@ -10,9 +10,10 @@
 #slip::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: linear-gradient(#c8321f 0 20%, #f0b429 0 40%, #1f4fa3 0 60%, #2c7a56 0 80%, #ef8fa5 0); }
 #slip h1 { font-size: 1.375rem; letter-spacing: -.02em; }
 #slip p { font-size: 1.0625rem; } #slip p:empty { display: none; }
-#slip .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; } #slip .head a { pointer-events: auto; }
+#slip .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; } #slip .head a { pointer-events: auto; } #slip .head span { white-space: pre; }
+@media (max-width: 339.9px) { #slip .head { gap: 0 .5rem; } #slip .head span { display: none; } }
 #slip nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; font-size: 1.0625rem; pointer-events: auto; }
-#slip a { display: grid; place-items: center; min-height: 2.75rem; color: var(--brick); text-underline-offset: 4px; }
+#slip a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--brick); text-underline-offset: 4px; }
 :is(#slip, .instead, .foot) a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 /* like the buttons of the demo, but all in one place */
