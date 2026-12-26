@@ -18,7 +18,7 @@
 .answering-slip .skin { z-index: -1; inset: 0; background: url('/art/wall.webp') center / 300px var(--paper); background-blend-mode: multiply; -webkit-mask: none; mask: none; clip-path: polygon(0 3%, 34% 0, 71% 2%, 100% 0, 99.5% 52%, 100% 98%, 60% 100%, 28% 98%, .4% 100%, .8% 47%); }
 .answering-slip b { color: #b8231a; font-size: 1.0625rem; } .answering-slip.dark b { color: #ffb9a8; }
 .answering-slip p { font: 400 min(1.25rem, 26px)/1.04 'Nanum Pen Script', 'Gowun Batang', serif; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; }
-.answering button { flex: none; min-height: 44px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 1.0625rem; line-height: 1.2; color: #5c2016; text-decoration: underline 1px; text-underline-offset: 4px; cursor: pointer; }
+.answering button { flex: none; min-height: 44px; padding: 0 12px; border: 0; background: #fbf3e4c7; font: inherit; font-size: 1.0625rem; line-height: 1.2; color: #5c2016; text-decoration: underline 1px; text-underline-offset: 4px; cursor: pointer; }
 .answering svg { position: absolute; left: 0; top: 0; z-index: 3; overflow: visible; width: 1px; height: 1px; pointer-events: none; fill: none; stroke-linecap: round; }
 .desk:has(.answering:not([hidden])) { --answer: 70px; } .desk.tight:has(.answering:not([hidden])) { --answer: 56px; }
 @media (max-height: 520px) and (min-width: 600px) {

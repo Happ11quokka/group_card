@@ -85,11 +85,11 @@ test('on small, low and enlarged windows one can write from beginning to end, an
     expect.soft(box.width, where).toBeGreaterThan(100); expect.soft(box.x, where).toBeGreaterThanOrEqual(0); expect.soft(box.x + box.width, where).toBeLessThanOrEqual(width); expect.soft(box.y, where).toBeGreaterThanOrEqual(0); expect.soft(box.y + box.height, where).toBeLessThanOrEqual(height);
     await text(page).fill(TEXT); await text(page).blur();
     // whatever is on the desk can be brought into view, whole
-    const wide = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('.desk :is(button, p, b, small, textarea)')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => e.getBoundingClientRect().right)) - innerWidth); expect.soft(await wide(), where).toBeLessThanOrEqual(0);
+    const wide = () => page.evaluate(() => [...document.querySelectorAll('.desk :is(button, p, b, small, textarea)')].filter(e => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().right > innerWidth).map(e => e.outerHTML.slice(0, 90))); await expect.soft.poll(wide, where).toEqual([]);
     for (const tab of ['도장', '종이', '꾸미기']) {
       await page.locator('.tabs').getByRole('button', { name: tab }).click();
       for (const b of await page.locator('.desk').getByRole('button').all()) if (await b.isVisible()) { await b.scrollIntoViewIfNeeded(); await expect.soft(b, `${where}: ${await b.getAttribute('aria-label') ?? await b.textContent()}`).toBeInViewport({ ratio: 0.95 }); }
-      expect.soft(await wide(), where).toBeLessThanOrEqual(0);
+      await expect.soft.poll(wide, where).toEqual([]);
     }
     await button(page, '붙일 자리 보기').click(); await button(page, /^제안/).click(); await button(page, '여기에 붙이기').click(); await expect(button(page, '그림 모두 보기')).toBeInViewport({ ratio: 1 }); await expect(button(page, '닫기')).toBeInViewport({ ratio: 1 });
     await page.evaluate(() => localStorage.removeItem('saehae-hanjul:lines'));
