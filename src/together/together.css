@@ -21,7 +21,7 @@
 .foot .walk { flex-wrap: wrap; justify-content: center; height: auto; min-height: 3rem; font-size: 1.0625rem; }
 .foot .walk button { min-width: 3rem; min-height: 3rem; height: auto; } .foot .walk span { min-width: 7em; } .foot .walk #whole { padding: 0 1rem; }
 .foot .tools { flex-wrap: wrap; justify-content: flex-end; align-items: stretch; gap: 8px; }
-.foot .tools :is(button, a) { display: grid; place-items: center; width: auto; height: auto; min-width: 3rem; min-height: 3.25rem; margin: 0; padding: .25rem 1rem; font-size: 1.0625rem; line-height: 1.2; }
+.foot .tools :is(button, a) { white-space: nowrap; display: grid; place-items: center; width: auto; height: auto; min-width: 3rem; min-height: 3.25rem; margin: 0; padding: .25rem 1rem; font-size: 1.0625rem; line-height: 1.2; }
 .foot .tools :is(#in, #out) { padding: 0; font-size: 1.5rem; }
 .foot .tools #write { flex: 1 0 auto; padding-inline: 1.75rem; background: var(--brick); color: #fff6e6; font-size: 1.3125rem; text-decoration: none; box-shadow: 0 2px 3px #3a241840, 0 6px 14px #3a24183d; }
 .foot .tools #write:hover { filter: brightness(1.06); }
@@ -35,6 +35,13 @@
 }
 @media (max-width: 339.9px) { .foot .tools :is(#in, #out) { display: none; }     /* two fingers and the button beside them do the same */
   .foot .walk button, .foot .walk #whole { min-width: 2.75rem; padding-inline: .5rem; } .foot .walk span { min-width: 0; } }
+/* very large letters on a small window: title, buttons and pictures come first, all that is only nice to know goes */
+.tight :is(.slip p, .tip, .walk span, .panels span, #in, #out) { display: none !important; }
+.tight .slip { padding: .25rem .75rem .25rem 22px; } .tight .slip h1 { font-size: 1rem; } .tight .slip nav { font-size: .875rem; }
+.tight .foot .tools :is(#write, #toggle) { font-size: 1rem; } .tight .foot .walk :is(button, #whole) { min-width: 44px; padding-inline: .25rem; font-size: 1rem; }
+.tight .foot :is(.walk, .walk button, .tools a, .tools button) { min-height: 56px; }
+.tight:has(#walk:not([hidden])) .slip { visibility: hidden; }
+@media (max-height: 480px) { .slip { padding-block: .125rem; } .slip h1 { font-size: 1.1875rem; } .slip p { display: none; } }
 #app[aria-busy='true'] .foot, .no3d :is(.slip, .foot, .skip) { visibility: hidden; }
 .reading :is(.slip, .foot) { visibility: hidden; }
 .panels span { font-size: 1.0625rem; }

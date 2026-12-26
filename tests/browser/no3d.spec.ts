@@ -18,3 +18,8 @@ test('the demo still says that it is one and leads to the real thing', async ({ 
   await page.goto('/demo/'); const heading = page.getByRole('heading', { name: '이 기기에서는 3D 벽을 볼 수 없어요' }), real = page.getByRole('link', { name: '실제로 참여하기' });
   const [a, b] = [(await heading.boundingBox())!, (await real.boundingBox())!]; expect(b.y + b.height).toBeLessThanOrEqual(a.y); await real.click(); await expect(page).toHaveURL('/write/');
 });
+
+test('the public wall leads to the easy page, where everything can be done without 3D', async ({ page }) => {
+  await page.goto('/wall/'); await expect(page.getByRole('heading', { level: 1, name: '이 기기에서는 3D 그림을 볼 수 없어요' })).toBeInViewport(); await expect(page.getByRole('img', { name: /까치.*호랑이/ })).toBeVisible();
+  const way = page.getByRole('link', { name: '쉬운 화면에서 쓰고 읽기' }); await expect(way).toBeInViewport({ ratio: 1 }); expect((await way.boundingBox())!.height).toBeGreaterThanOrEqual(44); await way.click(); await expect(page).toHaveURL('/write/');
+});

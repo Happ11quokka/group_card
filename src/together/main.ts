@@ -45,11 +45,13 @@ async function start() {
 
   const screen = arrange(PANELS.length, upright(), false), wall = new Wall(canvas, art, screen);
   canvas.addEventListener('webglcontextlost', () => showInstead('그림을 그리다 멈췄어요', '기기의 3D 기능이 잠깐 끊겼어요. 다시 열면 대부분 바로 보여요.', true));
+  /** Very large letters on a small window: what is only nice to know goes, so that title and buttons do not meet. */
+  const tighten = () => { const app = $('app'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize); app.classList.remove('tight'); app.classList.toggle('tight', $('slip').offsetHeight + $('write').parentElement!.offsetHeight + rem * 7 > innerHeight * 0.75); };
   /** what the title takes away from the pictures on an upright phone; 92: where they begin otherwise (camera.ts) */
   const below = () => Math.max(0, $('slip').getBoundingClientRect().bottom + 4 - 92);
   /** and the buttons at the foot: with large letters they break into more rows. One more row is for the tip or the way to the other pictures; 126: what the camera keeps free by itself */
-  const foot = () => Math.max(0, $('write').parentElement!.offsetHeight + 0.75 * parseFloat(getComputedStyle(document.documentElement).fontSize) * 5 + 14 - 126);
-  const camera = new Camera(screen, { x: 0, y: 0 }, innerWidth, innerHeight, below(), foot()); camera.flyTo(camera.wholeView(), 0);
+  const foot = () => Math.max(0, $('write').parentElement!.offsetHeight + 3.75 * parseFloat(getComputedStyle(document.documentElement).fontSize) + 14 - 126);
+  tighten(); const camera = new Camera(screen, { x: 0, y: 0 }, innerWidth, innerHeight, below(), foot()); camera.flyTo(camera.wholeView(), 0);
   const texts = new TextLayer({ box: $('texts'), notes: $('notes'), picture: $('picture'), status: $('status'), panels: $('panels') }, PANELS, i => goTo(i), '');
 
   const toggle = $<HTMLButtonElement>('toggle'), zoomIn = $<HTMLButtonElement>('in'), zoomOut = $<HTMLButtonElement>('out'), prev = $('prev'), next = $('next');
@@ -157,6 +159,7 @@ async function start() {
   zoomOut.onclick = () => { const to = camera.step(true); fly(to, to.h > camera.panelHeight * 1.01 ? 1500 : 420); };
   $('skip').onclick = e => { e.preventDefault(); $('write').focus(); };
   const fit = () => {
+    tighten();
     const screen = arrange(PANELS.length, upright(), false);
     camera.resize(innerWidth, innerHeight, screen, below(), foot()); wall.arrange(screen); wall.resize(innerWidth, innerHeight); reader.resized(); changed();
   };

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 
 export interface Picture { width: number; height: number; rgb: Float32Array }
@@ -64,4 +65,26 @@ export function contrast(p: Picture, box: Box): number {
   }
   l.sort((a, b) => a - b);
   return (l[Math.floor(l.length * 0.97)] + 0.05) / (l[Math.floor(l.length * 0.03)] + 0.05);
+}
+
+/** Waits until two frames in a row look the same, then returns the screen in CSS pixels. */
+export async function settledShot(page: Page): Promise<Picture> {
+  let last = await page.screenshot({ scale: 'css' });
+  for (let i = 0; i < 40; i++) {
+    const next = await page.screenshot({ scale: 'css' });
+    if (next.equals(last)) return readPng(next);
+    last = next;
+  }
+  throw new Error('The wall never came to rest');
+}
+
+/** The painting of a panel as a file, w x h large. */
+export async function painting(page: Page, w: number, h: number, key = 'tiger'): Promise<Picture> {
+  const data = await page.evaluate(async ([w, h, key]) => {
+    const img = new Image(); img.src = `/art/panel-${key}.webp`; await img.decode();
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/png').split(',')[1];
+  }, [w, h, key] as const);
+  return readPng(Buffer.from(data, 'base64'));
 }
