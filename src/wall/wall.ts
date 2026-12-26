@@ -96,6 +96,7 @@ export class Wall {
    */
   setPainting(panel: number, t: Texture, crop: [number, number, number, number] = [0, 0, 1, 1]) {
     const u = this.panels[panel].uniforms; u.uPainting.value = t; (u.uCrop.value as Vector4).set(...crop);
+    this.renderer.initTexture(t);                            // now, not in the middle of the first flight past it
   }
 
   /** The same picture as a video, or nothing. It is mixed in with `setAlive`, 0 = still painting, 1 = video. `crop` as above. */
