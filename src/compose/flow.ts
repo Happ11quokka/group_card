@@ -2,6 +2,7 @@
 import './compose.css';
 import { refuse } from '../gate';
 import { newDraft, tidy, type Draft, type Line } from '../line';
+import { panelAt } from '../screen';
 import type { LineStore } from '../store';
 import type { OwnNote } from '../wall/ownNote';
 import { Carry } from './carry';
@@ -48,7 +49,7 @@ export class WritingFlow {
     if (this.stopped()) return;
     const from = this.desk.paper.getBoundingClientRect();
     this.desk.close(); this.scene.stage.inert = false; this.at = Date.now();
-    this.carry.start(this.draft, from, this.mine.taken, seedOf({ at: this.at }));
+    this.carry.start(this.draft, from, i => this.mine.taken(i), seedOf({ at: this.at }));
   }
 
   /** Asks the gate. If it refuses, the paper is back on the desk with the reason. */
@@ -66,6 +67,17 @@ export class WritingFlow {
 
   private end() { this.desk.close(); this.finish(); this.opener.focus({ preventScroll: true }); }
   private finish() { this.mine.asleep = false; this.scene.stage.inert = false; this.scene.app.classList.remove('writing'); this.scene.changed(); }
+
+  /** Another panel's paper is up. */
+  ready() { this.carry.mark(); }
+
+  /** A short touch on the wall. True if it was meant for writing or for an own line. */
+  tapped(at: { x: number; y: number }): boolean {
+    if (!this.mine.asleep) return this.mine.tapped(at);
+    const { camera } = this.scene, i = camera.far > 0.9 ? panelAt(camera.screen, at, camera.view, camera.fold, camera.width, camera.height) : undefined;
+    if (i !== undefined) this.carry.choose(i);
+    return true;
+  }
 
   /** true while something still moves */
   tick(now: number, dt: number): boolean { const a = this.carry.tick(now, dt), b = this.mine.tick(now); return a || b; }

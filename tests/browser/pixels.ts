@@ -24,13 +24,6 @@ export function shrink(p: Picture, box: Box, w: number, h: number): Picture {
   return { width: w, height: h, rgb };
 }
 
-export const mirror = (p: Picture): Picture => {
-  const rgb = new Float32Array(p.rgb.length);
-  for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) for (let k = 0; k < 3; k++)
-    rgb[(y * p.width + x) * 3 + k] = p.rgb[(y * p.width + p.width - 1 - x) * 3 + k];
-  return { ...p, rgb };
-};
-
 /** 1 = the same picture, 0 = nothing in common. Overall brightness and contrast do not matter. */
 export function similarity(a: Picture, b: Picture): number {
   let total = 0;

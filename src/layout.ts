@@ -187,7 +187,9 @@ export function layoutPanel(p: Painting, seed: number): Sheet[] {
     let color: Rgb = [c[0] + light + warm, c[1] + light, c[2] + light - warm];
     const calm = regionColor(p, { x: r.x - 0.6, y: r.y - 0.6, w: r.w + 1.2, h: r.h + 1.2 }).spread < 0.12;
     const pop = random() < 0.2 && calm && s > 0.45 && s < 1.05;
-    if (pop) color = ACCENTS[Math.floor(random() * ACCENTS.length)].map((v, k) => v * 0.86 + c[k] * 0.14) as Rgb;
+    // On dark ground a bright accent could not be made up for by its neighbours, so it takes on more of the ground.
+    const own = 0.14 + Math.max(0, 0.45 - luminance(c)) * 1.45;
+    if (pop) color = ACCENTS[Math.floor(random() * ACCENTS.length)].map((v, k) => v * (1 - own) + c[k] * own) as Rgb;
     const over = small ? 1.16 : 1.11;
     const sheet: Sheet = {
       x: r.x + r.w / 2 + (random() - 0.5) * s * 0.09, y: r.y + r.h / 2 + (random() - 0.5) * s * 0.09,

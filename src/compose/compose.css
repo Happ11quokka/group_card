@@ -79,21 +79,33 @@
   .desk { --p: min(300px, var(--room) - 60px); }
   .cloth { width: min(100%, 820px); grid-template-columns: auto 1fr; column-gap: 26px; align-items: center; }
   .own-paper { grid-row: 1 / span 3; }
+  .carry { width: min(100%, 820px); grid-template-columns: minmax(230px, 4fr) 5fr; column-gap: 18px; padding-top: 8px; align-items: center; }
+  .which { grid-row: 1 / span 2; } .which button { flex-basis: 48px; }
 }
 
 /* ---- carrying */
 .carry, .card { position: fixed; z-index: 4; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 560px); padding: 14px 16px max(16px, env(safe-area-inset-bottom)); display: grid; gap: 12px;
   background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 -8px 30px #2a181059; }
 .carry-words { font-size: 16.5px; line-height: 1.45; text-align: center; }
+/* the six paintings in small */
+.which { display: flex; justify-content: center; }
+.which button { flex: 0 1 60px; height: 78px; border: 0; background: center / auto 60px no-repeat; cursor: pointer; opacity: .62; transition: transform .18s, opacity .18s; }
+.which button:hover { opacity: .9; }
+.which button[aria-pressed='true'] { opacity: 1; transform: translateY(-3px) scale(1.12); filter: drop-shadow(0 2px 3px #2a181080); }
+.which button[aria-disabled='true'] { opacity: .3; cursor: default; }
+.which button:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.carry { gap: 6px; }
 .carry-buttons, .card-buttons { display: flex; gap: 8px; }
 .carry-buttons .main, .card-buttons .main { flex: 1; }
 .carry-buttons .plain { padding: 0 14px; }
 .pin-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; }
 .pin-picture { width: 26px; height: 26px; background: url('/art/pins.webp') 33.333% 0 / 400% 100%; filter: drop-shadow(1px 2px 1px #0006); }
 
+@media (max-width: 380px) { .carry-buttons .plain { padding: 0 10px; } .carry-buttons .main { padding: 0 8px; font-size: 16.5px; } .carry-words { font-size: 15.5px; } }
+
 /* ---- own lines */
-.mine { opacity: 1; list-style: none; padding: 0; }
-.mine li { overflow: visible; }
+.mine { list-style: none; padding: 0; pointer-events: none; }
+.mine li { position: absolute; }
 .mine button { position: absolute; inset: 0; border: 0; background: none; color: transparent; font-size: 1px; }
 .mine button:focus-visible { outline: 4px solid var(--brick); outline-offset: 5px; box-shadow: 0 0 0 5px #fff6e6; }
 .writing .mine { visibility: hidden; }
@@ -102,5 +114,6 @@
 .card-head { font-size: 14.5px; line-height: 1.4; color: #5a3a30; text-align: center; }
 .card-text { font: 400 27px/1.15 'Nanum Pen Script', 'Gowun Batang', serif; text-align: center; overflow-wrap: anywhere; }
 
-:is(.writing, .reading) :is(.tools, .example, .chip) { visibility: hidden; }
-@media (max-width: 700px) { .writing .title { visibility: hidden; } }
+:is(.writing, .reading) :is(.tools, .example, .chip, .walk, .hint) { visibility: hidden; }
+@media (max-width: 839.9px), (max-height: 520px) { .writing .title { visibility: hidden; } }
+@media (max-width: 839.9px) { .reading .example { visibility: visible; } .chip { padding: 0 10px; } }

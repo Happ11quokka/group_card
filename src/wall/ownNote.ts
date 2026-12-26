@@ -16,12 +16,18 @@ export class OwnNote {
   private knobs = { uLift: { value: 1 }, uPinIn: { value: 0 }, uSoak: { value: 0 }, uFade: { value: 1 } };
   private mesh;
 
-  constructor(private wall: Wall, face: Texture, color: Rgb, readonly size: Size, seed: number) {
+  constructor(private wall: Wall, panel: number, face: Texture, color: Rgb, readonly size: Size, seed: number) {
     this.form.set([0, 0.25, OWN_SHEET, seed]);
     const pin = new Float32Array([BRASS, 0, size.h * 0.43, 0.4]);
     this.mesh = paperMesh({ iPlace: this.place, iForm: this.form, iTint: new Float32Array([...color, 0]), iInk: new Float32Array(4), iInkBox: new Float32Array([0, 0, 1, 1]), iPin: pin },
-      1, { ...wall.shared, ...this.knobs, uFace: { value: face } }, true);
-    wall.scene.add(this.mesh);
+      1, { ...wall.panels[panel].uniforms, ...this.knobs, uFace: { value: face } }, true);
+    wall.panels[panel].group.add(this.mesh);
+  }
+
+  /** Over to another panel; x and y count from that one afterwards. */
+  change(panel: number, x: number, y: number) {
+    const { group, uniforms } = this.wall.panels[panel];
+    group.add(this.mesh); Object.assign(this.mesh.material.uniforms, uniforms); Object.assign(this, { x, y }); this.move();
   }
 
   /** 1 = in the hand, 0 = flat on the wall */
@@ -52,7 +58,7 @@ export class OwnNote {
   }
 
   dispose() {
-    this.wall.scene.remove(this.mesh);
+    this.mesh.removeFromParent();
     (this.mesh.material.uniforms.uFace.value as Texture).dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose();
   }
 }
@@ -60,34 +66,34 @@ export class OwnNote {
 /** Shades everything that does not suit the paper, and outlines where it would come to lie. */
 export class Guide {
   private shade; private outline;
-  constructor(wall: Wall) {
+  constructor(private wall: Wall) {
     const make = (w: number, h: number, fragmentShader: string, order: number, more = {}) => {
       const m = new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
         uniforms: { uShow: { value: 0 }, ...more }, vertexShader: guideVertex, fragmentShader, transparent: true, depthTest: false, depthWrite: false,
       }));
-      m.renderOrder = order; m.frustumCulled = false; m.visible = false; wall.scene.add(m); return m;
+      m.renderOrder = order; m.frustumCulled = false; m.visible = false; return m;
     };
     this.shade = make(PANEL.w, PANEL.h, guideFragment, 40, { uMatch: { value: null } });
-    this.shade.position.set(PANEL.w / 2, PANEL.h / 2, 0);
     this.outline = make(1.12, 1.12, outlineFragment, 41);
   }
 
   /** `match` is Places.match. */
-  use(match: Float32Array, width: number, height: number) {
+  use(panel: number, match: Float32Array, width: number, height: number) {
     const px = new Uint8Array(match.length);
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) px[(height - 1 - y) * width + x] = match[y * width + x] * 255;
     (this.shade.material.uniforms.uMatch.value as Texture | null)?.dispose();
     const t = new DataTexture(px, width, height, RedFormat);
     t.colorSpace = NoColorSpace; t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
     this.shade.material.uniforms.uMatch.value = t;
+    this.wall.panels[panel].group.add(this.shade, this.outline); this.wall.spot.panel = panel;
   }
 
-  set show(v: number) { this.shade.material.uniforms.uShow.value = v; this.shade.visible = v > 0.004; }
+  set show(v: number) { this.shade.material.uniforms.uShow.value = v; this.shade.visible = v > 0.004; this.wall.spot.amount = v; }
   get show() { return this.shade.material.uniforms.uShow.value as number; }
 
   mark(at: { x: number; y: number; rot: number } | undefined, size: Size, strength = 1) {
     this.outline.visible = !!at; if (!at) return;
-    this.outline.position.set(at.x, at.y, 0); this.outline.rotation.z = at.rot; this.outline.scale.set(size.w, size.h, 1);
+    this.outline.position.set(at.x - PANEL.w / 2, at.y - PANEL.h / 2, 0); this.outline.rotation.z = at.rot; this.outline.scale.set(size.w, size.h, 1);
     this.outline.material.uniforms.uShow.value = strength;
   }
 }

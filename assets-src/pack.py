@@ -13,7 +13,7 @@ raw = (here / common).resolve().parent / 'assets-src' / 'raw'
 art = here.parent / 'public' / 'art'; art.mkdir(parents=True, exist_ok=True)
 data = here.parent / 'src' / 'data'
 
-PANELS = {'tiger': 'p4-tiger-pine-a'}
+PANELS = {'sunrise': 'p7-sunrise-h', 'tiger': 'p4-tiger-pine-a', 'sheep': 'p7-sheep-a', 'pouch': 'p7-pouch-d', 'kite': 'p7-kite-a', 'maehwa': 'p7-maehwa-m'}
 SHEETS = ['deckle', 'cut', 'fold', 'dogear', 'ruled', 'grid', 'torn', 'stitched']   # order is used by src/wall/looks.ts
 PINS = ['pr-pin-wood', 'pr-pin-brass', 'pr-tape']
 
@@ -73,10 +73,10 @@ def ink(path):
     im = Image.fromarray(np.uint8(np.dstack([rgb, al * 255])))
     ys, xs = np.where(al > .6); return im.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
 
-MOODS = ['complaint', 'proposal', 'hope']                    # order is used by src/line.ts
+MOODS = ['complaint-a', 'proposal-b', 'hope-a']                    # order is used by src/line.ts
 P = 320; prints = Image.new('RGBA', (P * 3, P), (0, 0, 0, 0))
 for i, name in enumerate(MOODS):
-    im = ink(raw / f'seal-{name}-a.png').resize((P - 16,) * 2, Image.LANCZOS)
+    im = ink(raw / f'seal-{name}.png').resize((P - 16,) * 2, Image.LANCZOS)
     cell = Image.new('RGBA', (P, P), (0, 0, 0, 0)); cell.paste(im, (8, 8)); prints.paste(bleed(cell, 6), (i * P, 0))
 prints.save(art / 'seals.webp', quality=86, method=6, exact=True)
 

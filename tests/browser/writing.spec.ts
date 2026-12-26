@@ -51,7 +51,7 @@ async function drag(page: Page, isMobile: boolean, from: { x: number; y: number 
 async function paperInHand(page: Page) {
   await expect(live(page)).toContainText('종이가 필요한 자리예요');
   await rest(page);
-  return page.evaluate(() => { const bar = document.querySelector('.carry')!.getBoundingClientRect(); return { x: innerWidth / 2, y: innerHeight * 0.45, bottom: bar.top }; });
+  return page.evaluate(() => { const bar = document.querySelector('.carry')!.getBoundingClientRect(); return { x: innerWidth / 2, y: bar.top / 2 + 10 }; });
 }
 
 test('one line goes up without a name or a login and is still there after a reload', async ({ page }) => {
@@ -117,6 +117,55 @@ test('a paper dropped where it does not belong moves to the closest fitting plac
     return n / (d.length / 4);
   }, s);
   expect(dark).toBeGreaterThan(0.35);
+});
+
+/** The panel a stored line belongs to, as the page itself keeps it. */
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('saehae-hanjul:lines')!).lines.map((l: { spot: object }) => l.spot));
+
+test('the writer chooses the panel, and the line stays on it in every arrangement', async ({ page }) => {
+  await open(page); await expect(page.locator('#app[data-panels=ready]')).toBeAttached();
+  await write(page, '빨강'); await button(page, '벽으로 가져가기').click(); await paperInHand(page);
+  const choice = page.getByRole('group', { name: '어느 폭에 붙일까요' }).getByRole('button');
+  await expect(choice).toHaveCount(6);
+  await expect(choice.and(page.locator('[aria-pressed=true]'))).toHaveAccessibleName('까치와 호랑이');     // where one stood
+  await button(page, '복주머니').click();
+  await expect(live(page)).toContainText('복주머니 그림에도 빨간 종이가 필요해요'); await rest(page);
+  await pin(page); await button(page, '닫기').click();
+  const [spot] = await stored(page); expect(spot.panel).toBe('pouch');
+  const pouch = page.getByRole('img', { name: /복주머니와/ });
+  const place = async () => {
+    const p = (await pouch.boundingBox())!, b = (await mine(page).boundingBox())!;
+    return { x: (b.x + b.width / 2 - p.x) / p.width * 9, y: 16 - (b.y + b.height / 2 - p.y) / p.height * 16 };
+  };
+  const at = await place(); expect(at.x).toBeCloseTo(spot.x, 1); expect(at.y).toBeCloseTo(spot.y, 1);
+  // turning the device hangs the panels in another order; the line stays with its picture
+  const { width, height } = page.viewportSize()!; await page.setViewportSize({ width: height, height: width }); await rest(page);
+  const turned = await place(); expect(turned.x).toBeCloseTo(spot.x, 1); expect(turned.y).toBeCloseTo(spot.y, 1);
+  await page.reload(); await button(page, '내 한 줄').click();
+  await expect(pouch).toBeAttached(); const again = await place();
+  expect(again.x).toBeCloseTo(spot.x, 1); expect(again.y).toBeCloseTo(spot.y, 1);
+});
+
+test('starts with the panel one is looking at, and changes it with the keyboard', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page); await expect(page.locator('#app[data-panels=ready]')).toBeAttached();
+  await button(page, '그림 보기').click(); await button(page, /^다음 폭, 붉은 양/).click();
+  await write(page, '하양'); await button(page, '벽으로 가져가기').click();
+  await expect(live(page)).toContainText('붉은 양 그림');
+  await page.keyboard.press('PageDown'); await expect(live(page)).toContainText('복주머니 그림에도');
+  await page.keyboard.press('PageUp'); await expect(live(page)).toContainText('붉은 양 그림에도');
+  await pin(page); expect((await stored(page))[0].panel).toBe('sheep');
+});
+
+test('a paper can be dragged across the border to the next panel', async ({ page, isMobile }) => {
+  await open(page); await expect(page.locator('#app[data-panels=ready]')).toBeAttached();
+  await write(page, '노랑'); await button(page, '벽으로 가져가기').click(); const from = await paperInHand(page);
+  // held at the right edge, the wall moves along until the next panel is there
+  await drag(page, isMobile, from, { x: page.viewportSize()!.width - 6, y: from.y }, async () => {
+    await expect(page.getByText('붉은 양 그림으로 넘어왔어요.')).toBeVisible();
+  });
+  await rest(page); await pin(page);
+  expect((await stored(page))[0].panel).toBe('sheep');
 });
 
 test('the pin goes in visibly', async ({ page }) => {

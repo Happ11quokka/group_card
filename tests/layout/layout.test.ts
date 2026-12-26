@@ -3,21 +3,26 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { layoutPanel, localMean, mosaic, paintingFromPixels, PANEL, visibleSheets } from '../../src/layout';
 
-const png = PNG.sync.read(readFileSync(new URL('../../src/data/panel-tiger-grid.png', import.meta.url)));
-const tiger = paintingFromPixels(png.data, png.width, png.height);
-const sheets = layoutPanel(tiger, 2027);
+const read = (key: string) => {
+  const png = PNG.sync.read(readFileSync(new URL(`../../src/data/panel-${key}-grid.png`, import.meta.url)));
+  return paintingFromPixels(png.data, png.width, png.height);
+};
+/** same seeds as in src/data/panels.ts */
+const SEEDS = { sunrise: 2116, tiger: 2027, sheep: 2103, pouch: 2107, kite: 2105, maehwa: 2135 };
 
-describe('layout of a panel', () => {
+describe.each(Object.entries(SEEDS))('layout of the %s panel', (key, seed) => {
+  const painting = read(key), sheets = layoutPanel(painting, seed);
+
   it('gives the same sheets for the same painting and seed', () => {
-    expect(layoutPanel(tiger, 2027)).toEqual(sheets);
+    expect(layoutPanel(painting, seed)).toEqual(sheets);
   });
 
   it('gives a different wall for another seed', () => {
-    expect(layoutPanel(tiger, 2028)).not.toEqual(sheets);
+    expect(layoutPanel(painting, seed + 1)).not.toEqual(sheets);
   });
 
   it('covers the whole panel', () => {
-    const owner = visibleSheets(tiger, sheets);
+    const owner = visibleSheets(painting, sheets);
     const bare = owner.filter(o => o < 0).length / owner.length;
     expect(bare).toBeLessThan(0.002);
   });
@@ -32,7 +37,7 @@ describe('layout of a panel', () => {
 
   it('has the average colour of the painting around every spot', () => {
     // 1.6 x 1.6 units is roughly one big sheet and its closest neighbours
-    const want = localMean(tiger, 0.8), have = localMean(mosaic(tiger, sheets), 0.8);
+    const want = localMean(painting, 0.8), have = localMean(mosaic(painting, sheets), 0.8);
     const off: number[] = [];
     for (let i = 0; i < want.length; i += 3)
       off.push(Math.hypot(want[i] - have[i], want[i + 1] - have[i + 1], want[i + 2] - have[i + 2]) / Math.sqrt(3));
@@ -41,6 +46,10 @@ describe('layout of a panel', () => {
     expect(off[Math.floor(off.length * 0.99)]).toBeLessThan(0.06);
     expect(off.at(-1)!).toBeLessThan(0.12);
   });
+});
+
+describe('layout of the tiger panel', () => {
+  const sheets = layoutPanel(read('tiger'), SEEDS.tiger);
 
   it('uses small paper for details and big paper for calm areas', () => {
     const area = (x: number, y: number) => {

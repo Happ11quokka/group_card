@@ -4,10 +4,12 @@ import { formOf, paperOf, type Draft, type Spot } from '../line';
 import { Places, type Point, type Taken } from '../placing';
 import { drawFace } from '../wall/face';
 import { Guide, OwnNote } from '../wall/ownNote';
-import { el, toScreen, toWall, type Scene } from './scene';
+import { nearestPanel } from '../screen';
+import { el, toPanel, toScreen, type Scene } from './scene';
 
 const HTML = `
   <p class="carry-words" id="carry-words"></p>
+  <div class="which" id="which" role="group" aria-label="어느 폭에 붙일까요"></div>
   <div class="carry-buttons">
     <button type="button" class="plain" id="carry-back">다시 쓰기</button>
     <button type="button" class="plain" id="carry-next">다른 자리</button>
@@ -31,7 +33,9 @@ const out = (t: number) => 1 - (1 - t) ** 3;
 export class Carry {
   readonly box = document.createElement('section');
   private guide: Guide; private note?: OwnNote; private draft!: Draft; private places!: Places;
-  private words: HTMLElement;
+  private words: HTMLElement; private taken: (panel: number) => Taken[] = () => [];
+  /** the panel the paper is going to */
+  private panel = 0; private pictures: HTMLButtonElement[];
   private spots: Point[] = []; private spot = 0; private turn = 0;
   private target: Point = { x: 0, y: 0 };
   private entry?: { x: number; y: number; w: number; start: number };
@@ -46,6 +50,10 @@ export class Carry {
     this.box.className = 'carry'; this.box.hidden = true; this.box.innerHTML = HTML; this.box.setAttribute('aria-label', '종이 붙일 자리 고르기');
     scene.app.append(this.box);
     this.words = el(this.box, '#carry-words');
+    this.pictures = scene.panels.map((p, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', p.title); b.onclick = () => this.choose(i); return b;
+    });
+    el(this.box, '#which').replaceChildren(...this.pictures);
     el(this.box, '#carry-back').onclick = () => { if (!this.pinning) hooks.back(); };
     el(this.box, '#carry-next').onclick = () => this.next();
     el(this.box, '#carry-pin').onclick = () => this.pin();
@@ -59,18 +67,17 @@ export class Carry {
   }
 
   /** `from` is where the paper lies on the desk right now. */
-  start(draft: Draft, from: DOMRect, taken: Taken[], seed: number) {
+  start(draft: Draft, from: DOMRect, taken: (panel: number) => Taken[], seed: number) {
     const { scene } = this, form = formOf(draft.form), color = paperOf(draft.paper).color;
-    this.draft = draft; this.turn = (seed - 0.5) * 0.16;
-    this.places = new Places(scene.painting, color, form, taken);
-    this.guide.use(this.places.match, scene.painting.width, scene.painting.height);
-    this.spots = this.places.recommend(scene.camera.view); this.spot = 0; this.target = this.spots[0];
-    el(this.box, '#carry-next').hidden = this.spots.length < 2;
-    const note = this.note = new OwnNote(scene.wall, drawFace(draft, scene.art), color, form, seed);
+    this.draft = draft; this.turn = (seed - 0.5) * 0.16; this.taken = taken;
+    // the panel one is looking at; should its paper not be up yet, the first one that is
+    const here = scene.here(); this.stand(scene.painting(here) ? here : scene.panels.findIndex((_, i) => scene.painting(i)));
+    this.suggest(toPanel(scene.camera, this.panel, scene.camera.width / 2, scene.camera.height / 2));
+    const note = this.note = new OwnNote(scene.wall, this.panel, drawFace(draft, scene.art), color, form, seed);
     note.order = 50; note.pin = 0; note.soak = 0; note.lift = 1;
     this.entry = { x: from.left + from.width / 2, y: from.top + from.height / 2, w: from.width, start: -1 };
     this.box.hidden = false; scene.app.classList.add('carrying');
-    this.look(900);
+    scene.camera.leash = scene.camera.panelHeight; this.look(900);
     this.tell(`${paperOf(draft.paper).adjective} 종이가 필요한 자리예요. 끌어서 옮겨도 돼요.`, `${this.where()} 화살표로 옮기고 엔터로 꽂아요.`);
     el(this.box, '#carry-pin').focus({ preventScroll: true });
     if (scene.calm()) { this.entry = undefined; Object.assign(note, { ...this.target, rot: this.turn }); }
@@ -83,13 +90,53 @@ export class Carry {
   private leave() {
     this.note = undefined; this.pinning = undefined; this.drag = undefined; this.entry = undefined; this.soon = false;
     this.guide.show = 0; this.guide.mark(undefined, formOf('memo')); this.box.hidden = true;
-    this.scene.app.classList.remove('carrying'); this.scene.changed();
+    this.scene.camera.leash = Infinity; this.scene.app.classList.remove('carrying'); this.scene.changed();
+  }
+
+  // ---- which panel
+  /** From now on places are looked for on this panel. */
+  private stand(panel: number) {
+    const { scene } = this, painting = scene.painting(panel)!;
+    this.panel = panel;
+    this.places = new Places(painting, paperOf(this.draft.paper).color, formOf(this.draft.form), this.taken(panel));
+    this.guide.use(panel, this.places.match, painting.width, painting.height);
+    this.mark();
+  }
+
+  /** The row of small paintings. Call it again when another panel's paper has gone up. */
+  mark() {
+    this.pictures.forEach((b, i) => {
+      const ready = !!this.scene.painting(i);
+      if (ready && !b.style.backgroundImage) b.style.backgroundImage = `url('${this.scene.panels[i].grid}')`;
+      b.setAttribute('aria-pressed', String(i === this.panel)); b.setAttribute('aria-disabled', String(!ready));
+    });
+  }
+
+  private suggest(near: Point) {
+    this.spots = this.places.recommend(near); this.spot = 0; this.target = this.spots[0];
+    el(this.box, '#carry-next').hidden = this.spots.length < 2;
+  }
+
+  /** Takes the paper over to another panel, to a place that needs its colour there. */
+  choose(panel: number) {
+    const { scene, note } = this; if (!note || this.pinning || this.drag || !scene.panels[panel]) return;
+    const { title } = scene.panels[panel], colour = paperOf(this.draft.paper).adjective;
+    if (!scene.painting(panel)) { scene.say(`${title} 그림은 아직 붙이는 중이에요.`); return; }
+    if (panel === this.panel) return;
+    const walk = Math.min(3, Math.abs(panel - this.panel));
+    this.over(panel); this.suggest(scene.panels[panel].start); this.look(1000 + walk * 200);
+    this.tell(`${title} 그림에도 ${colour} 종이가 필요해요.`, this.where()); scene.changed();
+  }
+
+  private over(panel: number) {
+    const { note, scene } = this, a = scene.camera.screen.panels[this.panel], b = scene.camera.screen.panels[panel];
+    note!.change(panel, note!.x + a.x - b.x, note!.y + a.y - b.y); this.stand(panel);
   }
 
   // ---- moving
   private look(ms: number) {
-    const { camera, fly } = this.scene, h = Math.min(camera.fitHeight, camera.nearHeight * (camera.width < 700 ? 1.8 : 1.45));
-    fly({ x: this.target.x, y: this.target.y - h * 0.05, h }, ms);
+    const { camera } = this.scene, h = Math.min(camera.panelHeight, camera.nearHeight * (camera.width < 700 ? 1.8 : 1.45));
+    this.scene.approach(this.panel, { x: this.target.x, y: this.target.y - h * this.above() }, h, ms);
   }
 
   private next() {
@@ -100,7 +147,7 @@ export class Carry {
 
   private grab(e: PointerEvent) {
     const { note, scene } = this; if (!note || this.entry || this.pinning || this.drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const p = toWall(scene.camera, e.clientX, e.clientY); if (!note.contains(p.x, p.y, 0.12)) return;
+    const p = toPanel(scene.camera, this.panel, e.clientX, e.clientY); if (!note.contains(p.x, p.y, 0.12)) return;
     e.stopPropagation(); scene.stage.setPointerCapture(e.pointerId); scene.stage.classList.add('dragging'); scene.camera.stop();
     this.drag = { id: e.pointerId, px: e.clientX, py: e.clientY, dx: note.x - p.x, dy: note.y - p.y, x0: e.clientX, y0: e.clientY, at: e.timeStamp, moved: false };
     // a finger would cover the paper, so it is held a little higher
@@ -126,12 +173,14 @@ export class Carry {
   /** where the hand holds the paper, in panel units */
   private held(): Point {
     const d = this.drag, n = this.note!; if (!d) return { x: n.x, y: n.y };
-    const p = toWall(this.scene.camera, d.px, d.py); return { x: p.x + d.dx, y: p.y + d.dy };
+    const p = toPanel(this.scene.camera, this.panel, d.px, d.py); return { x: p.x + d.dx, y: p.y + d.dy };
   }
 
   private key(e: KeyboardEvent) {
     if (!this.note || this.pinning || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') { e.preventDefault(); this.hooks.back(); return; }
+    const step = { PageUp: -1, PageDown: 1 }[e.key];
+    if (step) { e.preventDefault(); e.stopPropagation(); this.choose(this.panel + step); return; }
     const dir = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] } as Record<string, [number, number]>)[e.key];
     if (e.key === 'Enter' && e.currentTarget === this.scene.stage) { e.preventDefault(); e.stopPropagation(); this.pin(); return; }
     if (!dir) return;
@@ -148,10 +197,13 @@ export class Carry {
 
   /** Follows the paper when it has come close to the edge of the screen. */
   private reveal() {
-    const { camera } = this.scene, p = toScreen(camera, this.target.x, this.target.y), half = formOf('memo').w / 2 * camera.pxPerUnit;
+    const { camera } = this.scene, p = toScreen(camera, this.panel, this.target.x, this.target.y), half = formOf('memo').w / 2 * camera.pxPerUnit;
     const bottom = this.box.getBoundingClientRect().top;
-    if (p.x < half || p.x > camera.width - half || p.y < half + 20 || p.y > bottom - half) this.scene.fly({ ...camera.view, x: this.target.x, y: this.target.y - camera.view.h * 0.05 }, 500);
+    if (p.x < half || p.x > camera.width - half || p.y < half + 20 || p.y > bottom - half) this.scene.approach(this.panel, { x: this.target.x, y: this.target.y - camera.view.h * this.above() }, camera.view.h, 500);
   }
+
+  /** How far the paper hangs above the middle of the screen, so that the bar at the bottom leaves it free. Part of the height. */
+  private above() { return Math.min(0.2, this.box.offsetHeight / 2 / this.scene.camera.height * 0.8); }
 
   // ---- pinning
   private pin() {
@@ -162,10 +214,10 @@ export class Carry {
   }
 
   private hit() {
-    const n = this.note!, { wall, calm, panel } = this.scene;
+    const n = this.note!, { calm, panels } = this.scene;
     Object.assign(n, { ...this.target, rot: this.turn, scale: 1 });
-    if (!calm()) { wall.knock.set(n.x, n.y, 0, 1); navigator.vibrate?.(18); }
-    this.hooks.hit({ panel: panel.key, x: n.x, y: n.y, rot: n.rot });
+    if (!calm()) navigator.vibrate?.(18);
+    this.hooks.hit({ panel: panels[this.panel].key, x: n.x, y: n.y, rot: n.rot });
   }
 
   /** advances everything; true while something still moves */
@@ -183,12 +235,12 @@ export class Carry {
         n.x += (this.target.x - n.x) * follow; n.y += (this.target.y - n.y) * follow; n.rot += (this.turn - n.rot) * follow;
       } else {
         if (!p.hit) { p.hit = true; this.hit(); }
-        const s = (t - HIT) / 1000; scene.wall.knock.z = calm ? 9 : s;
+        const s = (t - HIT) / 1000; if (!calm) scene.wall.knock(this.panel, n.x, n.y, s);
         // pressed flat, one short bounce of the pin, then the colour of the picture soaks in
         n.lift = REST * 0.5 * Math.max(0, 1 - s * 14); n.pin = 1 - (calm ? 0 : 0.16 * Math.exp(-s * 13) * Math.abs(Math.sin(s * 34)));
         n.scale = 1 - (calm ? 0 : 0.035 * Math.exp(-s * 11) * Math.cos(s * 38));
         n.soak = clamp((s - 0.35) / 0.8, 0, 1);
-        if (s > 1.2) { n.hang(n.x, n.y, n.rot); scene.wall.knock.w = 0; this.leave(); this.hooks.done(n); return true; }
+        if (s > 1.2) { n.hang(n.x, n.y, n.rot); scene.wall.knock(this.panel, 0, 0, 9, 0); this.leave(); this.hooks.done(n); return true; }
       }
       n.move(); return true;
     }
@@ -197,21 +249,28 @@ export class Carry {
       const e = this.entry; if (e.start < 0) e.start = now;
       const t = clamp((now - e.start) / 900, 0, 1), k = out(t), view = camera.goal, unit = camera.height / view.h;
       // straight to where the place will be on screen once the camera has arrived
-      const x = camera.width / 2 + (this.target.x - view.x) * unit, y = camera.height / 2 - (this.target.y - view.y) * unit;
-      const at = toWall(camera, e.x + (x - e.x) * k, e.y + (y - e.y) * k);
+      const { x, y } = toScreen(camera, this.panel, this.target.x, this.target.y, view);
+      const at = toPanel(camera, this.panel, e.x + (x - e.x) * k, e.y + (y - e.y) * k);
       n.x = at.x; n.y = at.y; n.scale = (e.w + (n.size.w * unit - e.w) * k) / (n.size.w * camera.pxPerUnit); n.rot = 0.021 + (this.turn - 0.021) * k; n.lift = 1 - (1 - REST) * k; n.move();
       if (t >= 1) { this.entry = undefined; if (this.soon) { this.soon = false; this.pin(); } }
       return true;
     }
 
     const d = this.drag;
-    if (d?.moved) this.push(d, dt);
+    if (d?.moved) { this.push(d, dt); this.cross(); }
     const to = d?.moved ? this.held() : this.target, dx = to.x - n.x, dy = to.y - n.y;
     n.x += dx * follow; n.y += dy * follow; n.scale = 1;
     const lift = d ? 1 : REST, sway = clamp(-dx * 0.5, -0.3, 0.3);       // hangs behind the hand a little
     n.lift += (lift - n.lift) * follow; n.rot += (this.turn + sway - n.rot) * follow; n.move();
     if (d?.moved) { const s = this.places.settle(to.x, to.y); this.guide.mark({ ...s, rot: this.turn }, n.size); } else this.guide.mark({ ...this.target, rot: this.turn }, n.size, 0.8);
     return !!d?.moved || Math.abs(dx) + Math.abs(dy) > 0.002 || Math.abs(lift - n.lift) > 0.01 || this.guide.show < 0.99;
+  }
+
+  /** Dragged beyond the border: the paper belongs to the next panel now. */
+  private cross() {
+    const { camera } = this.scene, o = camera.screen.panels[this.panel], p = this.held();
+    const i = nearestPanel(camera.screen, { x: p.x + o.x, y: p.y + o.y });
+    if (i !== this.panel && this.scene.painting(i)) { this.over(i); this.words.textContent = `${this.scene.panels[i].title} 그림으로 넘어왔어요.`; }
   }
 
   /** Near the edge of the screen the wall moves along. */
@@ -224,9 +283,9 @@ export class Carry {
 
   // ---- words
   private where(): string {
-    const { x, y } = this.target, near = this.scene.neighbour(x, y);
+    const { x, y } = this.target, near = this.scene.neighbour(this.panel, x, y), { title } = this.scene.panels[this.panel];
     const row = y > 10.7 ? '위쪽' : y > 5.3 ? '가운데' : '아래쪽', col = x < 3 ? '왼쪽' : x > 6 ? '오른쪽' : '가운데';
-    return `그림 ${row}${row === col ? '' : ` ${col}`}${near ? `, ‘${near}’ 옆이에요.` : '이에요.'}`;
+    return `${title} 그림 ${row}${row === col ? '' : ` ${col}`}${near ? `, ‘${near}’ 옆이에요.` : '이에요.'}`;
   }
   private tell(seen: string, more: string) { this.words.textContent = seen; this.scene.say(`${seen} ${more}`); }
 }

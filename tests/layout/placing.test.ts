@@ -93,3 +93,15 @@ describe('where a paper belongs', () => {
 it('has more than one place for every colour of the tiger panel', () => {
   for (const paper of PAPERS) expect(new Places(tiger, paper.color, memo).recommend(middle).length, paper.name).toBeGreaterThan(1);
 });
+
+it('knows a place for every colour on all six panels', () => {
+  for (const key of ['sunrise', 'tiger', 'sheep', 'pouch', 'kite', 'maehwa']) {
+    const p = PNG.sync.read(readFileSync(new URL(`../../src/data/panel-${key}-grid.png`, import.meta.url)));
+    const painting = paintingFromPixels(p.data, p.width, p.height);
+    for (const paper of PAPERS) {
+      const places = new Places(painting, paper.color, memo), good = places.recommend(middle);
+      expect(good.length, `${key} ${paper.name}`).toBeGreaterThan(0);
+      for (const g of good) expect(places.share(g.x, g.y), `${key} ${paper.name}`).toBeGreaterThanOrEqual(ENOUGH - 1e-6);
+    }
+  }
+});
