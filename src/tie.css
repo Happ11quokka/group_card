@@ -4,7 +4,7 @@
 .hand-links { display: flex; justify-content: safe center; gap: 8px; max-width: min(100%, 720px); overflow-x: auto; scrollbar-width: none; }
 .hand-links:empty { display: none; }
 .follow { pointer-events: auto; flex: 0 1 auto; min-width: 158px; min-height: 48px; padding: 4px 14px 5px 10px; border: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; text-align: left;
-  font: inherit; color: var(--ink); background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #3a241833, 0 6px 14px #3a24182e; cursor: pointer; }
+  font: inherit; color: var(--ink); background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #3a241833, 0 6px 14px #3a24182e; cursor: pointer; text-decoration: none; }
 .follow .thread { grid-row: 1 / span 2; }
 .follow small { font-size: .875rem; line-height: 1.3; color: #8c2213; }
 .follow span { font: 400 1.25rem/1.1 'Nanum Pen Script', 'Gowun Batang', serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

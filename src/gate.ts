@@ -16,12 +16,15 @@ export interface Refusal {
 }
 export type Check = (draft: Draft) => Refusal | undefined;
 
+/** What concerns the words. All there is on the public wall, where nobody has to choose a mood. */
+export const refuseWords: Check = d => {
+  const no = d.form === 'photo' && !tidy(d.text) ? undefined : wrongWith(d.text, d.form); if (!no) return undefined;
+  return { field: 'text', message: no.message, ...no.marks[0], marks: no.as === 'unsafe' ? no.marks : undefined };
+};
+
 const CHECKS: Check[] = [
   d => d.form !== 'photo' || d.photo ? undefined : { field: 'photo', message: '붙일 사진을 먼저 골라 주세요.' },
-  d => {
-    const no = d.form === 'photo' && !tidy(d.text) ? undefined : wrongWith(d.text, d.form); if (!no) return undefined;
-    return { field: 'text', message: no.message, ...no.marks[0], marks: no.as === 'unsafe' ? no.marks : undefined };
-  },
+  refuseWords,
   // last: whoever has written something can say best what it is
   d => d.mind ? undefined : { field: 'mind', message: '불편, 제안, 바람 가운데 이 글에 맞는 도장을 하나 골라 주세요.' },
 ];

@@ -6,8 +6,9 @@ import type { Draft } from '../line';
 import { PHOTO_KIND } from '../pieces';
 import { Trouble, type Photos, type Shot } from './photos';
 
+const NOTE = '얼굴이나 개인정보가 없는 사진을 써 주세요. 사진은 기기 밖으로 나가지 않아요.';
 const HTML = `
-  <p class="photo-note">얼굴이나 개인정보가 없는 사진을 써 주세요. 사진은 기기 밖으로 나가지 않아요.</p>
+  <p class="photo-note"></p>
   <p class="photo-state" id="photo-state" role="status"></p>
   <div class="photo-bar" aria-hidden="true"><i></i></div>
   <div class="choice photo-ways" role="group" aria-label="사진 모양">
@@ -33,8 +34,8 @@ export class PhotoTray {
   readonly box = document.createElement('div');
   private shots: Kept[] = []; private now?: Kept; private trouble = ''; private clock = 0; private opening = 0; private awake = false;
 
-  constructor(private photos: Photos, private hooks: Hooks) {
-    this.box.className = 'photo-tray'; this.box.innerHTML = HTML;
+  constructor(private photos: Photos, private hooks: Hooks, note = NOTE) {
+    this.box.className = 'photo-tray'; this.box.innerHTML = HTML; el(this.box, '.photo-note').textContent = note;
     const file = el<HTMLInputElement>(this.box, '#photo-file');
     file.addEventListener('click', () => photos.prepare());           // loads while the visitor looks through the album
     file.addEventListener('change', () => { const f = file.files?.[0]; file.value = ''; if (f) void this.take(f); });

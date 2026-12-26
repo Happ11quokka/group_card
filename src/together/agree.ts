@@ -1,5 +1,5 @@
 // What one can do with somebody else's line while its paper is in the hand: stamp 나도요 on it, or report it. The same as in the list
-// (write/agree.ts), with the stamp of the demo. One's own line only says how many there are.
+// (write/agree.ts), with the stamp of the demo. One's own line only says how many there are (lines.ts).
 import type { Scene } from '../compose/scene';
 import type { InHand, Reader } from '../read/reader';
 import { stampOn } from '../read/stamp';
@@ -12,8 +12,7 @@ import type { Lines } from './lines';
 /** `gone`: nobody can read this line any more, and this is what to say about it. */
 export function offerAgree(scene: Pick<Scene, 'app' | 'calm'>, reader: Reader, lines: Lines, say: (text: string) => void, gone: (id: string, text: string) => void) {
   reader.offers.push((paper, held) => {
-    const line = lines.at(paper.ref)?.line; if (!line || line.waiting) return;
-    if (line.mine) { reader.note(agreed(line.metoo)); return; }
+    const line = lines.at(paper.ref)?.line; if (!line || line.waiting || line.mine) return;
     const tell = (text: string) => { if (reader.ref === line.id) reader.note(text); }, count = () => tell(agreed(line.metoo) || '나도 그렇다면 나도요를 눌러 주세요.');
     count();
     stampOn(scene, reader, paper, held, saidMetoo(line.id), there => {

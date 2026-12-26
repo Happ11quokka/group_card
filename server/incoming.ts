@@ -2,8 +2,8 @@
 // else that somebody sends along is ever kept.
 import type { Context } from 'hono';
 import { capped, MINDS, PAPERS, tidy, type Mind, type Sticker } from '../src/line';
-import { DRAWN, EMOJI, EMOJI_KIND, MOST } from '../src/pieces';
-import { MOST_KEYS, REASONS, type NewLine, type Reason } from '../src/shared/api';
+import { couldBe, DRAWN, EMOJI, EMOJI_KIND, MOST } from '../src/pieces';
+import { MOST_KEYS, REASONS, type NewLine, type PublicForm, type Reason } from '../src/shared/api';
 
 /** undefined: no JSON object */
 export async function jsonOf(c: Context): Promise<Record<string, unknown> | undefined> {
@@ -19,9 +19,8 @@ const LONGEST = 2700, typed = (text: string) => text.length <= LONGEST && capped
 /** Drawn ones and emoji. A photo stays on the device of its writer. */
 const KINDS = new Set([...DRAWN.map(d => d.kind), ...EMOJI.map(([sign]) => EMOJI_KIND + sign)]);
 
-function sticker(v: unknown): Sticker | undefined {
-  const { kind, x, y, size, rot } = (v ?? {}) as Sticker, within = (n: number, lo: number, hi: number) => Number.isFinite(n) && n >= lo && n <= hi;
-  return KINDS.has(kind) && within(x, 0, 1) && within(y, 0, 1) && within(size, 0.02, 1) && within(rot, -100, 100) ? { kind, x, y, size, rot } : undefined;
+function sticker(v: unknown, form: PublicForm): Sticker | undefined {
+  const { kind, x, y, size, rot } = (v ?? {}) as Sticker, piece = { kind, x, y, size, rot }; return KINDS.has(kind) && couldBe(piece, form) ? piece : undefined;
 }
 
 export const reasonOf = (v: unknown): Reason | undefined => REASONS.find(r => r === v);
@@ -38,7 +37,7 @@ export const keys = (o: Record<string, unknown> | undefined): string[] | undefin
 export function newLine(o: Record<string, unknown> | undefined): NewLine | undefined {
   if (!o || typeof o.text !== 'string' || !typed(o.text) || !isNumber(o.key)) return undefined;
   const mind = mindOf(o.mind), paper = PAPERS.find(p => p.key === o.paper)?.key, form = o.form === 'memo' || o.form === 'postcard' ? o.form : undefined;
-  const stickers = Array.isArray(o.stickers) && o.stickers.length <= MOST ? o.stickers.map(sticker) : [undefined];
+  const stickers = form && Array.isArray(o.stickers) && o.stickers.length <= MOST ? o.stickers.map(s => sticker(s, form)) : [undefined];
   if (o.mind !== undefined && !mind || !paper || !form || o.replyTo !== undefined && !isId(o.replyTo) || stickers.includes(undefined)) return undefined;
   return { text: o.text, mind, paper, form, stickers: stickers as Sticker[], replyTo: o.replyTo as string | undefined, key: o.key };
 }
