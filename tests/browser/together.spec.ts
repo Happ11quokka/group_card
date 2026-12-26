@@ -95,7 +95,7 @@ test.describe('with lines', () => {
     test.skip(isMobile, 'no keyboard to walk with'); for (let i = 0; i < 14; i++) await shown(request, `${i + 1}번째 사람이 쓴 한 줄`, i ? {} : { mind: '제안' });
     await open(page); await page.keyboard.press('Tab'); await expect(link(page, '글을 건너뛰고 한 줄 쓰기로 가기')).toBeFocused(); await expect(link(page, '글을 건너뛰고 한 줄 쓰기로 가기')).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Enter'); await expect(link(page, /^한 줄 쓰기$/)).toBeFocused();
-    await button(page, `${TITLES[SLOTS[0][0]]} 폭으로 들어가기`).press('Enter'); await page.keyboard.press('Tab'); const first = notes(page).filter({ hasText: /^1번째 사람/ }); await expect(first).toHaveCount(1); expect(await notes(page).count()).toBeGreaterThan(1);
+    await button(page, `${TITLES[SLOTS[0][0]]} 폭으로 들어가기`).press('Enter'); const first = notes(page).filter({ hasText: /^1번째 사람/ }); await expect(first).toHaveCount(1); await page.keyboard.press('Tab'); expect(await notes(page).count()).toBeGreaterThan(1);
     await expect(notes(page).getByRole('button').and(page.locator(':focus'))).toHaveCount(1); await first.getByRole('button').press('Enter'); await expect(dialog(page)).toHaveAccessibleDescription('제안: 1번째 사람이 쓴 한 줄'); await expect(dialog(page)).toHaveAccessibleName('벽에 붙은 한 줄');
     await page.keyboard.press('Escape'); await expect(first.getByRole('button')).toBeFocused();
   });
