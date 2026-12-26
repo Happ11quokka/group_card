@@ -3,12 +3,14 @@ import { serve } from '@hono/node-server';
 import { fileURLToPath } from 'node:url';
 import { server } from './app';
 import { readConfig } from './config';
+import { Counts } from './counts';
 import { openDb } from './db';
 
 async function start() {
   const config = readConfig(process.env);
   const db = await openDb(config.database).catch((e: Error & { code?: string }) => { throw new Error(`데이터베이스를 열지 못해 서버를 시작하지 않아요: ${e.code ?? ''} ${e.message}`); });
-  const http = serve({ fetch: server({ db, config }, fileURLToPath(new URL('../dist', import.meta.url))).fetch, port: config.port, hostname: config.host }, at => console.log(`listening on port ${at.port}`));
+  const counts = new Counts(); setInterval(() => counts.tidy(), 60_000).unref();
+  const http = serve({ fetch: server({ db, config, counts }, fileURLToPath(new URL('../dist', import.meta.url))).fetch, port: config.port, hostname: config.host }, at => console.log(`listening on port ${at.port}`));
   // a new deployment takes over: answer what has begun, then go
   let going = false;
   const stop = () => {

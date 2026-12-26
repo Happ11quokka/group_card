@@ -11,7 +11,7 @@ test('the public server does not start without its settings, and says why', asyn
   expect(await without({ NODE_ENV: '' })).toContain('DATABASE_URL이 없어요');                          // whoever forgets to say what this is gets no toy database
   // a database that does not answer; the password in its address is not repeated
   const lost = await without({ DATABASE_URL: 'postgres://somebody:hush-hush@127.0.0.1:1/wall' }); expect(lost).toContain('데이터베이스를 열지 못해'); expect(lost).not.toContain('hush');
-  const all = await without({ SECRET: 'short', OPEN_FROM: '2027-01-01' }); for (const name of ['DATABASE_URL', 'SECRET', 'OPEN_FROM']) expect(all).toContain(name);
+  const all = await without({ SECRET: 'short', OPEN_FROM: '2027-01-01', CONTACT: 'nobody' }); for (const name of ['DATABASE_URL', 'SECRET', 'OPEN_FROM', 'CONTACT']) expect(all).toContain(name);
 });
 
 test('says whether it is up, and answers in plain words when there is nothing', async ({ request }) => {
@@ -24,7 +24,7 @@ test.describe('with a server of its own', () => {
   test.use({ ownServer: { OPEN_FROM: '2020-01-01T00:00:00+09:00', OPEN_UNTIL: '2999-01-01T00:00:00+09:00' } });
   test('lines are taken only between the two times that are set, without another build', async ({ server, request }) => {
     const state = async () => (await request.get('/api/state')).json();
-    expect(await state()).toEqual({ open: true, from: Date.parse('2019-12-31T15:00Z'), until: Date.parse('2998-12-31T15:00Z'), lines: 0, screens: 1, perScreen: SLOTS.length });
+    expect(await state()).toEqual({ open: true, from: Date.parse('2019-12-31T15:00Z'), until: Date.parse('2998-12-31T15:00Z'), lines: 0, screens: 1, perScreen: SLOTS.length, contact: 'maker@example.org', storedIn: '시험용 컴퓨터' });
     await server.restart({ OPEN_UNTIL: '2020-02-01T00:00:00+09:00' }); expect(await state()).toMatchObject({ open: false, closed: 'after' });
     await server.restart({ OPEN_FROM: '2998-01-01T00:00:00+09:00', OPEN_UNTIL: '2999-01-01T00:00:00+09:00' }); expect(await state()).toMatchObject({ open: false, closed: 'before' });
   });

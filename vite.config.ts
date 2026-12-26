@@ -15,8 +15,8 @@ const api: Plugin = {
   name: 'api', apply: 'serve',
   configureServer(vite) {
     const load = async () => {
-      const { readConfig } = await vite.ssrLoadModule('/server/config.ts') as typeof import('./server/config'), { openDb } = await vite.ssrLoadModule('/server/db.ts') as typeof import('./server/db');
-      const config = readConfig({ DATABASE_FOLDER: join(home, '.data/db'), ...process.env }); return { config, db: await openDb(config.database) };
+      const { readConfig } = await vite.ssrLoadModule('/server/config.ts') as typeof import('./server/config'), { openDb } = await vite.ssrLoadModule('/server/db.ts') as typeof import('./server/db'), { Counts } = await vite.ssrLoadModule('/server/counts.ts') as typeof import('./server/counts');
+      const config = readConfig({ DATABASE_FOLDER: join(home, '.data/db'), CONTACT: 'nobody@example.org', STORED_IN: '내 컴퓨터', ...process.env }); return { config, counts: new Counts(), db: await openDb(config.database) };
     };
     let parts: ReturnType<typeof load> | undefined;
     vite.middlewares.use((req, res, next) => {

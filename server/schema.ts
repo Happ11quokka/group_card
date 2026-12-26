@@ -26,4 +26,7 @@ export const STEPS: string[] = [
   `alter table lines add column place int check (place >= 0);
   update lines set place = p.n from (select id, row_number() over (order by at, id) - 1 as n from lines where status <> 'hidden') p where p.id = lines.id;
   create unique index lines_places on lines (place) where status <> 'hidden';`,
+  // What the admin has set while the server runs (server/writing.ts), and the way to find the same words from the same device.
+  `create table settings (name text primary key, value jsonb not null);
+  create index lines_by_device on lines (device_hash);`,
 ];
