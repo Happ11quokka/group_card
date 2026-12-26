@@ -32,7 +32,7 @@ export class Examples {
   constructor(private scene: Scene, private reader: Reader, private hung: (Hung | undefined)[], private store: StampStore, private prints: Prints, private texts: TextLayer) {
     reader.offers.push((paper, held) => { if (readExample(paper.ref)) this.offer(paper, held); });
     texts.onRead = (panel, note, button) => this.open(panel, note, button);
-    texts.onReach = (panel, at) => { if (!this.seen(panel, at)) scene.approach(panel, at, Math.min(scene.camera.view.h, scene.camera.nearHeight), 500); };
+    texts.onReach = (panel, at) => { if (!this.seen(panel, at)) scene.approach(panel, at, Math.min(scene.camera.view.h, scene.camera.nearHeight), 500); scene.changed(); };
     // one can see beforehand what can be taken
     scene.stage.addEventListener('pointermove', e => { if (!e.buttons && e.pointerType === 'mouse') scene.stage.classList.toggle('on-paper', this.free() && !!this.under({ x: e.clientX, y: e.clientY })); });
   }
@@ -99,7 +99,7 @@ export class Examples {
     const measure = (t: string) => pen.measureText(t).width, rows = wrap(text, measure, 100 * leading, room.w / room.h);
     const size = Math.min(room.w / Math.max(...rows.map(measure)), room.h / (rows.length * 100 * leading), 0.72) * 100;
     const p = document.createElement('p'), mark = document.createElement('p');
-    p.className = 'held-line'; p.style.cssText = `font:${font.replace('#px', `${size}px/${leading}`)};height:${h * 0.9 - foot}px`;
+    p.className = 'held-line'; p.style.cssText = `font:${font.replace('#px', `${size}px/${leading}`)};height:${room.h}px`;
     p.append(...rows.map(r => Object.assign(document.createElement('span'), { textContent: `${r} ` })));
     mark.className = 'held-mark'; mark.textContent = '가상의 예시 글';
     const blue = (s.seed * 5.7) % 1 >= 0.72 && luminance(s.color) >= 0.62;       // as in the paper shader

@@ -56,6 +56,8 @@ class Held {
 
 export class Reader {
   readonly offers: Offer[] = [];
+  /** a paper is about to be taken: whatever else is open has to go */
+  onTake?: () => void;
   private box = document.createElement('section'); private shade = document.createElement('div');
   private held?: Held; private leaving: Held[] = []; private back?: HTMLElement;
   private slap?: { panel: number; x: number; y: number; t: number };
@@ -76,7 +78,7 @@ export class Reader {
   /** Takes a paper off the wall. `back` gets the keyboard focus afterwards; without it the wall does. */
   take(paper: Paper, back?: HTMLElement) {
     if (this.held?.paper.ref === paper.ref) return;
-    this.putBack(false);
+    this.onTake?.(); this.putBack(false);
     // the same paper may still be on its way back
     this.leaving = this.leaving.filter(l => l.paper.ref !== paper.ref || (l.box.remove(), false));
     const held = this.held = new Held(paper), { box } = this, row = el(box, '#hand-row');

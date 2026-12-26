@@ -42,7 +42,7 @@ export class TextLayer {
       name.textContent = p.title; b.append(name); return b;
     });
     parts.panels.replaceChildren(...this.buttons);
-    this.ring.className = 'ring'; this.ring.hidden = true; parts.box.after(this.ring);
+    this.ring.className = 'reached'; this.ring.hidden = true; parts.box.after(this.ring);
     parts.notes.addEventListener('keydown', e => {
       const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!way || !this.current) return;
       e.preventDefault(); e.stopPropagation();        // these keys choose a paper here; on the wall itself they move the wall

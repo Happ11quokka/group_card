@@ -5,8 +5,10 @@ import type { Scene } from './compose/scene';
 import { FIRST, PANELS } from './data/panels';
 import { SAMPLES, WORDS } from './data/samples';
 import { layoutPanel, paintingFromPixels, type Painting } from './layout';
+import { Motion } from './motion';
 import { Examples } from './read/examples';
 import { Reader } from './read/reader';
+import { Reveal } from './reveal';
 import { arrange, panelAt } from './screen';
 import { browserShelf, LineStore, StampStore } from './store';
 import { TextLayer, type Hung } from './textLayer';
@@ -88,12 +90,12 @@ async function start() {
   const draw = (now: number) => {
     frame = 0;
     const dt = Math.min(50, now - before); before = now;
-    const flying = camera.tick(now, dt), busy = flow.tick(now, dt), held = reader.tick(dt), moving = flying || busy || held;
+    const flying = camera.tick(now, dt), busy = flow.tick(now, dt), held = reader.tick(dt), showing = reveal.tick(dt), alive = motion.tick(dt, camera), moving = flying || busy || held || showing || alive;
     const { far, wide, view } = camera, whole = wide > 0.9;
     if (!flying) heading = undefined;
     if (wide < 0.4 && heading === undefined) at = camera.panel;        // from further away the last panel stays the current one
     if (far < 0.3 && !moving) { const o = camera.screen.panels[at]; reading[at] = { x: view.x - o.x, y: view.y - o.y }; }
-    wall.render(camera); texts.update(camera, at); flow.mine.update(camera); reader.update(camera);
+    wall.render(camera); texts.update(camera, at); flow.mine.update(camera); reader.update(camera); reveal.update(camera);
     toggle.textContent = far > 0.6 ? '글 읽기' : '그림 보기';
     zoomIn.disabled = view.h <= camera.closestHeight * 1.001; zoomOut.disabled = view.h >= camera.fitHeight * 0.999;
     $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; $('tip').hidden = far > 0.5 || examples.known; stage.classList.toggle('whole', whole);
@@ -106,7 +108,7 @@ async function start() {
     if (moving) frame = requestAnimationFrame(draw);
   };
   const changed = () => { if (!frame) { before = performance.now(); frame = requestAnimationFrame(draw); } };
-  const fly = (to: View, ms: number) => { camera.flyTo(to, calm.matches ? 0 : ms); changed(); };
+  const fly = (to: View, ms: number, slow = false) => { camera.flyTo(to, calm.matches ? 0 : ms, slow); changed(); };
 
   /** Goes to a panel, if there is one of that number: in front of the whole picture, or close enough to read its notes. */
   function goTo(i: number, close = false) {
@@ -119,7 +121,7 @@ async function start() {
   const scene: Scene = {
     stage, app: $('app'), camera, wall, art: faceArt, panels: PANELS, calm: () => calm.matches, changed,
     here: () => at, painting: i => up[i]?.painting,
-    approach: (i, p, h, ms) => { const o = camera.screen.panels[i]; at = heading = i; fly({ x: o.x + p.x, y: o.y + p.y, h }, ms); },
+    approach: (i, p, h, ms, slow) => { const o = camera.screen.panels[i]; at = heading = i; fly({ x: o.x + p.x, y: o.y + p.y, h }, ms, slow); },
     neighbour: (i, x, y) => up[i]?.written.reduce<{ d: number; text?: string }>((best, w) => {
       const s = up[i]!.sheets[w.sheet], d = Math.hypot(s.x - x, s.y - y);
       return d < best.d ? { d, text: SAMPLES[w.line].text } : best;
@@ -129,10 +131,16 @@ async function start() {
   const reader = new Reader(scene), flow = new WritingFlow(scene, $('write'), new LineStore(browserShelf()), reader);
   const examples = new Examples(scene, reader, up, new StampStore(browserShelf()), new Prints(wall, printArt), texts);
   examples.free = () => !flow.mine.asleep; examples.show(FIRST);
-  flow.onPinned(({ line, kept }) => flow.mine.tell(kept ? '붙였어요. 이 한 줄은 이 브라우저에만 저장돼요.' : '붙였어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.', line, '떼어 내기', () => flow.mine.remove(line)));
+  const motion = new Motion(wall, PANELS, () => calm.matches, changed);
+  const reveal = new Reveal(scene, flow.mine, motion, () => $('whole').click());
+  flow.onPinned(({ line, kept }) => reveal.play(line, kept));
+  flow.mine.find = line => reveal.play(line);
+  reader.onTake = () => reveal.close();
+  // the clip has the time of writing to arrive
+  $('write').addEventListener('click', () => { reveal.leave(); motion.sleep(); motion.prepare(at); });
 
-  attachGestures(stage, camera, () => { heading = undefined; changed(); }, () => calm.matches, p => {
-    if (flow.tapped(p) || examples.tapped(p)) return;
+  attachGestures(stage, camera, () => { heading = undefined; reveal.taken(); changed(); }, () => calm.matches, p => {
+    if (reveal.tapped() || flow.tapped(p) || examples.tapped(p)) return;
     // from afar any panel, in front of one panel its neighbours
     const i = camera.far > 0.9 ? panelAt(camera.screen, p, camera.view, camera.fold, camera.width, camera.height) : undefined;
     if (i !== undefined && (i !== at || camera.wide > 0.4)) goTo(i);
@@ -149,7 +157,7 @@ async function start() {
   zoomOut.onclick = () => { const to = camera.step(true); fly(to, to.h > camera.panelHeight * 1.01 ? 1500 : 420); };
   addEventListener('resize', () => {
     const screen = arrange(PANELS.length, upright());
-    camera.resize(innerWidth, innerHeight, screen); wall.arrange(screen); wall.resize(innerWidth, innerHeight); reader.resized(); changed();
+    camera.resize(innerWidth, innerHeight, screen); wall.arrange(screen); wall.resize(innerWidth, innerHeight); reveal.resized(); reader.resized(); changed();
   });
 
   wall.resize(innerWidth, innerHeight); draw(performance.now());

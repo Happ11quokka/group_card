@@ -22,6 +22,8 @@ export class Mine {
   private notes = new Map<string, { line: Line; note: OwnNote; button: HTMLButtonElement }>();
   private list = document.createElement('ul'); private card = document.createElement('section'); private chip = document.createElement('button');
   private round = -1;
+  /** what happens when somebody wants to see where in the painting a line is */
+  find?: (line: Line) => void;
   /** touching a line does nothing while another one is being written */
   asleep = false;
 
@@ -41,7 +43,8 @@ export class Mine {
 
     reader.offers.push((paper, { row }) => {
       const line = this.notes.get(paper.ref)?.line; if (!line) return;
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.textContent = '떼어 내기'; b.onclick = () => this.remove(line); row.append(b);
+      const add = (text: string, run: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.textContent = text; b.onclick = run; row.append(b); };
+      add('떼어 내기', () => this.remove(line)); if (this.find) add('그림에서 찾기', () => { this.close(); this.find!(line); });
     });
 
     for (const line of store.lines) if (this.panelOf(line) >= 0) this.adopt(line, this.hang(line));
@@ -66,6 +69,10 @@ export class Mine {
   taken(panel: number): Taken[] {
     return [...this.notes.values()].filter(({ line }) => this.panelOf(line) === panel).map(({ line }) => ({ x: line.spot.x, y: line.spot.y, ...formOf(line.form) }));
   }
+
+  has(line: Line) { return this.notes.has(line.id); }
+  /** 0 = the line keeps its own colour from afar, 1 = it takes on the painting */
+  soak(line: Line, v: number) { const n = this.notes.get(line.id); if (n) n.note.soak = v; }
 
   /** Takes over a paper that hangs on the wall. */
   adopt(line: Line, note: OwnNote) {

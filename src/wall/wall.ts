@@ -85,7 +85,7 @@ export class Wall {
     const plane = new PlaneGeometry(PITCH, TALL + 0.3);
     this.panels = screen.panels.map(() => {
       const group = new Group(), uniforms: Uniforms = {
-        ...this.shared, uPainting: { value: null }, uCrop: { value: new Vector4(0, 0, 1, 1) }, uLight: { value: new Vector2(1, 1) },
+        ...this.shared, uPainting: { value: null }, uCrop: { value: new Vector4(0, 0, 1, 1) }, uMotion: { value: null }, uMotionCrop: { value: new Vector4(0, 0, 1, 1) }, uAlive: { value: 0 }, uLight: { value: new Vector2(1, 1) },
         uKnock: { value: new Vector4(0, 0, 9, 0) },
       };
       const board = new Mesh(plane, new ShaderMaterial({ uniforms, vertexShader: boardVertex, fragmentShader: boardFragment, ...PAINT }));
@@ -95,12 +95,19 @@ export class Wall {
   }
 
   /**
-   * The picture the paper of a panel blends into from afar. A video texture works as well; when one video shows
-   * several panels, `crop` is the part for this one: x, y of the lower left corner, width, height, all 0..1.
+   * The picture the paper of a panel blends into from afar. When one texture shows several panels, `crop` is the
+   * part for this one: x, y of the lower left corner, width, height, all 0..1.
    */
   setPainting(panel: number, t: Texture, crop: [number, number, number, number] = [0, 0, 1, 1]) {
     const u = this.panels[panel].uniforms; u.uPainting.value = t; (u.uCrop.value as Vector4).set(...crop);
+    this.renderer.initTexture(t);                            // now, not in the middle of the first flight past it
   }
+
+  /** The same picture as a video, or nothing. It is mixed in with `setAlive`, 0 = still painting, 1 = video. `crop` as above. */
+  setMotion(panel: number, t: Texture | null = null, crop: [number, number, number, number] = [0, 0, 1, 1]) {
+    const u = this.panels[panel].uniforms; u.uMotion.value = t; (u.uMotionCrop.value as Vector4).set(...crop); if (!t) u.uAlive.value = 0;
+  }
+  setAlive(panel: number, amount: number) { const u = this.panels[panel].uniforms; u.uAlive.value = u.uMotion.value ? amount : 0; }
 
   /** Shakes the papers around a spot of a panel, `seconds` after a pin has gone in there. */
   knock(panel: number, x: number, y: number, seconds: number, strength = 1) { (this.panels[panel].uniforms.uKnock.value as Vector4).set(x, y, seconds, strength); }

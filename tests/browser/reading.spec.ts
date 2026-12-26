@@ -30,7 +30,11 @@ async function pick(page: Page): Promise<{ text: string; box: Box }> {
   });
 }
 /** Where the paper is on the screen once it is held. */
-const paper = async (page: Page) => { await rest(page); return (await page.locator('.hand .held').boundingBox())!; };
+const paper = async (page: Page) => {
+  const held = page.locator('.hand .held'); let last = '';
+  await expect(async () => { const now = (await held.getAttribute('style'))!, same = now === last; last = now; expect(same).toBe(true); }).toPass({ intervals: [250] });
+  return (await held.boundingBox())!;
+};
 const said = (l: Locator, text: string) => expect(l).toHaveAccessibleDescription(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 
 test('an example is taken off the wall by touching it, read, stamped, and the stamp stays', async ({ page, isMobile }) => {
@@ -107,12 +111,12 @@ test('reads and stamps with the keyboard alone', async ({ page }) => {
   await page.getByRole('group', { name: /종이 벽/ }).focus(); await page.keyboard.press('Tab');
   const now = () => page.evaluate(() => document.activeElement!.textContent!);
   const inList = () => page.evaluate(() => document.activeElement!.closest('#notes') !== null);
-  expect(await inList()).toBe(true); await expect(page.locator('.ring')).toBeVisible();
+  expect(await inList()).toBe(true); await expect(page.locator('.reached')).toBeVisible();
   const first = await now(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown');
   const chosen = await now(); expect(await inList()).toBe(true); expect(chosen).not.toBe(first);
   // far enough to leave the screen: the wall follows
   for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowDown');
-  await rest(page); const ring = (await page.locator('.ring').boundingBox())!, { width, height } = page.viewportSize()!;
+  await rest(page); const ring = (await page.locator('.reached').boundingBox())!, { width, height } = page.viewportSize()!;
   expect(ring.y).toBeGreaterThan(0); expect(ring.y + ring.height).toBeLessThan(height); expect(ring.x + ring.width / 2).toBeLessThan(width);
 
   const text = await now(); await page.keyboard.press('Enter');

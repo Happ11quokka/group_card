@@ -12,8 +12,8 @@ export interface Scene {
   painting(panel: number): Painting | undefined;
   /** the panel the visitor stands at */
   here(): number;
-  /** moves in front of a spot of a panel; `h` = height of the visible area */
-  approach(panel: number, at: { x: number; y: number }, h: number, ms: number): void;
+  /** moves in front of a spot of a panel; `h` = height of the visible area; `slow` = to be watched */
+  approach(panel: number, at: { x: number; y: number }, h: number, ms: number, slow?: boolean): void;
   /** no movement wanted */
   calm(): boolean;
   /** draw again */
@@ -25,6 +25,12 @@ export interface Scene {
 }
 
 export const el = <T extends HTMLElement>(root: ParentNode, selector: string) => root.querySelector(selector) as T;
+
+/** "위쪽 오른쪽": where on a panel a spot lies */
+export function sideOf(x: number, y: number): string {
+  const row = y > 10.7 ? '위쪽' : y > 5.3 ? '가운데' : '아래쪽', col = x < 3 ? '왼쪽' : x > 6 ? '오른쪽' : '가운데';
+  return row === col ? row : `${row} ${col}`;
+}
 
 /** Screen point -> coordinates of a panel. Both only hold while the folding screen is flat, that is up to the distance of one panel. */
 export function toPanel(c: Camera, panel: number, px: number, py: number) {
