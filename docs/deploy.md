@@ -1,8 +1,13 @@
 # 배포
 
+> **지금 운영 주소에는 1단계(마지막 커밋 `e706cf5`)가 올라가 있고, 아래는 그 배포의 기록이다.** `village` 브랜치는 Postgres와 `SECRET`이 필요한 서버라서(`docs/phase2.md`) 이 순서로 운영 서비스에 올리면 안 된다. 테스트 주소는 #20, 교체는 #31에서 정한다.
+>
+> `village`의 `tools/alive.mjs`는 새 서버를 점검한다. 지금 운영 주소는 1단계의 점검 도구로 본다:
+> `mkdir 빈폴더 && git archive e706cf5 tools/alive.mjs public | tar -x -C 빈폴더 && node 빈폴더/tools/alive.mjs`
+
 - 주소: https://saehae-hanjul.up.railway.app (로그인 없이 열림)
 - Railway 프로젝트 `saehae-hanjul`, 서비스 `web`, 환경 `production`. 다른 Railway 프로젝트와 연결되어 있지 않다.
-- 정적 페이지다. `Dockerfile`이 빌드하고 Caddy가 내보낸다. 서버에 저장하는 것은 없다.
+- 1단계는 정적 페이지다. `Dockerfile`이 빌드하고 Caddy가 내보낸다. 서버에 저장하는 것은 없다. `village`부터는 Node 서버(`server/`)가 내보낸다.
 
 ## 다시 배포하기
 
@@ -38,6 +43,6 @@ node tools/alive.mjs        # 패키지 설치 없이 실행된다
 
 - 주소를 바꾸면 `.env.production`의 `VITE_SITE_URL`도 바꾼다. 카카오톡 등의 미리보기 이미지 주소에 쓰인다.
 - 그림이 바뀌면 `tools/share-picture.mjs`로 미리보기 이미지(`public/share.jpg`)를 다시 만든다.
-- `Caddyfile`의 `Content-Security-Policy`는 페이지가 다른 서버와 통신하지 못하게 막는다. 방문자의 글과 사진이 밖으로 나가지 않는다는 약속을 지키는 장치이므로 풀지 않는다.
-- 캠페인을 시작할 때 `index.html`의 `noindex`를 지우면 검색에 나온다.
+- `Content-Security-Policy`(1단계는 `Caddyfile`, `village`는 `server/headers.ts`)는 페이지가 다른 서버와 통신하지 못하게 막는다. 방문자의 글과 사진이 다른 곳으로 나가지 않는다는 약속을 지키는 장치이므로 풀지 않는다.
+- 캠페인을 시작할 때 각 페이지 `index.html`의 `noindex`를 지우면 검색에 나온다.
 - 라이브러리, 글꼴, 모델을 바꾸면 `docs/licenses.md`를 고치고 `node tools/licenses.mjs`를 실행한다.

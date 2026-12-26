@@ -15,7 +15,7 @@ const line = (id: string, text: string, panel: string, x: number, y: number, mor
 
 async function open(page: Page, lines: object[] = []) {
   await page.addInitScript(lines => { if (lines.length && !localStorage.getItem('saehae-hanjul:lines')) localStorage.setItem('saehae-hanjul:lines', JSON.stringify({ version: 1, lines })); }, lines);
-  await page.goto('/'); await expect(page.locator('#app[data-panels=ready]')).toBeVisible({ timeout: 20_000 });
+  await page.goto('/demo/'); await expect(page.locator('#app[data-panels=ready]')).toBeVisible({ timeout: 20_000 });
 }
 async function rest(page: Page) {
   let last = await page.screenshot({ scale: 'css' });

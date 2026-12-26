@@ -1,4 +1,5 @@
-// What the pages and the server say to each other. Both sides import this file; it holds types and limits only.
+// What the pages and the server say to each other. Both sides import this file; it holds types and fixed words only.
+// The table at the end says which of it is there already. What is not may still change with the ticket that builds it.
 import type { Mind, PaperKey, Sticker } from '../line';
 
 /** waiting: only its writer sees it. shown: everybody does. hidden: reported or refused, only its writer is told. */
@@ -23,22 +24,20 @@ export interface State {
   /** new lines are taken right now */
   open: boolean;
   /** why not, when `open` is false */
-  closed?: 'before' | 'after' | 'paused';
-  /** ms */
-  from: number; until: number;
-  /** shown lines, and all their "나도요" together */
-  lines: number; metoo: number;
-  screens: number; perScreen: number;
-  contact?: string;
+  closed?: 'before' | 'after';
+  /** ms; without `from` it began with the server */
+  from?: number; until: number;
 }
 
 export interface NewLine {
   text: string; mind?: Mind; paper: PaperKey; form: PublicForm; stickers: Sticker[]; replyTo?: string;
-  /** made by the page for every line; sending the same one twice gives the same line back */
-  once: string;
+  /**
+   * Made by the page for every line (`newKey`), at random and never shown to others. Whoever has it can see and take back the line; the
+   * server keeps only a hash of it. The same key again gives the line that is there already, so a lost answer costs nothing:
+   * the page has the key before it sends anything.
+   */
+  key: string;
 }
-/** `key` is told only here. Whoever has it can take the line back. */
-export interface Posted { line: OwnLine; key: string }
 
 /** newest first; `next` goes into `before` for the following page */
 export interface Page { lines: PublicLine[]; next?: string; total: number }
@@ -54,19 +53,25 @@ export interface Failure { error: Problem; message: string; marks?: { from: numb
 export interface AdminLine extends OwnLine { reports: { reason: Reason; at: number }[] }
 
 /*
+  There:
+  GET    /api/health                                        { ok: true }, or 500 without the database
   GET    /api/state                                         State
-  GET    /api/screens/:screen                               { screen, lines: PublicLine[] }   shown lines of one folding screen
-  GET    /api/lines?q&mind&before&limit                     Page
-  GET    /api/lines/:id            [X-Line-Key]             PublicLine, or OwnLine with the key
-  POST   /api/lines                NewLine  X-Device        201 Posted
-  DELETE /api/lines/:id            X-Line-Key               204
-  PUT    /api/lines/:id/metoo      X-Device                 { metoo }
-  DELETE /api/lines/:id/metoo      X-Device                 { metoo }
-  POST   /api/lines/:id/report     { reason }  X-Device     204
-  POST   /api/admin/login          { password }             204, httpOnly cookie
-  POST   /api/admin/logout                                  204
-  GET    /api/admin/lines?status&before                     { lines: AdminLine[]; next?; waiting: number }
-  POST   /api/admin/lines/:id      { status: 'shown' | 'hidden' }   AdminLine
-  POST   /api/admin/writing        { on: boolean }          State
-  Everything else that goes wrong answers with a Failure and a fitting status code.
+
+  Agreed, comes with its ticket. State grows along: `lines` (shown ones, #19), `screens` and `perScreen` (#21), `metoo` (#23),
+  `closed: 'paused'` and `contact` (#24).
+  POST   /api/lines                NewLine  X-Device        201 OwnLine, 200 when the key was there already        #19
+  GET    /api/lines?q&mind&before&limit                     Page                                                  #19, q and mind #22
+  GET    /api/lines/:id            [X-Line-Key]             PublicLine, or OwnLine with the key                    #19
+  DELETE /api/lines/:id            X-Line-Key               204                                                   #22
+  GET    /api/screens/:screen                               { screen, lines: PublicLine[] }, the shown lines       #21
+  PUT    /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
+  DELETE /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
+  POST   /api/lines/:id/report     { reason }  X-Device     204                                                   #23
+  POST   /api/admin/login          { password }             204, cookie: HttpOnly, SameSite=Strict, Path=/api/admin, Secure in public   #19
+  POST   /api/admin/logout                                  204                                                   #19
+  GET    /api/admin/lines?status&before                     { lines: AdminLine[]; next?; waiting: number }        #19
+  POST   /api/admin/lines/:id      { status: 'shown' | 'hidden' }   AdminLine                                     #19
+  POST   /api/admin/writing        { on: boolean }          State                                                 #24
+
+  Everything that goes wrong answers with a Failure and a fitting status code (`refuse` in server/app.ts).
 */

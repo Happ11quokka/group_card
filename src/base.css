@@ -1,0 +1,15 @@
+/* What all pages have in common: letters, colours and a clean start. No rules about how a page is laid out. */
+@font-face { font-family: Gaegu; font-weight: 700; font-display: swap; src: url('@fontsource/gaegu/files/gaegu-korean-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Nanum Pen Script'; font-weight: 400; font-display: swap; src: url('@fontsource/nanum-pen-script/files/nanum-pen-script-korean-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Gowun Batang'; font-weight: 700; font-display: swap; src: url('@fontsource/gowun-batang/files/gowun-batang-korean-700-normal.woff2') format('woff2'); }
+@font-face { font-family: Gaegu; font-weight: 700; font-display: swap; unicode-range: U+0-FF, U+2010-2026; src: url('@fontsource/gaegu/files/gaegu-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Nanum Pen Script'; font-weight: 400; font-display: swap; unicode-range: U+0-FF, U+2010-2026; src: url('@fontsource/nanum-pen-script/files/nanum-pen-script-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Gowun Batang'; font-weight: 700; font-display: swap; unicode-range: U+0-FF, U+2010-2026; src: url('@fontsource/gowun-batang/files/gowun-batang-latin-700-normal.woff2') format('woff2'); }
+
+:root {
+  --hanji: #f6efe0; --hanji-shade: #e6dbc8; --ink: #2a2428; --brick: #a8321f;
+  --edge: max(14px, env(safe-area-inset-left)); --foot: max(14px, env(safe-area-inset-bottom));
+  font-family: 'Gowun Batang', serif; font-weight: 700; color: var(--ink); background: var(--hanji-shade);
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }

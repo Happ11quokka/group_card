@@ -1,5 +1,5 @@
 // Screenshots of the built page for looking at by eye.
-// usage: npm run build && npx vite preview --port 4318 &   then   node tools/shots.mjs http://localhost:4318 <out dir>
+// usage: npm run build && NODE_ENV=test PORT=4318 npm start &   then   node tools/shots.mjs http://localhost:4318/demo/ <out dir>
 import { chromium } from '@playwright/test';
 const [url, dir] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: 'chrome' });

@@ -6,7 +6,7 @@ const LINE = { form: 'memo', paper: 'white', topics: [], stickers: [], mind: '�
 
 /** Whatever lies on top of the wall: nothing covers anything else, nothing sticks out of the window. Only the note about the examples may be a line of the title. */
 const clashes = (page: Page) => page.evaluate(() => {
-  const all = [...document.querySelectorAll<HTMLElement>('.title, .example, .tip, .hint, .walk, .tools button, .chip, .roll-in, .lamp p, .lamp button, .hand-links > *, .hand-row button, .reveal p, .reveal button')]
+  const all = [...document.querySelectorAll<HTMLElement>('.title, .demo > *, .example, .tip, .hint, .walk, .tools button, .chip, .roll-in, .lamp p, .lamp button, .hand-links > *, .hand-row button, .reveal p, .reveal button')]
     .filter(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('[hidden]')).map(e => {
       // of a line of words only the words count, not the empty room beside them
       const range = document.createRange(); range.selectNodeContents(e); const r = (e.tagName === 'P' ? range : e).getBoundingClientRect(); return { e, name: `${e.className || e.id || e.parentElement!.className} “${(e.textContent ?? '').trim().slice(0, 14)}”`, r };
@@ -26,7 +26,7 @@ test('nothing covers anything else on any size of window', async ({ page, isMobi
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(line => localStorage.setItem('saehae-hanjul:lines', JSON.stringify({ version: 1, lines: [line] })), LINE);
   for (const [width, height] of SIZES) {
-    await page.setViewportSize({ width, height }); await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor();
+    await page.setViewportSize({ width, height }); await page.goto('/demo/'); await page.locator('#app[data-panels=ready]').waitFor();
     const look = async (where: string) => { await page.waitForTimeout(60); expect.soft(await clashes(page), `${width} x ${height}, ${where}`).toEqual([]); };
     await look('the first moment');
     await button(page, '그림 보기').click(); await look('in front of a picture');

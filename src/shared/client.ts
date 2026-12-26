@@ -1,10 +1,12 @@
 // The only way from the pages to the server, and what this browser remembers about its own public lines.
-import type { Failure, NewLine, OwnLine, Page, Posted, PublicLine, Query, Reason, State } from './api';
+import type { Failure, NewLine, OwnLine, Page, PublicLine, Query, Reason, State } from './api';
 
 export class Refused extends Error {
   constructor(readonly failure: Failure, readonly status: number) { super(failure.message); }
 }
 const OFFLINE: Failure = { error: 'server', message: '서버와 연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.' };
+/** somebody else answered: the host while the server starts again, or a login page of a public wifi */
+const STRANGE: Failure = { error: 'server', message: '서버가 잠깐 쉬고 있어요. 잠시 뒤에 다시 눌러 주세요.' };
 
 export async function ask<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
   let answer: Response;
@@ -17,31 +19,35 @@ export async function ask<T>(path: string, init: { method?: string; body?: unkno
   } catch { throw new Refused(OFFLINE, 0); }
   if (answer.status === 204) return undefined as T;
   const body = await answer.json().catch(() => undefined);
-  if (!answer.ok || body === undefined) throw new Refused(typeof body?.message === 'string' ? body : OFFLINE, answer.status);
+  if (!answer.ok || body === undefined) throw new Refused(typeof body?.message === 'string' ? body : STRANGE, answer.status);
   return body as T;
 }
 
-const KEPT = 'saehae-hanjul:public', DEVICE = 'saehae-hanjul:device';
+// The names of the public pages. The demo has its own, see "저장 공간" in docs/phase2.md: neither ever reads or changes what belongs to the other.
+const KEPT = 'saehae-public:lines', DEVICE = 'saehae-public:device';
 /** One of this browser's lines: enough to find it again and to take it back. */
 export interface Own { id: string; key: string; at: number }
 interface Kept { own: Own[]; metoo: string[] }
 
 const shelf = () => { try { return window.localStorage; } catch { return undefined; } };
-let memory: Kept = { own: [], metoo: [] };                    // for browsers that keep nothing
+/** what counts once the browser has refused to keep something */
+let memory: Kept | undefined;
 function read(): Kept {
+  if (memory) return memory;
   try {
-    const k = JSON.parse(shelf()?.getItem(KEPT) ?? 'null');
-    if (Array.isArray(k?.own) && Array.isArray(k?.metoo)) return memory = { own: k.own, metoo: k.metoo };
-  } catch { /* nothing usable there */ }
-  return memory;
+    const k = JSON.parse(shelf()?.getItem(KEPT) ?? 'null'), text = (o: unknown) => typeof o === 'string';
+    return { own: Array.isArray(k?.own) ? k.own.filter((o: Own | null) => text(o?.id) && text(o?.key) && Number.isFinite(o?.at)) : [], metoo: Array.isArray(k?.metoo) ? k.metoo.filter(text) : [] };
+  } catch { return { own: [], metoo: [] }; }
 }
 /** false: only remembered until the page is closed */
 function write(k: Kept): boolean {
-  memory = k;
-  try { const s = shelf(); if (!s) return false; s.setItem(KEPT, JSON.stringify(k)); return true; } catch { return false; }
+  try { const s = shelf(); if (s) { s.setItem(KEPT, JSON.stringify(k)); memory = undefined; return true; } } catch { /* full, or not allowed */ }
+  memory = k; return false;
 }
 
 let device: string | undefined;
+/** for `NewLine.key`; the same one as long as it is about the same line */
+export const newKey = () => crypto.randomUUID();
 /** A random number of this browser. It says nothing about the person; the server keeps only a hash of it. */
 function deviceId(): string {
   if (device) return device;
@@ -63,9 +69,9 @@ export function getLines(query: Query = {}) {
 export const getOwn = (o: Own) => ask<OwnLine>(`lines/${o.id}`, { headers: { 'X-Line-Key': o.key } });
 
 /** `kept` false: this browser cannot remember that the line is its own */
-export async function post(line: NewLine): Promise<Posted & { kept: boolean }> {
-  const posted = await ask<Posted>('lines', { method: 'POST', body: line, headers: me() }), k = read();
-  return { ...posted, kept: write({ ...k, own: [...k.own.filter(o => o.id !== posted.line.id), { id: posted.line.id, key: posted.key, at: posted.line.at }] }) };
+export async function post(line: NewLine): Promise<{ line: OwnLine; kept: boolean }> {
+  const there = await ask<OwnLine>('lines', { method: 'POST', body: line, headers: me() }), k = read();
+  return { line: there, kept: write({ ...k, own: [...k.own.filter(o => o.id !== there.id), { id: there.id, key: line.key, at: there.at }] }) };
 }
 export async function takeBack(o: Own) {
   await ask<void>(`lines/${o.id}`, { method: 'DELETE', headers: { 'X-Line-Key': o.key } }).catch(e => { if (!(e instanceof Refused && e.status === 404)) throw e; });

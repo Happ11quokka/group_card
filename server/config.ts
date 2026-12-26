@@ -1,0 +1,51 @@
+// Everything the server is told from outside, read once at the start. Whatever is missing or wrong is said all at once, and then the
+// server does not start: a wall that forgets what people wrote, or takes lines at the wrong time, is worse than none.
+
+/** new lines are taken from `from` on and before `until`, in ms */
+export interface Season { from?: number; until: number }
+export interface Config {
+  port: number; host?: string;
+  /** `folder`: where PGlite keeps its files; without it everything is gone at the end */
+  database: { url: string } | { folder?: string };
+  /** mixed into every hash of a device number or a key */
+  secret: string;
+  /** without it nobody can be the admin */
+  adminPassword?: string;
+  season: Season;
+}
+
+export class Misconfigured extends Error {
+  constructor(reasons: string[]) { super(`설정이 맞지 않아 서버를 시작하지 않아요.\n${reasons.map(r => `- ${r}`).join('\n')}`); }
+}
+
+/** The end of Seollal 2027 in Korea. */
+const UNTIL = '2027-02-08T00:00:00+09:00';
+
+export function readConfig(env: Record<string, string | undefined>): Config {
+  const wrong: string[] = [], given = (name: string) => env[name]?.trim() || undefined;
+  // Only who says so gets the small database and the well-known secret. A forgotten NODE_ENV counts as the public server.
+  const trying = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+
+  const url = given('DATABASE_URL');
+  if (!url && !trying) wrong.push('DATABASE_URL이 없어요. 방문자의 글을 저장할 Postgres 주소를 넣어 주세요. (내 컴퓨터에서 볼 때는 npm run dev)');
+  if (url && !/^postgres(ql)?:\/\//.test(url)) wrong.push('DATABASE_URL이 postgres:// 로 시작하지 않아요.');           // never print it, there is a password in it
+
+  const secret = given('SECRET') ?? (trying ? 'nobody writes anything real here' : '');
+  if (secret.length < 32) wrong.push('SECRET이 없거나 32자보다 짧아요.');
+
+  const port = Number(given('PORT') ?? 8080);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) wrong.push('PORT가 올바른 번호가 아니에요.');
+
+  const time = (name: string, usual?: string) => {
+    const text = given(name) ?? usual; if (!text) return undefined;
+    // without the offset it would be read in the time zone of the server, nine hours off
+    const ms = /T.*(Z|[+-]\d\d:\d\d)$/.test(text) ? Date.parse(text) : NaN;
+    if (Number.isNaN(ms)) wrong.push(`${name}을 읽을 수 없어요. 2027-02-08T00:00:00+09:00 처럼 시간대까지 적어 주세요.`);
+    return ms;
+  };
+  const from = time('OPEN_FROM'), until = time('OPEN_UNTIL', UNTIL)!;
+  if (from !== undefined && from >= until) wrong.push('OPEN_FROM이 OPEN_UNTIL보다 늦어요.');
+
+  if (wrong.length) throw new Misconfigured(wrong);
+  return { port, host: given('HOST'), database: url ? { url } : { folder: given('DATABASE_FOLDER') }, secret, adminPassword: given('ADMIN_PASSWORD'), season: { from, until } };
+}

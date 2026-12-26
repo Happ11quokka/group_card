@@ -1,5 +1,6 @@
 // Writes public/licenses.html: everything the page delivers that others have made, with the full licence texts that have to go
 // along with it. Run it again after changing a dependency. usage: node tools/licenses.mjs
+// What only the server uses never reaches a visitor; it is named in docs/licenses.md.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 const info = name => JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8'));
 const text = name => readFileSync(`node_modules/${name}/LICENSE`, 'utf8');
@@ -17,7 +18,8 @@ const ALL = [
   ['배경 지우기 모델', 'U-2-Net small (u2netp.onnx)', '', 'Apache-2.0', 'github.com/xuebinqin/U-2-Net', apache],
   ['모델 파일 배포', 'rembg (v0.0.0에 실린 모델 파일)', '', 'MIT', 'github.com/danielgatis/rembg', mit('2020 Daniel Gatis')],
 ];
-const shipped = new Set(Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies)), listed = new Set(ALL.map(a => a[2]));
+const SERVER = ['hono', '@hono/node-server', 'pg'];
+const shipped = new Set(Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies)), listed = new Set([...ALL.map(a => a[2]), ...SERVER]);
 const missing = [...shipped].filter(n => !listed.has(n)); if (missing.length) throw new Error(`not in the list: ${missing}`);
 const safe = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const rows = ALL.map(([use, name, pack, licence, home, own]) => {

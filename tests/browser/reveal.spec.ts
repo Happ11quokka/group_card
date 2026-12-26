@@ -11,7 +11,7 @@ const shot = async (page: Page) => readPng(await page.screenshot({ scale: 'css' 
 
 /** Writes a line, optionally for another panel, and pins it. */
 async function pin(page: Page, panel?: string, open = true) {
-  if (open) await page.goto('/');
+  if (open) await page.goto('/demo/');
   if (panel) await page.locator('#app[data-panels=ready]').waitFor();
   await button(page, '한 줄 남기기').click(); await button(page, /^제안/).click();
   await button(page, '노랑').click(); await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill('등본 한 장이면 다 되는 새해');
@@ -96,7 +96,7 @@ test('with reduced motion only the result is there, on every panel', async ({ pa
   for (const [i, [title, alt]] of all.entries()) {
     await pin(page, i ? title : undefined, !i);
     await expect(status(page)).toHaveText(`${title} 그림 한 폭이 보여요.`, { timeout: 500 });
-    await expect(live(page)).toContainText(`‘${title}’ 그림의 한 조각이 됐어요`); await expect(picture(page, alt)).toBeInViewport({ ratio: 1 });
+    await expect(live(page)).toContainText(`‘${title}’ 그림의 한 조각이 됐어요`); await expect(picture(page, alt)).toBeInViewport({ ratio: 0.9999 });          // all of it, but for the rounding of the browser
     await ringed(page); await button(page, '닫기').click();
   }
   expect(clips).toEqual([]);
@@ -123,7 +123,7 @@ test('on the whole screen the six pictures move one after the other, from one vi
     const film = new Set<HTMLVideoElement>(); Object.assign(window, { film });
     HTMLMediaElement.prototype.play = async function () { film.add(this as HTMLVideoElement); };
   });
-  await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor(); expect(clips).toEqual([]);
+  await page.goto('/demo/'); await page.locator('#app[data-panels=ready]').waitFor(); expect(clips).toEqual([]);
   await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
   await expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두/);
   const turnTo = async (second: number) => {

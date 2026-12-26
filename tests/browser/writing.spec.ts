@@ -10,7 +10,7 @@ const mine = (page: Page) => page.getByRole('list', { name: '내가 붙인 한 �
 const live = (page: Page) => page.locator('#say');
 
 async function open(page: Page) {
-  await page.goto('/');
+  await page.goto('/demo/');
   await expect(button(page, '한 줄 남기기')).toBeVisible();
 }
 async function write(page: Page, paper = '노랑', words = TEXT) {
