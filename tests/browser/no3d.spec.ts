@@ -18,3 +18,7 @@ test('the demo still says that it is one and leads to the real thing', async ({ 
   await page.goto('/demo/'); const heading = page.getByRole('heading', { name: '이 기기에서는 3D 벽을 볼 수 없어요' }), real = page.getByRole('link', { name: '실제로 참여하기' });
   const [a, b] = [(await heading.boundingBox())!, (await real.boundingBox())!]; expect(b.y + b.height).toBeLessThanOrEqual(a.y); await real.click(); await expect(page).toHaveURL('/write/');
 });
+
+test('one is led to where one can write all the same', async ({ page }) => {
+  await page.goto('/demo/'); const write = page.getByRole('link', { name: '3D 없이 한 줄 쓰기' }); await expect(write).toBeInViewport({ ratio: 1 }); await write.click(); await expect(page).toHaveURL('/write/');
+});

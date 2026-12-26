@@ -24,50 +24,62 @@
 </head>
 <body>
   <main id="app" aria-busy="true">
-    <header class="title">
-      <h1>한 줄로 그리는 새해</h1>
-      <p>내가 바꾸고 싶은 행정 불편 한 줄</p>
-      <button type="button" id="sound" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="horn" d="M3 9.5v5h4l5.5 4.5V5L7 9.5z"/><path class="waves" d="M15.8 8.6a5 5 0 0 1 0 6.8M18.6 6a9 9 0 0 1 0 12"/><path class="cross" d="M16 9.4l5.2 5.2M21.2 9.4L16 14.6"/></svg><span>소리 켜기</span></button>
-      <div class="demo"><b>데모</b><a href="/write/">실제로 참여하기</a></div>
-    </header>
+    <a class="skip" href="#write">글 목록 건너뛰고 한 줄 쓰러 가기</a>
+    <div class="top" id="top">
+      <div class="head">
+        <header class="title">
+          <h1>한 줄로 그리는 새해</h1>
+          <button type="button" id="sound" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="horn" d="M3 9.5v5h4l5.5 4.5V5L7 9.5z"/><path class="waves" d="M15.8 8.6a5 5 0 0 1 0 6.8M18.6 6a9 9 0 0 1 0 12"/><path class="cross" d="M16 9.4l5.2 5.2M21.2 9.4L16 14.6"/></svg><span>소리 <i>켜기</i></span></button>
+          <p>행정 불편 한 줄이 모여 새해 그림이 돼요</p>
+          <button type="button" class="example" id="about" aria-haspopup="dialog"><span id="whose">벽에 붙은 글은</span> 모두 <b>가상의 예시</b>예요 <u>안내</u></button>
+        </header>
+        <div class="demo"><b>데모</b><a href="/write/">실제로 참여하기</a></div>
+      </div>
+      <div class="side" id="side"></div>
+    </div>
 
-    <div class="stage" id="stage" tabindex="0" role="group" aria-label="종이 벽. 화살표로 움직이고 더하기와 빼기로 확대하거나 축소해요. 페이지 업과 페이지 다운으로 폭을 옮겨요. 탭을 누르면 종이를 하나씩 골라 읽을 수 있어요.">
+    <div class="stage" id="stage" tabindex="0" role="group" aria-label="종이 벽. 화살표로 움직이고 더하기와 빼기로 확대하거나 축소해요. 페이지 업과 페이지 다운으로 옆 그림으로 가요. 탭을 누르면 종이를 하나씩 골라 읽을 수 있어요.">
       <canvas id="wall" aria-hidden="true"></canvas>
       <div class="texts" id="texts">
         <div class="picture" id="picture" role="img"></div>
         <ul id="notes" aria-label="벽에 붙은 한 줄. 모두 가상의 예시 글이에요. 화살표로 옆 종이로 가고 엔터로 크게 읽어요."></ul>
       </div>
     </div>
-    <div class="panels" id="panels" role="group" aria-label="병풍 여섯 폭" hidden></div>
+    <div class="panels" id="panels" role="group" aria-label="여섯 그림" hidden></div>
 
     <p class="loading" id="loading">종이를 붙이고 있어요</p>
     <p class="status" id="status" role="status"></p>
     <p class="status" id="say" aria-live="polite"></p>
 
-    <button type="button" class="example" id="about" aria-haspopup="dialog"><span><span id="whose">벽에 붙은 글은</span> 모두 <b>가상의 예시</b>예요</span> <u><span>작품 </span>안내</u></button>
-    <nav class="walk" id="walk" aria-label="폭 옮기기" hidden>
-      <button type="button" id="prev">‹</button>
-      <span id="here"></span>
-      <button type="button" id="next">›</button>
-      <button type="button" id="whole">병풍 전체</button>
-    </nav>
-    <p class="hint" id="hint" aria-hidden="true" hidden>그림은 누르고, 두루마리는 당겨 보세요</p>
-    <p class="tip" id="tip" aria-hidden="true" hidden></p>
     <p class="tip absent" id="absent" aria-hidden="true" hidden></p>
-    <div class="tools" role="group" aria-label="쓰기와 보기">
-      <button type="button" id="write">한 줄 남기기</button>
-      <button type="button" id="toggle">그림 보기</button>
-      <button type="button" id="in" aria-label="확대">+</button>
-      <button type="button" id="out" aria-label="축소">−</button>
+    <div class="dock" id="dock">
+      <div class="slot">
+        <nav class="walk" id="walk" aria-label="다른 그림 보기" hidden>
+          <button type="button" id="prev">‹</button>
+          <span id="here"></span>
+          <button type="button" id="next">›</button>
+          <button type="button" id="whole">모두 보기</button>
+        </nav>
+        <p class="hint" id="hint" aria-hidden="true" hidden>그림이나 두루마리를 눌러 보세요</p>
+        <p class="tip" id="tip" aria-hidden="true" hidden></p>
+      </div>
+      <div class="tools" role="group" aria-label="쓰기와 보기">
+        <button type="button" id="write">한 줄 남기기</button>
+        <div class="look">
+          <button type="button" id="toggle">그림 보기</button>
+          <button type="button" id="in" aria-label="확대">+</button>
+          <button type="button" id="out" aria-label="축소">−</button>
+        </div>
+      </div>
     </div>
 
     <section class="fallback" id="fallback" hidden>
       <div class="fallback-words">
         <h2 id="fallback-title"></h2>
         <p id="fallback-text"></p>
-        <button type="button" id="retry">다시 열기</button>
+        <p><a class="go" href="/write/">3D 없이 한 줄 쓰기</a> <button type="button" id="retry">다시 열기</button></p>
       </div>
-      <h3>한 줄로 그린 여섯 폭 병풍</h3>
+      <h3>한 줄로 그린 여섯 그림</h3>
       <div class="fallback-pictures" id="fallback-pictures"></div>
       <h3>벽에 붙은 한 줄</h3>
       <p>모두 가상의 예시예요.</p>

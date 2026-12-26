@@ -1,7 +1,7 @@
 import './style.css';
 import { About } from './about';
 import { Calm } from './calm';
-import { attachGestures, Camera, type View } from './camera';
+import { attachGestures, Camera, type Inset, type View } from './camera';
 import { WritingFlow } from './compose/flow';
 import type { Scene } from './compose/scene';
 import { absent, FILM, FIRST, PANELS } from './data/panels';
@@ -16,11 +16,11 @@ import { Examples } from './read/examples';
 import { Album, Photos } from './photo/photos';
 import { Reader } from './read/reader';
 import { Reveal } from './reveal';
-import { arrange, panelAt } from './screen';
+import { arrange, panelAt, roomForNames } from './screen';
 import { Scrolls } from './scrolls/scrolls';
 import { Share } from './share/share';
 import { Sound } from './sound';
-import { browserShelf, LineStore, StampStore } from './store';
+import { browserShelf, DraftStore, LineStore, StampStore } from './store';
 import { Ties } from './tie';
 import { TextLayer, type Hung } from './textLayer';
 import { loadFaceArt } from './wall/face';
@@ -84,8 +84,37 @@ const AGAIN = [0, 1000, 2500, 6000];
 /** longest wait for the handwriting once everything else is there, in ms: the papers are written only once, so a slow line gets its time */
 const FONTS = 12_000;
 const upright = () => innerWidth < innerHeight;
-/** The demo has a slip under the title. On an upright phone nothing is free beside the pictures, so they begin below it; 92: where they begin otherwise (camera.ts). */
-const below = () => Math.max(0, (document.querySelector('.demo')?.getBoundingClientRect().bottom ?? 0) + 2 - 92);
+/**
+ * Where the pictures have room between what lies along the upper and the lower edge, in front of one of them and of all six, and how
+ * the six are arranged in it. Measured on the page itself, because the letters are as large as the device wants them.
+ */
+function survey() {
+  const app = $('app'), walk = $('walk'), hint = $('hint'), parts = [walk, hint, $('tip')], was = parts.map(p => p.hidden), before = app.className, W = innerWidth, H = innerHeight;
+  const look = (shown: HTMLElement, whole: boolean) => {
+    app.classList.add('far'); app.classList.toggle('whole', whole); parts.forEach(p => { p.hidden = p !== shown; });
+    // the own lines wait beside the pictures; only from afar, when the small roll has gone, their button counts
+    const upper = [...document.querySelectorAll(whole ? '.title, .demo, .chip' : '.title, .demo')].map(e => e.getBoundingClientRect());
+    return { top: Math.max(...upper.map(r => r.bottom)) + 4, right: Math.max(...upper.filter(r => r.left < W / 2).map(r => r.right)), bottom: H - $('dock').getBoundingClientRect().top + 4 };
+  };
+  const one = look(walk, false), all = look(hint, true); app.className = before; parts.forEach((p, i) => { p.hidden = was[i]; });
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), letter = Math.max(rem * 0.875, Math.min(rem * 1.0625, W * 0.011));
+  const phone = W < 840 && H > 480, panel: Inset = phone ? { top: one.top, bottom: Math.max(one.bottom, W < 360 ? 150 : 138) } : { top: 26, bottom: Math.max(one.bottom, 78) };
+  // on a wide screen the picture stands beside the title, unless that is too broad for it
+  if (!phone && one.right + 6 > W / 2 - (H - panel.top - panel.bottom) * 0.29) panel.top = one.top;
+  let whole: Inset = { top: all.top, bottom: all.bottom }, names: number | undefined, nameless = false;
+  if (upright()) {
+    whole.bottom += rem * (H < 700 ? 1.35 : 2.5);                         // the names of the rolls
+    const room = roomForNames(PANELS.length, W, H - whole.top - whole.bottom, letter * 2.4 + 8); names = room.names; nameless = room.wide < letter * 3.62;
+    if (nameless) names = undefined;
+  } else {
+    // in the middle, as long as the scroll at the upper left does not come under the title; then further down
+    const { whole: w } = arrange(PANELS.length, false), scale = (top: number) => Math.min(W / w.w, (H - top - whole.bottom) / w.h), gap = -w.y;
+    const first = (top: number) => { const k = scale(top); return top + (H - top - whole.bottom - w.h * k) / 2 + gap * k; };
+    let top = 26; while (first(top) < all.top && top < all.top) top += 4;
+    whole = { top, bottom: whole.bottom }; nameless = 8.9 * scale(top) < letter * 3.62;
+  }
+  return { screen: arrange(PANELS.length, upright(), names), insets: { panel, whole }, nameless };
+}
 
 async function start() {
   const stage = $('stage'), canvas = $<HTMLCanvasElement>('wall');
@@ -97,12 +126,12 @@ async function start() {
 
   await Promise.race([intro.begun, new Promise(done => setTimeout(done, 700))]);
 
-  const screen = arrange(PANELS.length, upright()), origin = screen.panels[FIRST], from = PANELS[FIRST].start;
+  let room = survey(); const { screen } = room, origin = screen.panels[FIRST], from = PANELS[FIRST].start;
   const wall = new Wall(canvas, art, screen);
   canvas.addEventListener('webglcontextlost', () => showFallback(
     '그림을 그리다 멈췄어요', '기기의 3D 기능이 잠깐 끊겼어요. 다시 열면 대부분 바로 보여요.'));
 
-  const camera = new Camera(screen, { x: origin.x + from.x, y: origin.y + from.y }, innerWidth, innerHeight, below());
+  const camera = new Camera(screen, { x: origin.x + from.x, y: origin.y + from.y }, innerWidth, innerHeight, room.insets); $('app').classList.toggle('nameless', room.nameless);
   const texts = new TextLayer({ box: $('texts'), notes: $('notes'), picture: $('picture'), status: $('status'), panels: $('panels') }, PANELS, i => goTo(i));
   const lines = LINES.map(onWall), up: (Hung & { painting: Painting } | undefined)[] = [];
   const hang = async (i: number, [painting, texture]: Awaited<ReturnType<typeof load>>) => {
@@ -135,20 +164,21 @@ async function start() {
     wall.render(camera); texts.update(camera, at); flow.mine.update(camera); reveal.update(camera); scrolls.update();
     toggle.textContent = far > 0.6 ? '글 읽기' : '그림 보기';
     zoomIn.disabled = view.h <= camera.closestHeight * 1.001; zoomOut.disabled = view.h >= camera.fitHeight * 0.999;
+    $('app').classList.toggle('far', far >= 0.6); $('app').classList.toggle('whole', whole);
     $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; drawn ||= far > 0.8; advise(far, wide); stage.classList.toggle('whole', whole);
     $('here').textContent = PANELS[at].title;
     // not `disabled`, that would take the keyboard focus away at the ends of the row
     const first = at === 0, last = at === PANELS.length - 1;
     prev.setAttribute('aria-disabled', String(first)); next.setAttribute('aria-disabled', String(last));
-    prev.setAttribute('aria-label', first ? '앞 폭 없음' : `앞 폭, ${PANELS[at - 1].title}`);
-    next.setAttribute('aria-label', last ? '다음 폭 없음' : `다음 폭, ${PANELS[at + 1].title}`);
+    prev.setAttribute('aria-label', first ? '앞 그림 없음' : `앞 그림, ${PANELS[at - 1].title}`);
+    next.setAttribute('aria-label', last ? '다음 그림 없음' : `다음 그림, ${PANELS[at + 1].title}`);
     // something above may have asked for the next one already
     before = now; if (moving) frame ||= requestAnimationFrame(draw);
   };
   /** One thing to try at a time: what is known already is not said again. */
   const advise = (far: number, wide: number) => {
     const gap = texts.absent.has(at); $('absent').hidden = !gap || wide > 0.4; if (gap) $('absent').textContent = absent(PANELS[at]);
-    const text = far > 0.5 || gap ? '' : !examples.known && !drawn ? '종이는 눌러 읽고, 멀어지면 그림이 보여요' : !examples.known ? '종이를 누르면 떼어서 크게 읽을 수 있어요' : !drawn ? '멀리서 보면 이 종이들이 그림이 돼요' : '';
+    const text = far > 0.5 || gap ? '' : !examples.known && !drawn && !flow.mine.lines.length ? '‘한 줄 남기기’를 눌러 바꾸고 싶은 불편을 적어 보세요. 글이 모여 새해 그림이 돼요.' : !examples.known ? '종이를 누르면 크게 읽을 수 있어요' : !drawn ? '‘그림 보기’를 누르면 이 글들이 그림이 돼요' : '';
     $('tip').hidden = !text; if (text && $('tip').textContent !== text) $('tip').textContent = text;
   };
   const changed = () => { if (!frame) { before = performance.now(); frame = requestAnimationFrame(draw); } };
@@ -173,7 +203,7 @@ async function start() {
     say: text => { $('say').textContent = text; },
   };
   const late = await Promise.race([known.then(() => false), new Promise<boolean>(ok => setTimeout(ok, 1500, true))]);        // the wall does not wait for photos for ever
-  const reader = new Reader(scene), flow = new WritingFlow(scene, $('write'), store, reader);
+  const drafts = new DraftStore(browserShelf()), reader = new Reader(scene), flow = new WritingFlow(scene, $('write'), store, drafts, reader);
   if (late) void known.then(() => flow.mine.refresh());
   const examples = new Examples(scene, reader, up, new StampStore(browserShelf()), new Prints(wall, printArt), texts);
   examples.free = () => !flow.mine.asleep; examples.show(FIRST);
@@ -198,10 +228,12 @@ async function start() {
   flow.onNoise = noise => { if (noise === 'pin') { sound.play('paper', 0.8, 0.19); sound.play('pin', 1, 0, 0.19); } else sound.play('stamp', 0.8); };
   const share = new Share(scene, flow.mine);
   reveal.onShare = line => void share.open(line); flow.mine.share = line => void share.open(line);
+  // a plain jump to a place on the page would only scroll; this one takes the keyboard along
+  document.querySelector<HTMLElement>('.skip')!.onclick = e => { e.preventDefault(); $('write').focus(); };
   // the clip has the time of writing to arrive
   $('write').addEventListener('click', quiet);
 
-  const scrolls = new Scrolls({ stage, app: scene.app, camera, store, calm: scene.calm, changed, say: scene.say, opening: () => { reveal.leave(); lamp.off(); reader.putBack(false); }, goThere: () => $('whole').click(), topic: t => lamp.light(t), pulled: speed => sound.pull(speed), sealed: () => sound.play('stamp', 0.8) });
+  const scrolls = new Scrolls({ stage, app: scene.app, camera, store, drafts, calm: scene.calm, changed, say: scene.say, opening: () => { reveal.leave(); lamp.off(); reader.putBack(false); }, goThere: () => $('whole').click(), topic: t => lamp.light(t), pulled: speed => sound.pull(speed), sealed: () => sound.play('stamp', 0.8) });
   flow.onScroll((topic, draft) => scrolls.show(topic, { draft, from: $('write') }));
 
   attachGestures(stage, camera, () => { heading = undefined; reveal.taken(); lamp.taken(); ties.taken(); changed(); }, () => calm.on, p => {
@@ -220,10 +252,17 @@ async function start() {
   $('whole').onclick = () => fly(camera.wholeView(), 1800);
   zoomIn.onclick = () => fly(camera.step(false), camera.wide > 0.02 ? 1200 : 320);
   zoomOut.onclick = () => { const to = camera.step(true); fly(to, to.h > camera.panelHeight * 1.01 ? 1500 : 420); };
-  addEventListener('resize', () => {
-    const screen = arrange(PANELS.length, upright());
-    camera.below = below(); camera.resize(innerWidth, innerHeight, screen); wall.arrange(screen); wall.resize(innerWidth, innerHeight); reveal.resized(); reader.resized(); changed();
-  });
+  const resized = () => {
+    room = survey(); scene.app.classList.toggle('nameless', room.nameless);
+    camera.resize(innerWidth, innerHeight, room.screen, room.insets); wall.arrange(room.screen); wall.resize(innerWidth, innerHeight); reveal.resized(); reader.resized(); changed();
+  };
+  addEventListener('resize', resized);
+  // the letters have come, are larger now, or say something else: only then something moves
+  const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b), check = () => {
+    // with large letters there is no room beside the title: then the small roll does not hang from the edge of the screen
+    $('top').classList.toggle('stacked', innerWidth >= 380 && $('side').offsetTop > 60);
+    const now = survey(); if (!same(now, room)) resized(); };
+  new ResizeObserver(check).observe($('top')); document.fonts.addEventListener('loadingdone', check);
 
   wall.resize(innerWidth, innerHeight); draw(performance.now());
   $('app').removeAttribute('aria-busy');
@@ -248,11 +287,11 @@ async function start() {
 
 if (!has3d()) {
   showFallback('이 기기에서는 3D 벽을 볼 수 없어요',
-    '브라우저를 최신으로 바꾸거나, 설정에서 하드웨어 가속을 켜거나, 다른 기기로 열어 보세요. 그림과 글은 아래에서 바로 볼 수 있어요.');
+    '글은 3D 없이도 쓸 수 있어요. 벽까지 보려면 브라우저를 최신으로 바꾸거나 다른 기기로 열어 보세요. 그림과 예시 글은 아래에 있어요.');
 } else {
   void intro.play();
   start().catch(e => {
     console.error(e);
-    showFallback('벽을 불러오지 못했어요', '인터넷 연결을 확인하고 다시 열어 주세요. 그림과 글은 아래에서도 볼 수 있어요.');
+    showFallback('벽을 불러오지 못했어요', '인터넷 연결을 확인하고 다시 열어 주세요. 3D 없이 글만 쓸 수도 있어요. 그림과 예시 글은 아래에 있어요.');
   });
 }

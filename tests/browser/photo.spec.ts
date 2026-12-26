@@ -23,7 +23,7 @@ async function desk(page: Page, form: string | RegExp = /^사진/) {
   await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click(); await button(page, form).click();
 }
 async function pin(page: Page) {
-  await button(page, '벽으로 가져가기').click(); await button(page, '압정 꽂기').click();
+  await button(page, '붙일 자리 보기').click(); await button(page, '여기에 붙이기').click();
   await expect(page.getByText(/^붙였어요\./).first()).toBeAttached();
 }
 const look = async (page: Page) => { await page.waitForTimeout(80); return readPng(await page.screenshot({ scale: 'css' })); };
@@ -111,7 +111,7 @@ test('a red thread passes behind a photo sticker, not across it', async ({ page 
 test('no room, no picture, no photo at all: plain words', async ({ page }) => {
   await page.route(/\.onnx$/, r => r.abort());
   await page.addInitScript(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
-  await desk(page); await button(page, '벽으로 가져가기').click();
+  await desk(page); await button(page, '붙일 자리 보기').click();
   await expect(page.locator('#desk-notice')).toHaveText('붙일 사진을 먼저 골라 주세요.'); await expect(file(page)).toBeFocused();
   await file(page).setInputFiles({ name: 'list.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await expect(state(page)).toContainText('사진으로 열 수 없어요');
   await file(page).setInputFiles({ name: 'IMG_1.HEIC', mimeType: 'image/heic', buffer: Buffer.from('hello') }); await expect(state(page)).toContainText('아이폰 사진 형식');

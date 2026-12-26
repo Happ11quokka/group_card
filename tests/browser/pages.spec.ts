@@ -34,7 +34,7 @@ test('from the first page to writing, to the village and to the demo, and from t
 
 test('the way out of the demo lies on no picture and no scroll when all of them are seen together', async ({ page, isMobile }) => {
   test.skip(isMobile, 'goes through the sizes by itself'); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/demo/');
-  await page.getByRole('button', { name: '그림 보기' }).click(); await page.getByRole('button', { name: '병풍 전체' }).click(); await expect(page.getByRole('status')).toHaveText(/^여섯 폭 병풍이 모두 보여요/);
+  await page.getByRole('button', { name: '그림 보기' }).click(); await page.getByRole('button', { name: '모두 보기' }).click(); await expect(page.getByRole('status')).toHaveText(/^여섯 그림이 모두 보여요/);
   for (const [width, height] of [[360, 640], [390, 844], [667, 375], [780, 360], [844, 390], [820, 1180], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height }); await page.waitForTimeout(150);
     const under = await page.evaluate(() => { const a = document.querySelector('.demo')!.getBoundingClientRect(); return [...document.querySelectorAll('.panels button, .scroll-names button')].filter(b => { const r = b.getBoundingClientRect(); return Math.min(a.right, r.right) - Math.max(a.left, r.left) > 1 && Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top) > 1; }).map(b => b.getAttribute('aria-label') ?? b.textContent); });
@@ -67,7 +67,7 @@ test('the demo keeps to its own storage', async ({ page }) => {
   await page.addInitScript(kept => { for (const [k, v] of Object.entries(kept)) if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, theirs);
   const button = (name: string | RegExp) => page.getByRole('button', { name }), mine = page.getByRole('list', { name: '내가 붙인 한 줄' }).getByRole('button');
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/demo/'); await button('한 줄 남기기').click(); await expect(mine).toHaveCount(0);
-  await button(/^바람/).click(); await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill('데모에만 남는 한 줄'); await button('벽으로 가져가기').click(); await button('압정 꽂기').click(); await expect(mine).toHaveCount(1);
+  await button(/^바람/).click(); await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill('데모에만 남는 한 줄'); await button('붙일 자리 보기').click(); await button('여기에 붙이기').click(); await expect(mine).toHaveCount(1);
   const kept = await page.evaluate(() => ({ ...localStorage })); expect(kept).toMatchObject(theirs);
   expect(Object.entries(kept).filter(([, v]) => v.includes('데모에만')).map(([k]) => k)).toEqual(['saehae-hanjul:lines']);
   expect(Object.keys(kept).filter(k => !k.startsWith('saehae-hanjul:'))).toEqual(expect.arrayContaining(Object.keys(theirs))); expect(Object.keys(kept).filter(k => k.startsWith('saehae-public:'))).toHaveLength(2);

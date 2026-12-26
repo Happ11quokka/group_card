@@ -7,7 +7,7 @@
 @font-face { font-family: 'Gowun Batang'; font-weight: 700; font-display: swap; unicode-range: U+0-FF, U+2010-2026; src: url('@fontsource/gowun-batang/files/gowun-batang-latin-700-normal.woff2') format('woff2'); }
 
 :root {
-  --hanji: #f6efe0; --hanji-shade: #e6dbc8; --ink: #2a2428; --brick: #a8321f;
+  --hanji: #f6efe0; --hanji-shade: #e6dbc8; --ink: #2a2428; --brick: #a8321f; /* the same red for letters on hanji, a little darker so that they stand out enough */ --brick-ink: #942817;
   --edge: max(14px, env(safe-area-inset-left)); --foot: max(14px, env(safe-area-inset-bottom));
   font-family: 'Gowun Batang', serif; font-weight: 700; color: var(--ink); background: var(--hanji-shade);
 }
