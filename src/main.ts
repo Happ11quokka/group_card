@@ -84,6 +84,8 @@ const AGAIN = [0, 1000, 2500, 6000];
 /** longest wait for the handwriting once everything else is there, in ms: the papers are written only once, so a slow line gets its time */
 const FONTS = 12_000;
 const upright = () => innerWidth < innerHeight;
+/** The demo has a slip under the title. On an upright phone nothing is free beside the pictures, so they begin below it; 92: where they begin otherwise (camera.ts). */
+const below = () => Math.max(0, (document.querySelector('.demo')?.getBoundingClientRect().bottom ?? 0) + 2 - 92);
 
 async function start() {
   const stage = $('stage'), canvas = $<HTMLCanvasElement>('wall');
@@ -100,7 +102,7 @@ async function start() {
   canvas.addEventListener('webglcontextlost', () => showFallback(
     '그림을 그리다 멈췄어요', '기기의 3D 기능이 잠깐 끊겼어요. 다시 열면 대부분 바로 보여요.'));
 
-  const camera = new Camera(screen, { x: origin.x + from.x, y: origin.y + from.y }, innerWidth, innerHeight);
+  const camera = new Camera(screen, { x: origin.x + from.x, y: origin.y + from.y }, innerWidth, innerHeight, below());
   const texts = new TextLayer({ box: $('texts'), notes: $('notes'), picture: $('picture'), status: $('status'), panels: $('panels') }, PANELS, i => goTo(i));
   const lines = LINES.map(onWall), up: (Hung & { painting: Painting } | undefined)[] = [];
   const hang = async (i: number, [painting, texture]: Awaited<ReturnType<typeof load>>) => {
@@ -220,7 +222,7 @@ async function start() {
   zoomOut.onclick = () => { const to = camera.step(true); fly(to, to.h > camera.panelHeight * 1.01 ? 1500 : 420); };
   addEventListener('resize', () => {
     const screen = arrange(PANELS.length, upright());
-    camera.resize(innerWidth, innerHeight, screen); wall.arrange(screen); wall.resize(innerWidth, innerHeight); reveal.resized(); reader.resized(); changed();
+    camera.below = below(); camera.resize(innerWidth, innerHeight, screen); wall.arrange(screen); wall.resize(innerWidth, innerHeight); reveal.resized(); reader.resized(); changed();
   });
 
   wall.resize(innerWidth, innerHeight); draw(performance.now());
