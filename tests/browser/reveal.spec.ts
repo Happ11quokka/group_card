@@ -123,9 +123,10 @@ test('on the whole screen the six pictures move one after the other, from one vi
   await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor(); expect(clips).toEqual([]);
   await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
   await expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두/); await expect(live(page)).toContainText('차례로 움직여요');
-  // the pictures are still for the first second
-  const names = ['새해 해돋이', '까치와 호랑이', '붉은 양', '복주머니', '방패연', '매화와 달항아리'];
-  const boxes = await Promise.all(names.map(async n => (await page.getByRole('group', { name: '병풍 여섯 폭' }).getByRole('button', { name: n }).boundingBox())!));
+  const names = ['새해 해돋이', '까치와 호랑이', '붉은 양', '복주머니', '방패연', '매화와 달항아리'], all = page.getByRole('group', { name: '병풍 여섯 폭' });
+  const measure = () => Promise.all(names.map(async n => (await all.getByRole('button', { name: n }).boundingBox())!));
+  // the pictures are still for the first second, in which the camera arrives
+  let boxes = await measure(); for (let last = ''; last !== JSON.stringify(boxes); boxes = await measure()) { last = JSON.stringify(boxes); await page.waitForTimeout(60); }
   const part = (b: Box, y: number, h: number): Box => ({ x: b.x + b.width * 0.08, y: b.y + b.height * y, width: b.width * 0.84, height: b.height * h });
   const still = await shot(page), before = Date.now(), began: (number | undefined)[] = names.map(() => undefined);
   while (Date.now() - before < 21_000) {
