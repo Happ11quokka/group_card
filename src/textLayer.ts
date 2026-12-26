@@ -6,19 +6,29 @@ import { PANEL, type Sheet } from './layout';
 import type { Camera } from './camera';
 import type { PanelInfo } from './data/panels';
 import type { SampleLine } from './data/samples';
-import { outline } from './screen';
-import type { Stuck } from './wall/sticking';
-import type { Written } from './wall/writing';
 import { DRAWN } from './pieces';
+import { outline, project } from './screen';
+import type { Note } from './wall/wall';
 
 const PX = 100;                                    // CSS px per panel unit before scaling
 
 /** What hangs on one panel. */
-export interface Hung { sheets: Sheet[]; written: Written[]; lines: SampleLine[]; stuck: Stuck[] }
+export interface Hung { sheets: Sheet[]; written: Note[]; lines: SampleLine[] }
 
 export interface TextParts { box: HTMLElement; notes: HTMLElement; picture: HTMLElement; status: HTMLElement; panels: HTMLElement }
 
+/** One example in the list. `again`: the same words are already further up. */
+interface Item { li: HTMLLIElement; button: HTMLButtonElement; note: Note; x: number; y: number; again: boolean; marked: boolean }
+
 export class TextLayer {
+  /** somebody wants to read an example; its button gets the focus back afterwards */
+  onRead?: (panel: number, note: Note, button: HTMLElement) => void;
+  /** the keyboard has reached an example: it has to be visible */
+  onReach?: (panel: number, at: { x: number; y: number }) => void;
+  private items: Item[] = [];
+  private current?: Item;                           // the one example the Tab key stops at
+  private marked: Set<Note>[] = [];
+  private ring = document.createElement('i');       // shows it; the list itself is invisible
   private stage = '';
   private at = -1;                                  // panel whose notes are written out
   private late = 0;
@@ -33,6 +43,20 @@ export class TextLayer {
       name.textContent = p.title; b.append(name); return b;
     });
     parts.panels.replaceChildren(...this.buttons);
+    this.ring.className = 'reached'; this.ring.hidden = true; parts.box.after(this.ring);
+    parts.notes.addEventListener('keydown', e => {
+      const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!way || !this.current) return;
+      e.preventDefault(); e.stopPropagation();        // these keys choose a paper here; on the wall itself they move the wall
+      const { x, y } = this.current;
+      const next = this.items.map(i => ({ i, along: (i.x - x) * way[0] + (i.y - y) * way[1], aside: Math.abs((i.x - x) * way[1]) + Math.abs((i.y - y) * way[0]) }))
+        .filter(o => o.along > 0.12 && o.aside < o.along * 2.5).sort((a, b) => a.along + a.aside * 2 - b.along - b.aside * 2)[0]?.i;
+      if (next) { this.stopAt(next); next.button.focus({ preventScroll: true }); }
+    });
+    parts.notes.addEventListener('focusin', e => {
+      const i = this.items.find(o => o.button === e.target); if (!i) return;
+      this.stopAt(i); this.ring.hidden = !i.button.matches(':focus-visible'); this.onReach?.(this.at, i);
+    });
+    parts.notes.addEventListener('focusout', () => { this.ring.hidden = true; });
   }
 
   /** Call it when the paper of a panel is up. */
@@ -49,16 +73,37 @@ export class TextLayer {
   }
 
   private writeNotes() {
-    const { sheets = [], written = [], lines = [], stuck = [] } = this.hung[this.at] ?? {}, seen = new Set<number>();
-    const on = new Map(stuck.map(t => [t.sheet, DRAWN[t.cell].name]));
-    this.parts.notes.replaceChildren(...written.map(({ sheet, line, size }) => {
-      const s = sheets[sheet], li = document.createElement('li');
-      li.textContent = lines[line].text; if (on.has(sheet)) li.dataset.sticker = on.get(sheet);
+    const { sheets = [], written = [], lines = [] } = this.hung[this.at] ?? {}, seen = new Set<number>();
+    const { notes, box } = this.parts; if (notes.contains(document.activeElement)) box.parentElement!.focus();
+    this.current = undefined;
+    this.items = written.map(note => {
+      const { sheet, line, size } = note, s = sheets[sheet], li = document.createElement('li'), button = document.createElement('button');
+      button.type = 'button'; button.tabIndex = -1; button.textContent = lines[line].text; li.append(button);
+      if (note.stuck) li.dataset.sticker = DRAWN[note.stuck.cell].name;
+      button.onclick = () => this.onRead?.(this.at, note, button);
       li.style.cssText = `left:${(s.x - s.w / 2) * PX}px;top:${(PANEL.h - s.y - s.h / 2) * PX}px;width:${s.w * PX}px;height:${s.h * PX}px;font-size:${size * PX}px`;
-      if (seen.has(line)) li.setAttribute('aria-hidden', 'true');      // repeats are only read once
-      seen.add(line);
-      return li;
-    }));
+      const again = seen.has(line); seen.add(line);
+      return { li, button, note, x: s.x, y: s.y, again, marked: false };
+    });
+    this.items.forEach(i => this.label(i)); notes.replaceChildren(...this.items.map(i => i.li));
+  }
+
+  private label(i: Item) {
+    i.marked = !!this.marked[this.at]?.has(i.note);
+    // repeats are only read out once, unless they are special
+    if (i.again && !i.marked && i !== this.current) i.li.setAttribute('aria-hidden', 'true'); else i.li.removeAttribute('aria-hidden');
+    if (i.marked) i.button.setAttribute('aria-label', `${i.button.textContent} (나도요 도장을 찍은 글)`); else i.button.removeAttribute('aria-label');
+  }
+
+  private stopAt(i: Item) {
+    const old = this.current; if (old === i) return;
+    this.current = i; i.button.tabIndex = 0; this.label(i);
+    if (old) { old.button.tabIndex = -1; this.label(old); }
+  }
+
+  /** These examples of a panel carry the visitor's stamp. */
+  mark(panel: number, notes: Set<Note>) {
+    this.marked[panel] = notes; if (panel === this.at) for (const i of this.items) if (i.marked !== notes.has(i.note)) this.label(i);
   }
 
   /** `panel` is the one the visitor stands at. */
@@ -73,6 +118,15 @@ export class TextLayer {
       else el.style.cssText = `left:${left}px;top:${top}px;width:${right - left}px;height:${bottom - top}px`;
     };
     frame(this.parts.box, panel, PANEL.w * PX, PANEL.h * PX);
+    // the Tab key stops at the example in the middle of the screen
+    if (!this.parts.notes.contains(document.activeElement) && this.items.length) {
+      const o = camera.screen.panels[this.at], away = (i: Item) => Math.hypot(i.x + o.x - camera.view.x, i.y + o.y - camera.view.y);
+      this.stopAt(this.items.reduce((a, b) => away(b) < away(a) ? b : a));
+    }
+    if (!this.ring.hidden && this.current) {
+      const s = this.hung[this.at]!.sheets[this.current.note.sheet], k = camera.pxPerUnit, at = project(camera.screen, this.at, s, camera.view, fold, camera.width, camera.height);
+      this.ring.style.cssText = `left:${at.x - s.w * k / 2}px;top:${at.y - s.h * k / 2}px;width:${s.w * k}px;height:${s.h * k}px;transform:rotate(${-s.rot}rad)`;
+    }
     if (whole) this.buttons.forEach((b, i) => frame(b, i, 0, 0));
     if (this.parts.panels.hidden === whole) {
       // someone who entered a panel with the keyboard goes on with the keys of the wall

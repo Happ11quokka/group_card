@@ -2,7 +2,7 @@
 // straight onto the paper; what lies here is what will hang on the wall.
 import { formOf, FORMS, letters, MINDS, paperOf, PAPERS, tidy, type Draft, type LineForm, type Mind, type PaperKey } from '../line';
 import type { Refusal } from '../gate';
-import { COLUMNS, DRAWN, EMOJI, EMOJI_KIND, moveOver, ROWS, SETS, tall } from '../pieces';
+import { cellStyle, EMOJI, EMOJI_KIND, moveOver, SETS, tall } from '../pieces';
 import { BAND, fitText, HAND, needsSlip, PEN, planOf, rowBoxes, type FaceArt } from '../wall/face';
 import { Decorator } from './decorate';
 import { el } from './scene';
@@ -57,10 +57,6 @@ const HTML = `
     </div>
   </div>`;
 
-function cellStyle(kind: string) {
-  const i = DRAWN.findIndex(d => d.kind === kind);
-  return `background-position:${i % COLUMNS / (COLUMNS - 1) * 100}% ${Math.floor(i / COLUMNS) / (ROWS - 1) * 100}%`;
-}
 function css(c: number[]) { return `rgb(${c.map(v => Math.round(v * 255)).join(' ')})`; }
 
 type Tray = 'mind' | 'paper' | 'pieces';

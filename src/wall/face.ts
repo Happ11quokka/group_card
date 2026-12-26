@@ -135,9 +135,9 @@ function slip(sheets: HTMLImageElement, cell: number): HTMLCanvasElement {
   return c;
 }
 
-/** The whole written side; the picture is larger than the paper by MARGIN (in paper widths) on every side. */
-export function drawFace(draft: Draft, art: FaceArt): CanvasTexture {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!, { seal, px } = planOf(draft.form), t = fitText(draft.text, g, draft.form);
+/** Everything that is on an own paper of `px` pixels width. The picture is larger than the paper by MARGIN (in paper widths) on every side. */
+export function paintFace(draft: Draft, art: FaceArt, px: number): HTMLCanvasElement {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, { seal } = planOf(draft.form), t = fitText(draft.text, g, draft.form);
   drawPieces(c, px, draft, t, art);
   g.fillStyle = paperOf(draft.paper).dark ? PEN.light : PEN.dark;
   eachRow(g, t, px, (r, x, y) => g.fillText(r, x, y));
@@ -156,6 +156,11 @@ export function drawFace(draft: Draft, art: FaceArt): CanvasTexture {
     g.drawImage(art.seals, mind * cell, 0, cell, cell, -s / 2, -s / 2, s, s);
     g.restore();
   }
+  return c;
+}
+
+export function drawFace(draft: Draft, art: FaceArt): CanvasTexture {
+  const c = paintFace(draft, art, planOf(draft.form).px);
   const tex = new CanvasTexture(c);
   tex.colorSpace = NoColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 4;
   tex.minFilter = LinearMipmapLinearFilter; tex.magFilter = LinearFilter;

@@ -39,9 +39,10 @@ await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true]].ma
   await tap('꾸미기'); await tap('기분', true); await tap('부글부글 주전자', true); await tap('새해', true);
   up = await pull(await middle(page.locator('[data-kind=tteokguk]')), await paper(0.62, 0.8)); await up(); await shot('10-postcard-decorated', 500);
   await tap('벽으로 가져가기'); await shot('11-in-hand', 1600);
-  await tap('압정 꽂기'); await page.waitForTimeout(2500); await page.mouse.wheel(0, 0); await tap('닫기').catch(() => {}); await shot('12-on-wall', 400);
+  await tap('압정 꽂기'); await page.waitForTimeout(2500); await page.mouse.wheel(0, 0); await page.waitForTimeout(400); await shot('12-on-wall', 400);
   for (let i = 0; i < 2; i++) await tap('확대'); await shot('13-close', 700);
-  await page.reload(); await page.locator('#app[data-panels=ready]').waitFor(); await tap('내 한 줄'); await shot('14-after-reload', 1400);
+  await page.reload(); await page.locator('#app[data-panels=ready]').waitFor(); await tap('내 한 줄'); await shot('14-after-reload-in-hand', 1400); await tap('제자리로');
+  await page.waitForTimeout(900); await page.evaluate(() => [...document.querySelectorAll('#notes li[data-sticker]:not([aria-hidden]) button')][4].click()); await shot('15-example-in-hand', 1500);
 }));
 await browser.close();
 if (errors.length) { console.log(errors.join('\n')); process.exitCode = 1; }

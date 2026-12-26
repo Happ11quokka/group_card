@@ -31,10 +31,9 @@ const look = async (page: Page) => { await page.waitForTimeout(80); return readP
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('saehae-hanjul:lines')!).lines[0]);
 async function pin(page: Page) {
   await button(page, '벽으로 가져가기').click(); await button(page, '압정 꽂기').click();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('saehae-hanjul:lines'))).toBeTruthy();
-  const done = button(page, '닫기'); await page.waitForTimeout(300);
-  for (let i = 0; i < 3 && !await done.isVisible(); i++) await page.waitForTimeout(700);
-  await done.click();
+  await expect(page.getByText(/^붙였어요\./).first()).toBeVisible();
+  await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true });     // no reveal scene here
+  await expect(button(page, '한 줄 남기기')).toBeVisible();
 }
 
 test('pieces are stuck on, moved, turned, sized and taken off with one finger or the mouse', async ({ page, isMobile }) => {
@@ -121,8 +120,8 @@ test('a decorated postcard with 120 letters hangs on the wall and is the same af
   const line = await stored(page); expect(line.form).toBe('postcard'); expect([...line.text]).toHaveLength(120);
   expect(line.stickers.map((s: { kind: string }) => s.kind)).toEqual(['pass', 'emoji:❤️']);
   await expect(mine(page)).toHaveAccessibleDescription('꾸민 것: 통과 도장, 빨간 하트 이모지');
-  const close = async () => { await button(page, '내 한 줄', false).first().click(); await button(page, '닫기').click(); if (!isMobile) await button(page, '확대').click(); await page.waitForTimeout(300); return { p: await look(page), b: (await mine(page).boundingBox())! }; };
-  const wall = await close(); expect(wall.b.width / wall.b.height).toBeCloseTo(1.5, 1);
+  const close = async () => { await button(page, '내 한 줄', false).first().click(); await button(page, '제자리로').click(); if (!isMobile) await button(page, '확대').click(); await page.waitForTimeout(300); return { p: await look(page), b: (await mine(page).boundingBox())! }; };
+  const wall = await close(); expect(wall.b.width / wall.b.height).toBeGreaterThan(1.3);      // hangs a little askew
   expect(colorGap(shrink(table, a, 24, 16), shrink(wall.p, wall.b, 24, 16))).toBeLessThan(0.13);
   await page.reload(); const again = await close();
   expect(colorGap(shrink(wall.p, wall.b, 24, 16), shrink(again.p, again.b, 24, 16))).toBeLessThan(0.03);

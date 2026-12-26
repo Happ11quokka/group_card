@@ -16,6 +16,12 @@ export const SETS = [
 export const DRAWN: { kind: string; name: string }[] = SETS.flatMap(s => s.stickers.map(([kind, name]) => ({ kind, name })));
 export const COLUMNS = 6, ROWS = 4;
 
+/** The same cell for `background` of the class .sticker. */
+export function cellStyle(kind: string) {
+  const i = DRAWN.findIndex(d => d.kind === kind);
+  return `background-position:${i % COLUMNS / (COLUMNS - 1) * 100}% ${Math.floor(i / COLUMNS) / (ROWS - 1) * 100}%`;
+}
+
 /** Emoji every phone and computer of the last years knows. */
 export const EMOJI: [string, string][] = [
   ['😊', '웃는 얼굴'], ['😂', '웃다가 눈물'], ['😭', '엉엉 우는 얼굴'], ['😤', '콧김 뿜는 얼굴'], ['😴', '조는 얼굴'], ['🤔', '갸우뚱한 얼굴'], ['🥳', '신난 얼굴'], ['🙏', '두 손 모으기'],
