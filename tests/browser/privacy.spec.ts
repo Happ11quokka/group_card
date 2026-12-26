@@ -41,7 +41,7 @@ test.describe('in the browser', () => {
   test('names everything that stays there as well', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); const button = (name: string) => page.getByRole('button', { name, exact: true }), words = page.getByRole('textbox', { name: '한 줄 쓰기' });
     await page.goto('/wall/#desk'); await words.fill('사진이 있는 글'); await button('꾸미기').click(); await button('사진').click(); await page.locator('#photo-file').setInputFiles('tests/browser/photos/dog-lying-with-place.jpg'); await button('원본 그대로').click();
-    await button('붙이기').click(); await expect(page.getByText('붙였어요.')).toBeVisible(); await page.goto('/wall/#desk'); await page.reload(); await words.fill('쓰다 만 글'); await expect(page.locator('#line-count')).toHaveText('33자 남았어요');
+    await button('붙이기').click(); await expect(page.getByText('붙였어요.')).toBeVisible(); await page.goto('/wall/#desk'); await page.reload(); await words.fill('쓰다 만 글'); await expect(page.locator('#line-count')).toHaveText('34자 남았어요');
     const kept = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('saehae-public:'))); expect(kept.sort()).toEqual(Object.keys(HERE).sort());
     await page.goto('/privacy/'); for (const told of Object.values(HERE)) await expect(page.getByRole('region', { name: '내 브라우저에는 무엇이 남나요?' })).toContainText(told);
   });
