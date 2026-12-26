@@ -344,7 +344,7 @@ export class Scrolls {
     const line = lineFrom(j.draft, { panel: TOPICS[this.open!].key, x: 0, y: 0, rot: 0 }, Date.now()), kept = this.around.store.add(line), li = this.own(j, line);
     li.classList.add('fresh'); j.thread.append(li); this.whose(j); j.draft = asScroll(newDraft()); navigator.vibrate?.(12); this.around.sealed();
     this.blank(j); this.layer.classList.remove('typing'); this.measure();
-    this.tell(kept ? '이었어요. 이 브라우저에만 저장돼요.' : '이었어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.');
+    this.tell(kept ? '이었어요. 이 브라우저에만 저장돼요.' : `이었어요. ${ONLY_NOW}`);
     j.paper.go(j.paper.least); el(this.bar, '[data-do=close]').focus({ preventScroll: true }); this.run();
   }
 

@@ -45,8 +45,8 @@ async function readPainting(url: string): Promise<Painting> {
 
 async function loadFonts() {
   const text = [...LINES.map(onWall), ...WORDS].join('');
-  // one that cannot be loaded, or does not come in time, is replaced by the next font of its family list
-  await Promise.race([pause(FONTS), Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text).catch(e => { console.warn('font', e); })))]);
+  // one that cannot be loaded is replaced by the next font of its family list
+  await Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text).catch(e => { console.warn('font', e); })));
 }
 
 /** Instead of an empty screen: what is wrong, what to do, and the pictures and lines as an ordinary page. */
@@ -81,14 +81,16 @@ function has3d() {
 const pause = (ms = 30) => new Promise<void>(done => setTimeout(done, ms));
 /** in ms: the later panels are asked for at once, and those that did not come again after each of these */
 const AGAIN = [0, 1000, 2500, 6000];
-/** longest wait for the handwriting, in ms */
-const FONTS = 6000;
+/** longest wait for the handwriting once everything else is there, in ms: the papers are written only once, so a slow line gets its time */
+const FONTS = 12_000;
 const upright = () => innerWidth < innerHeight;
 
 async function start() {
   const stage = $('stage'), canvas = $<HTMLCanvasElement>('wall');
   const load = async (i: number) => Promise.all([readPainting(PANELS[i].grid), loadTexture(PANELS[i].painting)]);
-  const [first, art, printArt, faceArt] = await Promise.all([load(FIRST), loadArt(import.meta.env.BASE_URL), loadTexture(`${import.meta.env.BASE_URL}art/metoo.webp`), loadFaceArt(import.meta.env.BASE_URL), loadFonts()]);
+  const fonts = loadFonts();
+  const [first, art, printArt, faceArt] = await Promise.all([load(FIRST), loadArt(import.meta.env.BASE_URL), loadTexture(`${import.meta.env.BASE_URL}art/metoo.webp`), loadFaceArt(import.meta.env.BASE_URL)]);
+  await Promise.race([fonts, pause(FONTS)]);
   const store = new LineStore(browserShelf()), photos = new Photos(faceArt.pictures, new Album()), known = photos.load(store.lines);
 
   await Promise.race([intro.begun, new Promise(done => setTimeout(done, 700))]);

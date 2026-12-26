@@ -301,5 +301,12 @@ test('without one of its fonts the page works all the same', async ({ page }) =>
 
 test('a font that never answers does not hold the page up', async ({ page }) => {
   await page.route('**/*nanum-pen-script-korean*', () => { /* never answers */ });
-  await page.goto('/', { waitUntil: 'commit' }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible({ timeout: 15_000 }); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden();
+  await page.goto('/', { waitUntil: 'commit' }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible({ timeout: 25_000 }); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden();
+});
+
+test('a font that is only slow is waited for, because the papers are written once', async ({ page }) => {
+  await page.route('**/*nanum-pen-script-korean*', async r => { await new Promise(done => setTimeout(done, 8000)); await r.continue(); });
+  await page.goto('/', { waitUntil: 'commit' }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible({ timeout: 25_000 });
+  expect(await page.evaluate(() => [...document.fonts].filter(f => f.family.includes('Nanum Pen') && f.status === 'loading').length)).toBe(0);
+  expect(await page.evaluate(() => [...document.fonts].filter(f => f.family.includes('Nanum Pen') && f.status === 'loaded').length)).toBeGreaterThan(0);
 });
