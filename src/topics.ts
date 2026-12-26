@@ -23,6 +23,12 @@ export function topicsIn(text: string, known: ReadonlySet<string>): Tagged[] {
   });
 }
 
+/**
+ * A pattern for Postgres that finds a searched topic in the lower-case words of a line by the same rule: alone or with a particle, but
+ * not as the beginning of another topic. The letters are listed because the database may not know that Hangul are letters.
+ */
+export const topicPattern = (topic: string) => `#${keyOf(topic)}(?:${PARTICLES.join('|')})?(?![[:alnum:]_ㄱ-ㆎ가-힣一-鿿])`;
+
 /** Every topic once, in the order it is written. */
 export function topicList(text: string, known: ReadonlySet<string>): string[] {
   const seen = new Set<string>();

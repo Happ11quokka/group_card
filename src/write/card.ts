@@ -11,8 +11,10 @@ function part<K extends keyof HTMLElementTagNameMap>(tag: K, name: string, text:
 /** Leads to the paper this line is written on. undefined: it has no place, because it is hidden. */
 export function wayToPicture(line: PublicLine, words = '그림에서 보기'): HTMLAnchorElement | undefined {
   if (!line.screen) return undefined;
-  const a = document.createElement('a'); a.className = 'to-picture'; a.href = `/wall/?screen=${line.screen}#${line.id}`; a.textContent = words; return a;
+  const a = document.createElement('a'); a.className = 'to-picture'; a.href = `/wall/?screen=${line.screen}#${line.id}`; a.textContent = words; a.setAttribute('aria-label', `${words}: ${line.text}`); return a;
 }
+/** A card with that link. */
+export function placed(line: PublicLine, status?: Status): HTMLLIElement { const li = card(line, status), way = wayToPicture(line); if (way) li.append(way); return li; }
 
 /** `status`: for the writer and the admin; what is behind the words and the day, such as buttons, is appended by the caller. */
 export function card(line: PublicLine, status?: Status): HTMLLIElement {

@@ -38,15 +38,26 @@ export interface ScreenLines { screen: number; lines: PublicLine[] }
 export interface NewLine {
   text: string; mind?: Mind; paper: PaperKey; form: PublicForm; stickers: Sticker[]; replyTo?: string;
   /**
-   * Made by the page for every line (`newKey`), at random and never shown to others. Whoever has it can see and take back the line; the
+   * Made by the page for every line (`post` in client.ts), at random and never shown to others. Whoever has it can see and take back the line; the
    * server keeps only a hash of it. The same key again gives the line that is there already, so a lost answer costs nothing:
    * the page has the key before it sends anything.
    */
   key: string;
 }
 
+/** Why no lines are taken: the server refuses with these words, and a page says them before anybody has written in vain. */
+export const CLOSED: Record<NonNullable<State['closed']>, string> = {
+  before: '아직 글을 받기 전이에요. 조금 뒤에 다시 와 주세요.', after: '글 받는 기간이 끝났어요. 붙어 있는 글은 계속 읽을 수 있어요.',
+};
+
+/** so many keys in one question for one's own lines */
+export const MOST_KEYS = 50;
+/** the lines of the keys that were sent, in the same order; null: there is none with this key */
+export interface Mine { lines: (OwnLine | null)[] }
+
 /** newest first; `next` goes into `before` for the following page */
-export interface Page { lines: PublicLine[]; next?: string; total: number }
+export interface Page { lines: PublicLine[]; next?: string; /** all that fit the question, not only these */ total: number }
+/** `q`: words that all have to be in the line, also inside longer ones, and #topics */
 export interface Query { q?: string; mind?: Mind; before?: string; limit?: number }
 
 export const REASONS = ['개인정보', '욕설이나 비하', '광고', '다른 이유'] as const;
@@ -65,9 +76,11 @@ export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number 
   GET    /api/health                                        { ok: true }, or 500 without the database
   GET    /api/state                                         State
   POST   /api/lines                NewLine  X-Device        201 OwnLine, 200 when the key was there already
-  GET    /api/lines?before&limit                            Page
+  GET    /api/lines?q&mind&before&limit                     Page
   GET    /api/lines/:id            [X-Line-Key]             PublicLine, or OwnLine with the key
   GET    /api/screens/:screen                               ScreenLines
+  DELETE /api/lines/:id            X-Line-Key               204; `not-allowed` with another key, `missing` when it is gone
+  POST   /api/mine                 { keys }                 Mine: the writer's own lines, 50 keys at most
   POST   /api/admin/login          { password }             204, cookie: HttpOnly, SameSite=Strict, Path=/api/admin, Secure in public
   POST   /api/admin/logout                                  204
   GET    /api/admin/lines?status&before                     AdminPage, the waiting ones without `status`
@@ -75,8 +88,6 @@ export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number 
   Below /api/admin `not-allowed` means: sign in (again), and `closed`: this server has no password for the admin.
 
   Agreed, comes with its ticket. State grows along: `metoo` (#23), `closed: 'paused'` and `contact` (#24).
-  GET    /api/lines?q&mind                                  Page                                                  #22
-  DELETE /api/lines/:id            X-Line-Key               204                                                   #22
   PUT    /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
   DELETE /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
   POST   /api/lines/:id/report     { reason }  X-Device     204                                                   #23

@@ -1,14 +1,16 @@
 // The lines: the one module that reads and writes their table, and that knows what may happen to a line and who may see it.
 //
-//   (new) ── add ──> waiting ── decide ──> shown <── decide ──> hidden
+//   (new) ── add ──> waiting ── decide ──> shown <── decide ──> hidden        any of them ── takeBack ──> (gone)
 //
 // Every line that is not hidden has a place on the wall that no other one has. It takes one in `add`, and in `decide` when it is shown
 // again; both ask `placing` first. A hidden line gives its place up by being hidden, a removed one by being gone, so nothing has to be done
-// for that. Taking a line back (#22) and reports (#23) are two more ways of a line and belong here as well, not into the routes.
+// for that. `takeBack` removes the whole row, and with it everything that hangs on it: what refers to a line does so with `on delete`.
+// Reports (#23) are one more way of a line and belong here as well, not into the routes.
 import { createHmac, randomBytes } from 'node:crypto';
 import type { Mind, PaperKey, Sticker } from '../src/line';
 import { tidy } from '../src/line';
 import SLOTS from '../src/data/slots.json';
+import { topicPattern, topicsIn } from '../src/topics';
 import type { AdminLine, AdminPage, NewLine, OwnLine, Page, PublicForm, PublicLine, Status } from '../src/shared/api';
 import type { Db, Queries } from './db';
 
@@ -32,18 +34,36 @@ const after = (r: Row) => `${r.at}.${r.id}`;
 function position(before: string | undefined): [number, string] | undefined {
   const m = /^(\d{1,15})\.([\w-]{12})$/.exec(before ?? ''); return m ? [Number(m[1]), m[2]] : undefined;
 }
+/** What a list is narrowed down to. */
+export interface Search { q?: string; mind?: Mind }
+/**
+ * The condition for it, with its values added to `values`. Every word has to be somewhere in the line, also inside a longer word; a #topic
+ * has to be that topic. This looks at all lines: ten thousand of them, 120 letters long, take a tenth of a second, and an index that
+ * finds Korean words of two letters inside others would need an extension of the database.
+ */
+function fitting({ q = '', mind }: Search, values: unknown[]) {
+  const topics = topicsIn(q, new Set()), rest = topics.reduceRight((text, t) => `${text.slice(0, t.from)} ${text.slice(t.to)}`, q), and: string[] = [];
+  if (mind) and.push(`l.mind = $${values.push(mind)}`);
+  for (const { topic } of topics) and.push(`lower(l.text) ~ $${values.push(topicPattern(topic))}`);
+  for (const word of new Set(rest.split(/\s+/).filter(Boolean))) and.push(`strpos(lower(l.text), lower($${values.push(word)})) > 0`);
+  return and.map(a => ` and ${a}`).join('');
+}
+
 /** no such position in a list */
 export class Nowhere extends Error {}
 
 export function openLines(db: Db, secret: string) {
   const hash = (what: 'key' | 'device', number: string) => createHmac('sha256', secret).update(`${what}:${number.toLowerCase()}`).digest('base64url');
   const byKey = async (q: Queries, key: string) => (await q.query<Row>(`select ${ROW} from lines l where l.key_hash = $1`, [hash('key', key)]))[0];
-  const count = async (status: Status) => (await db.query<{ n: number }>('select count(*) as n from lines where status = $1', [status]))[0].n;
+  async function count(status: Status, search: Search = {}) {
+    const values: unknown[] = [status]; return (await db.query<{ n: number }>(`select count(*) as n from lines l where l.status = $1${fitting(search, values)}`, values))[0].n;
+  }
 
   /** Newest first. */
-  async function some(status: Status, before: string | undefined, limit: number) {
+  async function some(status: Status, before: string | undefined, limit: number, search: Search = {}) {
     const from = position(before); if (before !== undefined && !from) throw new Nowhere();
-    const rows = await db.query<Row>(`select ${ROW} from lines l where l.status = $1 ${from ? 'and (l.at, l.id) < ($3, $4)' : ''} order by l.at desc, l.id desc limit $2`, [status, limit + 1, ...from ?? []]);
+    const values: unknown[] = [status, limit + 1, ...from ?? []], where = `l.status = $1${from ? ' and (l.at, l.id) < ($3, $4)' : ''}${fitting(search, values)}`;
+    const rows = await db.query<Row>(`select ${ROW} from lines l where ${where} order by l.at desc, l.id desc limit $2`, values);
     return { rows: rows.slice(0, limit), next: rows.length > limit ? after(rows[limit - 1]) : undefined };
   }
 
@@ -56,7 +76,7 @@ export function openLines(db: Db, secret: string) {
       return db.transaction(async q => {
         await placing(q);
         const [made] = await q.query<Row>(`insert into lines as l (id, key_hash, device_hash, text, mind, paper, form, stickers, reply_to, at, place)
-          values ($1, $2, $3, $4, $5, $6, $7, $8, (select id from lines where id = $9), $10, ${FREE}) on conflict (key_hash) do nothing returning ${ROW}`,
+          values ($1, $2, $3, $4, $5, $6, $7, $8, (select id from lines where id = $9 for key share), $10, ${FREE}) on conflict (key_hash) do nothing returning ${ROW}`,
         [randomBytes(9).toString('base64url'), hash('key', line.key), hash('device', device), tidy(line.text), line.mind ?? null, line.paper, line.form, JSON.stringify(line.stickers), line.replyTo ?? null, Date.now()]);
         return { line: forWriter(made ?? await byKey(q, line.key)), fresh: !!made };
       });
@@ -68,9 +88,23 @@ export function openLines(db: Db, secret: string) {
       const [r] = await db.query<Row>(`select ${ROW} from lines l where l.id = $1 and l.status = 'shown'`, [id]); return r && forAll(r);
     },
 
-    /** The shown lines. */
-    async page(before: string | undefined, limit: number): Promise<Page> {
-      const { rows, next } = await some('shown', before, limit); return { lines: rows.map(forAll), next, total: await count('shown') };
+    /** The lines of these keys, for whoever wrote them; null for a key that has none. */
+    async mine(keys: string[]): Promise<(OwnLine | null)[]> {
+      const hashes = keys.map(k => hash('key', k)), rows = await db.query<Row & { key_hash: string }>(`select l.key_hash, ${ROW} from lines l where l.key_hash = any($1::text[])`, [hashes]);
+      const there = new Map(rows.map(r => [r.key_hash, forWriter(r)])); return hashes.map(h => there.get(h) ?? null);
+    },
+
+    /** Its writer does not want a line any more: nothing of it is kept, whatever its state was. */
+    async takeBack(id: string, key: string): Promise<'gone' | 'not-yours' | 'missing'> {
+      return db.transaction(async q => {
+        const [gone] = await q.query('delete from lines where id = $1 and key_hash = $2 returning id', [id, hash('key', key)]); if (gone) return 'gone';
+        return (await q.query('select id from lines where id = $1', [id])).length ? 'not-yours' : 'missing';
+      });
+    },
+
+    /** The shown lines, all or those that fit a search. */
+    async page(before: string | undefined, limit: number, search?: Search): Promise<Page> {
+      const [{ rows, next }, total] = await Promise.all([some('shown', before, limit, search), count('shown', search)]); return { lines: rows.map(forAll), next, total };
     },
     shown: () => count('shown'),
     /** How many folding screens there are. The next one opens as soon as the others are full. */
