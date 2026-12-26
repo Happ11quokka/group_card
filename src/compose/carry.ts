@@ -128,6 +128,7 @@ export class Carry {
   choose(panel: number) {
     const { scene, note } = this; if (!note || this.pinning || this.drag || !scene.panels[panel]) return;
     const { title } = scene.panels[panel], colour = paperOf(this.draft.paper).adjective;
+    if (scene.absent(panel)) { this.tell(`${title} 그림은 불러오지 못했어요.`, '한 줄을 붙인 뒤 페이지를 다시 열면 보일 수 있어요.', true); return; }
     if (!scene.painting(panel)) { scene.say(`${title} 그림은 아직 붙이는 중이에요.`); return; }
     if (panel === this.panel) return;
     const walk = Math.min(3, Math.abs(panel - this.panel));
@@ -296,5 +297,5 @@ export class Carry {
     const { x, y } = this.target, near = this.scene.neighbour(this.panel, x, y), { title } = this.scene.panels[this.panel];
     return `${title} 그림 ${sideOf(x, y)}${near ? `, ‘${near}’ 옆이에요.` : '이에요.'}`;
   }
-  private tell(seen: string, more: string) { this.words.textContent = seen; this.scene.say(`${seen} ${more}`); }
+  private tell(seen: string, more: string, all = false) { this.words.textContent = all ? `${seen} ${more}` : seen; this.scene.say(`${seen} ${more}`); }
 }

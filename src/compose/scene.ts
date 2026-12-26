@@ -11,6 +11,8 @@ export interface Scene {
   camera: Camera; wall: Wall; art: FaceArt; photos: Photos; panels: PanelInfo[];
   /** the painting a panel's places are worked out from; undefined until its paper is up */
   painting(panel: number): Painting | undefined;
+  /** its picture did not come and is not asked for again */
+  absent(panel: number): boolean;
   /** the panel the visitor stands at */
   here(): number;
   /** moves in front of a spot of a panel; `h` = height of the visible area; `slow` = to be watched */

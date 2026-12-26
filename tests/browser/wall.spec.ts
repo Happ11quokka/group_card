@@ -284,10 +284,22 @@ test('a picture that does not come at first is asked for again; one that stays a
   await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); await expect(words).toHaveValue('기다림이 짧은 새해');
   await page.getByRole('button', { name: '접어 두기' }).click(); await page.getByRole('button', { name: '그림 보기' }).click(); await page.getByRole('button', { name: /^다음 폭/ }).click();
   await expect(status(page)).toHaveText('붉은 양 그림 한 폭이 보여요.'); await expect.poll(() => page.locator('#notes li').count()).toBeGreaterThan(50);
+  // what is not there is not called visible
+  const gone = '매화와 달항아리 그림은 불러오지 못했어요. 페이지를 다시 열면 보일 수 있어요.', note = page.locator('#absent'); await expect(note).toBeHidden();
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^다음 폭/ }).click();
+  await expect(status(page)).toHaveText(gone); await expect(note).toBeInViewport({ ratio: 1 }); await expect(note).toHaveText(gone);
+  await page.getByRole('button', { name: '병풍 전체' }).click(); await expect(status(page)).toHaveText(new RegExp(`^병풍이 보여요\\. ${gone}`)); await expect(note).toBeHidden();
+  await page.getByRole('button', { name: '한 줄 남기기' }).click(); await page.getByRole('button', { name: /^제안/ }).click(); await expect(page.getByRole('button', { name: '제안 낙관. 바꾸기' })).toBeVisible();
+  await page.getByRole('button', { name: '벽으로 가져가기' }).click(); await page.getByRole('button', { name: '매화와 달항아리', exact: true }).dispatchEvent('click'); await expect(page.locator('.carry-words')).toHaveText('매화와 달항아리 그림은 불러오지 못했어요. 한 줄을 붙인 뒤 페이지를 다시 열면 보일 수 있어요.');
 });
 
 test('without one of its fonts the page works all the same', async ({ page }) => {
   let asked = 0; await page.route('**/*nanum-pen-script-korean*', r => { asked++; return r.abort(); });
   await page.goto('/'); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible(); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); expect(asked).toBeGreaterThan(0);
   expect((await notesInView(page)).length).toBeGreaterThan(8);
+});
+
+test('a font that never answers does not hold the page up', async ({ page }) => {
+  await page.route('**/*nanum-pen-script-korean*', () => { /* never answers */ });
+  await page.goto('/', { waitUntil: 'commit' }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible({ timeout: 15_000 }); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden();
 });

@@ -41,6 +41,8 @@ export class Mine {
   private sleeping = false;
   /** touching a line does nothing while another one is being written */
   get asleep() { return this.sleeping; }
+  /** a line is being written, a paper is in the hand, or the strip at the bottom has something to say */
+  get busy() { return this.sleeping || !!this.reader.ref || !this.card.hidden; }
   set asleep(v: boolean) { this.sleeping = v; this.stack(); }
 
   constructor(private scene: Scene, private store: LineStore, private reader: Reader) {
@@ -164,7 +166,7 @@ export class Mine {
   /** Puts everything away that is open. */
   close() {
     this.reader.putBack(); if (this.card.hidden) return;
-    this.card.hidden = true; this.scene.app.classList.remove('reading'); this.scene.stage.focus({ preventScroll: true });
+    this.card.hidden = true; this.scene.app.classList.remove('reading'); this.scene.stage.focus({ preventScroll: true }); this.scene.changed();
   }
 
   /** The paper falls out of the hand. */
@@ -174,7 +176,7 @@ export class Mine {
     n.note.dispose(); this.onChange?.(); if (this.reader.ref === line.id) this.reader.drop();
     this.tell('한 줄을 떼어 냈어요. 다시 붙일 수도 있어요.', line, '다시 붙이기', () => {
       const kept = this.store.add(line), photos = this.keepPhotos(line); this.adopt(line, this.hang(line)); this.close(); this.scene.say('제자리에 다시 붙였어요.');
-      void photos.then(note => { const lost = note ?? (kept ? '' : ONLY_NOW); if (lost) this.onLost?.(line, `제자리에 다시 붙였어요. ${lost}`); });
+      void photos.then(note => { const lost = kept ? note : ONLY_NOW; if (lost) this.onLost?.(line, `제자리에 다시 붙였어요. ${lost}`); });
     });
   }
 

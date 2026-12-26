@@ -181,7 +181,11 @@ test('words that wait on a roll stay when others arrive from the desk', async ({
 test('a roll does not call the visitor’s own line an example', async ({ page, isMobile }) => {
   await whole(page); await touch(page, isMobile, '땅'); const bar = page.locator('.scroll-word');
   await expect(bar).toHaveText('당기면 앞의 글이 나와요. 모두 가상의 예시예요'); await expect(open(page)).toHaveAccessibleDescription(/이어 쓴 글이에요\. 모두 가상의 예시예요/);
-  await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await button(page, '바람 낙관 찍고 잇기').click(); await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0);
+  await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await button(page, '바람 낙관 찍고 잇기').click();
+  // for screen readers at once, also when it is taken away again
+  const heard = (own: boolean) => expect(open(page)).toHaveAccessibleDescription(own ? /이어 쓴 글이에요\. 내 글 말고는 모두/ : /이어 쓴 글이에요\. 모두 가상의/);
+  await heard(true); await button(page, `내 글 지우기: ${MINE}`).click(); await heard(false); await button(page, '되돌리기').click(); await heard(true); await expect(bar).toHaveText('다시 이어 두었어요.');
+  await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0);
   await touch(page, isMobile, '땅'); await expect(bar).toHaveText('내 글 말고는 모두 가상의 예시예요'); await expect(open(page)).toHaveAccessibleDescription(/내 글 말고는 모두 가상의 예시예요/);
   await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0); await touch(page, isMobile, '물'); await expect(bar).toHaveText('당기면 앞의 글이 나와요. 모두 가상의 예시예요');
 });
@@ -189,4 +193,10 @@ test('a roll does not call the visitor’s own line an example', async ({ page, 
 test('one press rolls the paper up, also while one is still writing', async ({ page, isMobile }) => {
   await whole(page); await touch(page, isMobile, '불'); await button(page, '이어 쓰기').click(); await field(page).fill('저도 그래요'); const away = button(page, '말아 두기');
   await (isMobile ? away.tap() : away.click()); await expect(open(page)).toHaveCount(0);
+});
+
+test('taking back a deletion says when the browser keeps nothing any more', async ({ page, isMobile }) => {
+  await whole(page); await touch(page, isMobile, '물'); await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await button(page, '바람 낙관 찍고 잇기').click();
+  await button(page, `내 글 지우기: ${MINE}`).click(); await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await button(page, '되돌리기').click(); await expect(page.locator('.scroll-word')).toHaveText('다시 이어 두었어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.'); await expect(lines(page).last()).toContainText(MINE);
 });

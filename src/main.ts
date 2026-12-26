@@ -4,7 +4,7 @@ import { Calm } from './calm';
 import { attachGestures, Camera, type View } from './camera';
 import { WritingFlow } from './compose/flow';
 import type { Scene } from './compose/scene';
-import { FILM, FIRST, PANELS } from './data/panels';
+import { absent, FILM, FIRST, PANELS } from './data/panels';
 import { LINES, onWall, SEATS } from './data/answers';
 import { SAMPLES, WORDS } from './data/samples';
 import { threadOf, TOPICS } from './data/scrolls';
@@ -45,8 +45,8 @@ async function readPainting(url: string): Promise<Painting> {
 
 async function loadFonts() {
   const text = [...LINES.map(onWall), ...WORDS].join('');
-  // one that cannot be loaded is replaced by the next font of its family list
-  await Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text).catch(e => { console.warn('font', e); })));
+  // one that cannot be loaded, or does not come in time, is replaced by the next font of its family list
+  await Promise.race([pause(FONTS), Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text).catch(e => { console.warn('font', e); })))]);
 }
 
 /** Instead of an empty screen: what is wrong, what to do, and the pictures and lines as an ordinary page. */
@@ -81,6 +81,8 @@ function has3d() {
 const pause = (ms = 30) => new Promise<void>(done => setTimeout(done, ms));
 /** in ms: the later panels are asked for at once, and those that did not come again after each of these */
 const AGAIN = [0, 1000, 2500, 6000];
+/** longest wait for the handwriting, in ms */
+const FONTS = 6000;
 const upright = () => innerWidth < innerHeight;
 
 async function start() {
@@ -122,14 +124,14 @@ async function start() {
     if (!flying) heading = undefined;
     if (whole && !reveal.playing && !lamp.on) {                                     // seen together, the six pictures come alive without anything else
       motion.wake();
-      if (motion.running && !told) { told = true; scene.say('여섯 그림이 종이인 채로 하나씩 차례로 움직여요.'); }
+      if (motion.running && !told) { told = true; scene.say(`${texts.absent.size ? '' : '여섯 '}그림이 종이인 채로 하나씩 차례로 움직여요.`); }
     }
     if (wide < 0.4 && heading === undefined) at = camera.panel;        // from further away the last panel stays the current one
     if (far < 0.3 && !moving) { const o = camera.screen.panels[at]; reading[at] = { x: view.x - o.x, y: view.y - o.y }; }
     wall.render(camera); texts.update(camera, at); flow.mine.update(camera); reveal.update(camera); scrolls.update();
     toggle.textContent = far > 0.6 ? '글 읽기' : '그림 보기';
     zoomIn.disabled = view.h <= camera.closestHeight * 1.001; zoomOut.disabled = view.h >= camera.fitHeight * 0.999;
-    $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; drawn ||= far > 0.8; advise(far); stage.classList.toggle('whole', whole);
+    $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; drawn ||= far > 0.8; advise(far, wide); stage.classList.toggle('whole', whole);
     $('here').textContent = PANELS[at].title;
     // not `disabled`, that would take the keyboard focus away at the ends of the row
     const first = at === 0, last = at === PANELS.length - 1;
@@ -140,8 +142,9 @@ async function start() {
     before = now; if (moving) frame ||= requestAnimationFrame(draw);
   };
   /** One thing to try at a time: what is known already is not said again. */
-  const advise = (far: number) => {
-    const text = far > 0.5 ? '' : !examples.known && !drawn ? '종이는 눌러 읽고, 멀어지면 그림이 보여요' : !examples.known ? '종이를 누르면 떼어서 크게 읽을 수 있어요' : !drawn ? '멀리서 보면 이 종이들이 그림이 돼요' : '';
+  const advise = (far: number, wide: number) => {
+    const gap = texts.absent.has(at); $('absent').hidden = !gap || wide > 0.4; if (gap) $('absent').textContent = absent(PANELS[at]);
+    const text = far > 0.5 || gap ? '' : !examples.known && !drawn ? '종이는 눌러 읽고, 멀어지면 그림이 보여요' : !examples.known ? '종이를 누르면 떼어서 크게 읽을 수 있어요' : !drawn ? '멀리서 보면 이 종이들이 그림이 돼요' : '';
     $('tip').hidden = !text; if (text && $('tip').textContent !== text) $('tip').textContent = text;
   };
   const changed = () => { if (!frame) { before = performance.now(); frame = requestAnimationFrame(draw); } };
@@ -157,7 +160,7 @@ async function start() {
 
   const scene: Scene = {
     stage, app: $('app'), camera, wall, art: faceArt, photos, panels: PANELS, calm: () => calm.on, changed,
-    here: () => at, painting: i => up[i]?.painting,
+    here: () => at, painting: i => up[i]?.painting, absent: i => texts.absent.has(i),
     approach: (i, p, h, ms, slow) => { const o = camera.screen.panels[i]; at = heading = i; fly({ x: o.x + p.x, y: o.y + p.y, h }, ms, slow); },
     neighbour: (i, x, y) => up[i]?.written.reduce<{ d: number; text?: string }>((best, w) => {
       const s = up[i]!.sheets[w.sheet], d = Math.hypot(s.x - x, s.y - y);
@@ -235,6 +238,7 @@ async function start() {
     }
     rest = missing;
   }
+  texts.absent = new Set(rest); changed();
   $('app').dataset.panels = 'ready';
 }
 

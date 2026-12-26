@@ -40,7 +40,7 @@ export class WritingFlow {
       hit: spot => {
         const line = lineFrom(this.draft, spot, this.at);
         const e: Pinned = this.last = { line, kept: this.store.add(line) };
-        this.saving = this.mine.keepPhotos(line).then(note => { if (note) { e.note = note; e.kept &&= line.form !== 'photo'; } });
+        this.saving = this.mine.keepPhotos(line).then(note => { if (note && e.kept) { e.note = note; e.kept = line.form !== 'photo'; } });      // if not even the words are kept, that is what counts
       },
       done: note => this.pinned(note),
     });

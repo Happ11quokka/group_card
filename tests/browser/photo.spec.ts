@@ -149,17 +149,21 @@ test('the tool for the background is not thrown away while it is still on its wa
   await page.clock.install(); await desk(page);
   // somebody looks through the album for a long time
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.photo-choose').click()]); await expect.poll(() => asked).toBe(1);
-  await page.clock.fastForward(20_000); come(); await chooser.setFiles(DOG);
+  // also not after a drawing that needs no tool, because its background is empty already
+  await chooser.setFiles({ name: 'ring.png', mimeType: 'image/png', buffer: Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d')!; g.fillStyle = '#c22a18'; g.beginPath(); g.arc(100, 100, 60, 0, 7); g.fill(); return c.toDataURL('image/png').split(',')[1]; }), 'base64') });
+  await expect(state(page)).toHaveText('배경을 지웠어요.');
+  await page.clock.fastForward(20_000); await page.waitForTimeout(200); come(); await file(page).setInputFiles(DOG);
   await expect(state(page)).toHaveText('배경을 지웠어요.', { timeout: 45_000 }); expect(asked).toBe(1); expect(page.workers()).toHaveLength(1);
   await page.clock.fastForward(20_000); await expect.poll(() => page.workers().length).toBe(0);
 });
 
-/** From now on photos cannot be kept, and it takes `ms` until that is known. */
-const noRoom = (page: Page, ms = 0) => page.evaluate(ms => {
-  const { arrayBuffer } = Blob.prototype; Blob.prototype.arrayBuffer = async function () { await new Promise(done => setTimeout(done, ms)); return arrayBuffer.call(this); };
+/** From now on photos cannot be kept, and it takes `ms` until that is known; without a number until `tellNow`. */
+const tellNow = (page: Page) => page.evaluate(() => { document.body.dataset.known = 'yes'; dispatchEvent(new Event('known')); });
+const noRoom = (page: Page, ms: number | null = 0) => page.evaluate(ms => {
+  const { arrayBuffer } = Blob.prototype; Blob.prototype.arrayBuffer = async function () { await (ms === null ? !document.body.dataset.known && new Promise(done => addEventListener('known', done)) : new Promise(done => setTimeout(done, ms))); return arrayBuffer.call(this); };
   IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
 }, ms);
-const LOST = '저장 공간이 모자라서 사진은 지금만 보여요. 새로고침하면 사라져요.';
+const LOST = '저장 공간이 모자라서 사진은 지금만 보여요. 새로고침하면 사라져요.', NOTHING = '이 브라우저는 저장을 막아 두어서 지금만 보여요.';
 
 test('a photo that turns out late not to be kept: the visitor is told, in the scene or after it, and the line stays for now', async ({ page }) => {
   await page.route(/\.onnx$/, r => r.abort()); await desk(page); await noRoom(page, 2000);
@@ -177,4 +181,26 @@ test('putting a photo back up says when it can no longer be kept', async ({ page
   await page.route(/\.onnx$/, r => r.abort()); await desk(page); await file(page).setInputFiles(DOG); await expect(state(page)).toContainText('원본 그대로'); await pin(page);
   await button(page, '닫기').click(); await button(page, '내 한 줄').click(); await button(page, '떼어 내기').click(); await noRoom(page); await button(page, '다시 붙이기').click();
   await expect(page.locator('.card')).toContainText(`제자리에 다시 붙였어요. ${LOST}`); await expect(mine(page)).toHaveCount(1); expect(await stored(page)).toHaveLength(0);
+  // not even the words: that is what counts, also right after pinning
+  await page.locator('.card').getByRole('button', { name: '닫기' }).click(); await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await button(page, '내 한 줄').click(); await button(page, '떼어 내기').click(); await button(page, '다시 붙이기').click(); await expect(page.locator('.card')).toContainText(`제자리에 다시 붙였어요. ${NOTHING}`); await page.locator('.card').getByRole('button', { name: '닫기' }).click();
+  await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click(); await button(page, /^사진/).click(); await file(page).setInputFiles(DOG); await expect(state(page)).toContainText('원본 그대로'); await pin(page); await expect(page.locator('#reveal-words')).toContainText(NOTHING);
+});
+
+test('a tool for the background that could not be fetched does not stay for ever', async ({ page }) => {
+  await page.route(/\.onnx$/, r => r.abort()); await page.clock.install(); await desk(page);
+  await Promise.all([page.waitForEvent('filechooser'), page.locator('.photo-choose').click()]); await expect.poll(() => page.workers().length).toBe(1);
+  await page.waitForTimeout(500); await page.clock.fastForward(61_000); await expect.poll(() => page.workers().length).toBe(0);
+});
+
+test('late news about photos waits until nothing is in the hand, and none of it gets lost', async ({ page }) => {
+  await page.route(/\.onnx$/, r => r.abort()); await desk(page); await noRoom(page, null);
+  for (const words of ['첫 사진', '둘째 사진']) {
+    if (words !== '첫 사진') { await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click(); await button(page, /^사진/).click(); }
+    await file(page).setInputFiles(DOG); await expect(state(page)).toContainText('원본 그대로'); await text(page).fill(words); await pin(page); await button(page, '닫기').click();
+  }
+  await button(page, '내 한 줄').click(); const hand = page.getByRole('dialog', { name: '내가 붙인 한 줄' }), card = page.locator('.card'); await expect(hand).toBeVisible();
+  await tellNow(page); await page.waitForTimeout(1200); await expect(hand).toBeVisible(); await expect(card).toBeHidden();
+  await button(page, '제자리로').click(); await expect(card).toContainText(LOST); const first = (await card.locator('#card-text').textContent())!;
+  await card.getByRole('button', { name: '닫기' }).click(); await expect(card.locator('#card-text')).not.toHaveText(first); await expect(card).toContainText(LOST); await card.getByRole('button', { name: '닫기' }).click(); await expect(card).toBeHidden();
 });

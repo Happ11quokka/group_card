@@ -4,7 +4,7 @@
 // The notes and the picture of the panel one stands at are written out. From afar there is one button for each panel.
 import { PANEL, type Sheet } from './layout';
 import type { Camera } from './camera';
-import type { PanelInfo } from './data/panels';
+import { absent, type PanelInfo } from './data/panels';
 import type { SampleLine } from './data/samples';
 import { DRAWN } from './pieces';
 import { outline, project } from './screen';
@@ -25,6 +25,8 @@ export class TextLayer {
   onRead?: (panel: number, note: Note, button: HTMLElement) => void;
   /** the keyboard has reached an example: it has to be visible */
   onReach?: (panel: number, at: { x: number; y: number }) => void;
+  /** panels whose picture did not come at all */
+  absent = new Set<number>();
   private items: Item[] = [];
   private current?: Item;                           // the one example the Tab key stops at
   private marked: Set<Note>[] = [];
@@ -68,7 +70,7 @@ export class TextLayer {
   }
 
   private standAt(panel: number) {
-    this.parts.picture.setAttribute('aria-label', this.infos[panel].alt);
+    this.parts.picture.setAttribute('aria-label', this.absent.has(panel) ? absent(this.infos[panel]) : this.infos[panel].alt);
     if (panel === this.at) return;
     // Hundreds of list items: not while someone is passing by on the way to another panel.
     this.at = panel; clearTimeout(this.late); this.late = window.setTimeout(() => this.writeNotes(), 150);
@@ -147,8 +149,9 @@ export class TextLayer {
       this.parts.panels.hidden = !whole; if (inside) this.parts.box.parentElement!.focus();
     }
 
-    const { title } = this.infos[panel], stage = whole ? '여섯 폭 병풍이 모두 보여요. 한 폭을 고르면 가까이 볼 수 있어요. 두루마리 네 개는 당겨서 읽어요.'
-      : wide > 0.12 ? '병풍이 펼쳐지고 있어요.' : far >= 0.9 ? `${title} 그림 한 폭이 보여요.`
+    const { title } = this.infos[panel], gaps = [...this.absent].sort().map(i => this.infos[i]);
+    const stage = whole ? `${gaps.length ? `병풍이 보여요. ${absent(...gaps)}` : '여섯 폭 병풍이 모두 보여요.'} 한 폭을 고르면 가까이 볼 수 있어요. 두루마리 네 개는 당겨서 읽어요.`
+      : wide > 0.12 ? '병풍이 펼쳐지고 있어요.' : this.absent.has(panel) ? absent(this.infos[panel]) : far >= 0.9 ? `${title} 그림 한 폭이 보여요.`
       : far >= 0.3 ? '종이들이 그림으로 모이고 있어요.' : '한 줄을 읽을 수 있는 거리예요.';
     if (stage !== this.stage) { this.stage = stage; this.parts.status.textContent = stage; }
   }

@@ -59,7 +59,7 @@ export class Photos {
   constructor(private pictures: Pictures, private album: Album) {}
 
   /** The model starts to load. Call it when somebody is about to choose a photo, not before. */
-  prepare() { try { this.start().postMessage('prepare' satisfies Ask); if (this.loaded === 1) this.tire(); } catch { /* told when it is needed */ } }
+  prepare() { try { this.start().postMessage('prepare' satisfies Ask); this.tire(); } catch { /* told when it is needed */ } }
 
   /** Opens a photo; from then on the whole of it can be used. Throws `Trouble`. */
   async open(file: Blob): Promise<Shot> {
@@ -88,7 +88,7 @@ export class Photos {
     const w = this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = ({ data }: MessageEvent<Answer>) => {
       if (this.waiting.size) this.listen();
-      if ('loaded' in data || 'ready' in data) { this.loaded = 'ready' in data ? 1 : Math.min(0.99, data.loaded); this.onLoaded?.(); if (this.loaded === 1 && !this.waiting.size) this.tire(); return; }      // it rests only once it is there
+      if ('loaded' in data || 'ready' in data) { this.loaded = 'ready' in data ? 1 : Math.min(0.99, data.loaded); this.onLoaded?.(); if (!this.waiting.size) this.tire(); return; }
       const one = this.waiting.get(data.id); this.waiting.delete(data.id); if (!this.waiting.size) { clearTimeout(this.silence); this.tire(); }
       if ('failed' in data) { one?.failed(new Error(data.failed)); if (!this.waiting.size) this.stop('failed'); } else one?.done(data.cut);
     };
@@ -96,7 +96,8 @@ export class Photos {
     return w;
   }
   private listen() { clearTimeout(this.silence); this.silence = window.setTimeout(() => this.stop('slow'), SILENCE); }
-  private tire() { clearTimeout(this.rest); this.rest = window.setTimeout(() => { if (!this.waiting.size) this.stop('rest'); }, REST); }
+  /** Nobody waits for it: it ends after a rest. One that is still loading has longer, counted from its last word, in case the download has failed. */
+  private tire() { clearTimeout(this.rest); this.rest = window.setTimeout(() => { if (!this.waiting.size) this.stop('rest'); }, this.loaded === 1 ? REST : SILENCE); }
   /** Ends the worker; whatever still waits for it has failed. */
   private stop(why: string) {
     clearTimeout(this.silence); clearTimeout(this.rest); this.worker?.terminate(); this.worker = undefined; this.loaded = 0;

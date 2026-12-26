@@ -7,6 +7,7 @@
 import './scrolls.css';
 import type { Camera } from '../camera';
 import { asScroll, ownOf, threadOf, TOPICS } from '../data/scrolls';
+import { ONLY_NOW } from '../compose/mine';
 import { markWords } from '../compose/marks';
 import { refuse, type Refusal } from '../gate';
 import { capped, formOf, letters, lineFrom, MINDS, newDraft, tidy, type Draft, type Line, type Mind } from '../line';
@@ -199,9 +200,9 @@ export class Scrolls {
     li.classList.add('own'); b.type = 'button'; b.textContent = '지우기'; b.setAttribute('aria-label', `내 글 지우기: ${line.text}`);
     b.onclick = () => {
       const kept = this.around.store.lines.includes(line) || this.around.store.lines.some(l => l.id === line.id);
-      this.around.store.remove(line.id); const next = li.nextSibling; li.remove(); this.measure();
+      this.around.store.remove(line.id); const next = li.nextSibling; li.remove(); this.measure(); this.whose(j);
       this.tell('내 글을 지웠어요.'); this.undo.hidden = !kept; this.undo.focus();
-      this.undo.onclick = () => { this.around.store.add(line); j.thread.insertBefore(li, next); this.measure(); this.tell('다시 이어 두었어요.'); this.undo.hidden = true; b.focus(); };
+      this.undo.onclick = () => { const kept = this.around.store.add(line); j.thread.insertBefore(li, next); this.measure(); this.whose(j); this.tell(`다시 이어 두었어요.${kept ? '' : ` ${ONLY_NOW}`}`); this.undo.hidden = true; b.focus(); };
     };
     li.append(' ', b); return li;
   }
@@ -286,10 +287,14 @@ export class Scrolls {
     el(this.layer, '.scroll-names').inert = this.wayIn.inert = true;
     if (!j.end.firstElementChild) this.blank(j);
     // whoever has written here knows already how to pull it, and small phones have no room for both
-    const own = ownOf(i, this.around.store.lines).length > 0; el(j.box, '.j-whose').textContent = `${own ? '내 글 말고는 ' : ''}모두 가상의 예시예요.`;
-    this.tell(''); this.word.textContent = own ? '내 글 말고는 모두 가상의 예시예요' : '당기면 앞의 글이 나와요. 모두 가상의 예시예요';
+    this.tell(''); this.word.textContent = this.whose(j) ? '내 글 말고는 모두 가상의 예시예요' : '당기면 앞의 글이 나와요. 모두 가상의 예시예요';
     if (first) { this.around.opening(); this.near = this.nearSpeed = 0; this.swing.still(); }
     this.measure();
+  }
+
+  /** What screen readers hear about the thread has to stay true. Returns whether a line of the visitor is in it. */
+  private whose(j: Jokja) {
+    const own = ownOf(this.all.indexOf(j), this.around.store.lines).length > 0; el(j.box, '.j-whose').textContent = `${own ? '내 글 말고는 ' : ''}모두 가상의 예시예요.`; return own;
   }
 
   /** From here on the scroll belongs to the hand in front of the wall. */
@@ -337,7 +342,7 @@ export class Scrolls {
       j.paper.go(j.paper.least); this.run(); return;
     }
     const line = lineFrom(j.draft, { panel: TOPICS[this.open!].key, x: 0, y: 0, rot: 0 }, Date.now()), kept = this.around.store.add(line), li = this.own(j, line);
-    li.classList.add('fresh'); j.thread.append(li); j.draft = asScroll(newDraft()); navigator.vibrate?.(12); this.around.sealed();
+    li.classList.add('fresh'); j.thread.append(li); this.whose(j); j.draft = asScroll(newDraft()); navigator.vibrate?.(12); this.around.sealed();
     this.blank(j); this.layer.classList.remove('typing'); this.measure();
     this.tell(kept ? '이었어요. 이 브라우저에만 저장돼요.' : '이었어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.');
     j.paper.go(j.paper.least); el(this.bar, '[data-do=close]').focus({ preventScroll: true }); this.run();

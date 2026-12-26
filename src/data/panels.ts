@@ -52,5 +52,8 @@ export const PANELS: PanelInfo[] = [
     '매화 꽃잎이 흔들흔들 내려와 달항아리에 앉았다가 미끄러져요.'),
 ];
 
+/** Instead of a picture that did not come at all. */
+export const absent = (...panels: PanelInfo[]) => `${panels.map(p => p.title).join(', ')} 그림은 불러오지 못했어요. 페이지를 다시 열면 보일 수 있어요.`;
+
 /** The panel a visit starts at. */
 export const FIRST = PANELS.findIndex(p => p.key === 'tiger');

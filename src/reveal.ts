@@ -41,7 +41,7 @@ export class Reveal {
   private ring = document.createElement('div'); private words: HTMLElement;
   private line?: Line;                             // the one with the ring
   private panel = 0; private beat?: Beat; private since = 0; private clock = 0; private soak = 1;
-  private stopping = false; private note = ''; private missed?: { line: Line; note: string };
+  private stopping = false; private note = ''; private missed: { line: Line; note: string }[] = [];
 
   constructor(private scene: Scene, private mine: Mine, private motion: Motion, whole: () => void) {
     this.box.className = 'reveal'; this.box.hidden = true; this.box.innerHTML = HTML; this.box.setAttribute('aria-label', '그림 속 내 한 줄');
@@ -80,12 +80,12 @@ export class Reveal {
     el(this.words, 'span').textContent = text; el(this.words, 'small').textContent = small;
   }
 
-  /** Only now it turned out that something of a line could not be kept. The scene of this line says so at its end; otherwise a strip does, as soon as nothing else is going on. */
+  /** Only now it turned out that something of a line could not be kept. The scene of this line says so at its end; otherwise a strip does, one after the other, as soon as nothing else is going on. */
   lost(line: Line, note: string) {
-    this.missed = { line, note }; if (this.beat && this.line === line) { this.note = note; if (this.beat === 'end') this.confess(); }
+    this.missed = [...this.missed.filter(m => m.line.id !== line.id), { line, note }]; if (this.beat && this.line === line) { this.note = note; if (this.beat === 'end') this.confess(); }
     this.scene.changed();
   }
-  private confess() { this.missed = undefined; this.tell(this.caption, this.note); this.scene.say(this.note); }
+  private confess() { this.missed = this.missed.filter(m => m.line !== this.line); this.tell(this.caption, this.note); this.scene.say(this.note); }
 
   /** true from the pin to the finished picture */
   get playing() { return !!this.beat && this.beat !== 'end'; }
@@ -108,7 +108,7 @@ export class Reveal {
     const { scene } = this, before = this.beat;
     if (before !== 'alive') { this.back(0); this.wake(); }
     if (before !== 'alive' && before !== 'found') this.found();
-    this.merge(); if (this.missed?.line === this.line) this.confess(); else this.tell(this.caption, this.note);
+    this.merge(); if (this.missed.some(m => m.line === this.line)) this.confess(); else this.tell(this.caption, this.note);
     const here = this.box.contains(document.activeElement);
     this.box.classList.add('done'); this.enter('end'); if (here) el(this.box, '#reveal-close').focus({ preventScroll: true });
     scene.changed();
@@ -139,8 +139,8 @@ export class Reveal {
 
   /** advances the scene; true while something still moves */
   tick(dt: number): boolean {
-    const { line, beat, scene, missed } = this;
-    if (missed && !beat && !this.mine.asleep) { this.missed = undefined; if (this.mine.has(missed.line)) this.mine.tell(missed.note, missed.line); }
+    const { line, beat, scene } = this;
+    if (this.missed.length && !beat && !this.mine.busy) { this.missed = this.missed.filter(m => this.mine.has(m.line)); const next = this.missed.shift(); if (next) this.mine.tell(next.note, next.line); }
     if (!line) return false;
     this.clock += dt; const t = this.clock - this.since;
     // on the way out the own line keeps its own colour, so that one never loses sight of it
