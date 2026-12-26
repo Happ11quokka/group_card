@@ -144,7 +144,7 @@ test('the writer chooses the panel, and the line stays on it in every arrangemen
   const { width, height } = page.viewportSize()!; await page.setViewportSize({ width: height, height: width }); await rest(page);
   const turned = await place(); expect(turned.x).toBeCloseTo(spot.x, 1); expect(turned.y).toBeCloseTo(spot.y, 1);
   await page.reload(); await button(page, '내 한 줄').click();
-  await expect(pouch).toBeAttached(); const again = await place();
+  await expect(pouch).toBeAttached(); await rest(page); const again = await place();
   expect(again.x).toBeCloseTo(spot.x, 1); expect(again.y).toBeCloseTo(spot.y, 1);
 });
 
