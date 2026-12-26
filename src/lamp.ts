@@ -16,7 +16,7 @@ const HTML = `
   <p><b id="lamp-topic"></b> <span id="lamp-words"></span></p>
   <div class="lamp-buttons">
     <button type="button" class="plain" id="lamp-next">하나씩 읽기</button>
-    <button type="button" class="plain" id="lamp-whole">병풍 전체</button>
+    <button type="button" class="plain" id="lamp-whole">모두 보기</button>
     <button type="button" class="main" id="lamp-off">원래대로</button>
   </div>`;
 /** in ms: on and off, the light running to the furthest corner, how long one still looks at the papers near by, the way out */
@@ -61,7 +61,7 @@ export class Lamp {
     el(this.box, '#lamp-next').hidden = el(this.box, '#lamp-whole').hidden = alone;
     this.box.hidden = false; scene.app.classList.add('lit'); el(this.box, '#lamp-off').focus({ preventScroll: true });
     const where = scene.panels.filter((_, i) => this.stops.some(s => s.panel === i)).map(p => p.title);
-    scene.say(alone ? `#${topic} 이야기는 아직 이 한 줄뿐이에요.` : `#${topic} 이야기가 적힌 종이만 빛나요. ${where.length === scene.panels.length ? '여섯 폭 모두에' : `${where.join(', ')} 그림에`} 있어요.`);
+    scene.say(alone ? `#${topic} 이야기는 아직 이 한 줄뿐이에요.` : `#${topic} 이야기가 적힌 종이만 빛나요. ${where.length === scene.panels.length ? '여섯 그림 모두에' : `${where.join(', ')} 그림에`} 있어요.`);
     scene.changed();
   }
 

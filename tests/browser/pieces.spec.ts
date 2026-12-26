@@ -30,7 +30,7 @@ async function pull(page: Page, isMobile: boolean, from: P, to: P) {
 const look = async (page: Page) => { await page.waitForTimeout(80); return readPng(await page.screenshot({ scale: 'css' })); };
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('saehae-hanjul:lines')!).lines[0]);
 async function pin(page: Page) {
-  await button(page, '벽으로 가져가기').click(); await button(page, '압정 꽂기').click();
+  await button(page, '붙일 자리 보기').click(); await button(page, '여기에 붙이기').click();
   await expect(page.getByText(/^붙였어요\./).first()).toBeVisible();
   await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true });     // no reveal scene here
   await expect(button(page, '한 줄 남기기')).toBeVisible();
@@ -94,8 +94,8 @@ test('words stay readable on top of a large piece', async ({ page, isMobile }) =
     const bare = await look(page);
     await button(page, '호랑이').click(); await pull(page, isMobile, await middle(pieces(page)), await on(page, 0.45, 0.45));
     for (let i = 0; i < 7; i++) await button(page, '크게').click();
-    await button(page, '이모지').click(); await page.locator('#desk-title').click({ force: true }).catch(() => {});
-    await page.keyboard.press('Escape'); const full = await look(page);
+    await button(page, '이모지').click();
+    await page.keyboard.press('Escape'); await expect(button(page, '떼기')).toBeHidden(); const full = await look(page);
     const changed = (p: Picture, q: Picture, i: number) => Math.hypot(...[0, 1, 2].map(k => p.rgb[i * 3 + k] - q.rgb[i * 3 + k])) > 0.25;
     const light = (i: number) => bare.rgb[i * 3] * 0.3 + bare.rgb[i * 3 + 1] * 0.59 + bare.rgb[i * 3 + 2] * 0.11;
     let ring = 0, spoiled = 0, covered = 0, all = 0;
@@ -106,6 +106,7 @@ test('words stay readable on top of a large piece', async ({ page, isMobile }) =
     }
     expect(ring).toBeGreaterThan(200); expect(covered / all).toBeGreaterThan(0.12);      // there really is a sticker below
     expect(spoiled / ring).toBeLessThan(0.05);                                            // and the paper still shows around every letter
+    await page.evaluate(() => localStorage.removeItem('saehae-hanjul:drafts'));           // the next paper starts empty
   }
 });
 
@@ -139,7 +140,7 @@ test('changing between memo and postcard keeps words and pieces', async ({ page 
   await desk(page, { words: '가'.repeat(60), postcard: true }); await button(page, '붉은 양').click();
   await button(page, /종이$/).click(); await button(page, /^메모지/).click();
   await expect(pieces(page)).toHaveCount(1); await expect(page.locator('#line-count')).toHaveText('20자 넘었어요');
-  await button(page, '벽으로 가져가기').click(); await expect(page.getByRole('alert')).toContainText('20자만 줄여 주세요. 40자까지');
+  await button(page, '붙일 자리 보기').click(); await expect(page.getByRole('alert')).toContainText('20자만 줄여 주세요. 40자까지');
 });
 
 test('the examples on the wall carry stickers as well', async ({ page }) => {

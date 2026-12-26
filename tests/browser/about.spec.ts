@@ -19,9 +19,9 @@ test('the pictures can be kept still without a setting of the system, and that s
     await page.getByRole('button', { name: /가상의 예시예요.*안내/ }).click(); const box = page.getByRole('switch', { name: '움직임 줄이기' });
     await expect(box).toBeChecked({ checked: !on }); await box.press('Space'); await page.getByRole('button', { name: '닫기' }).click();
   };
-  const status = page.locator('#status'), whole = async () => { await page.getByRole('button', { name: '그림 보기' }).click(); await page.getByRole('button', { name: '병풍 전체' }).click(); };
-  await choose(true); await whole(); await expect(status).toContainText('여섯 폭 병풍이 모두 보여요', { timeout: 500 }); await page.waitForTimeout(400); expect(clips).toEqual([]);
-  await page.reload(); await page.locator('#app[data-panels=ready]').waitFor(); await whole(); await expect(status).toContainText('여섯 폭 병풍이 모두 보여요', { timeout: 500 }); expect(clips).toEqual([]);
+  const status = page.locator('#status'), whole = async () => { await page.getByRole('button', { name: '그림 보기' }).click(); await page.getByRole('button', { name: '모두 보기' }).click(); };
+  await choose(true); await whole(); await expect(status).toContainText('여섯 그림이 모두 보여요', { timeout: 500 }); await page.waitForTimeout(400); expect(clips).toEqual([]);
+  await page.reload(); await page.locator('#app[data-panels=ready]').waitFor(); await whole(); await expect(status).toContainText('여섯 그림이 모두 보여요', { timeout: 500 }); expect(clips).toEqual([]);
   // and back again: now they come alive
   await choose(false); await expect(page.locator('#say')).toContainText('차례로 움직여요');
 });

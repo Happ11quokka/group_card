@@ -39,11 +39,11 @@ export class TextLayer {
   private hung: (Hung<{ text: string }> | undefined)[] = [];
   private buttons: HTMLButtonElement[];
 
-  constructor(private parts: TextParts, private infos: PanelInfo[], enter: (panel: number) => void, private beside = ' 두루마리 네 개는 당겨서 읽어요.') {
+  constructor(private parts: TextParts, private infos: PanelInfo[], enter: (panel: number) => void, private beside = ' 두루마리 네 개를 열면 여럿이 이어 쓴 글이 나와요.') {
     parts.box.style.width = `${PANEL.w * PX}px`; parts.box.style.height = `${PANEL.h * PX}px`;
     this.buttons = infos.map((p, i) => {
       const b = document.createElement('button'), name = document.createElement('span');
-      b.type = 'button'; b.onclick = () => enter(i); b.setAttribute('aria-label', `${p.title} 폭으로 들어가기`); b.setAttribute('aria-description', p.alt);
+      b.type = 'button'; b.onclick = () => enter(i); b.setAttribute('aria-label', `${p.title} 그림으로 가기`); b.setAttribute('aria-description', p.alt);
       name.textContent = p.title; b.append(name); return b;
     });
     parts.panels.replaceChildren(...this.buttons);
@@ -150,8 +150,8 @@ export class TextLayer {
     }
 
     const { title } = this.infos[panel], gaps = [...this.absent].sort().map(i => this.infos[i]);
-    const stage = whole ? `${gaps.length ? `병풍이 보여요. ${absent(...gaps)}` : '여섯 폭 병풍이 모두 보여요.'} 한 폭을 고르면 가까이 볼 수 있어요.${this.beside}`
-      : wide > 0.12 ? '병풍이 펼쳐지고 있어요.' : this.absent.has(panel) ? absent(this.infos[panel]) : far >= 0.9 ? `${title} 그림 한 폭이 보여요.`
+    const stage = whole ? `${gaps.length ? `그림들이 보여요. ${absent(...gaps)}` : '여섯 그림이 모두 보여요.'} 하나를 고르면 가까이 볼 수 있어요.${this.beside}`
+      : wide > 0.12 ? '그림들이 펼쳐지고 있어요.' : this.absent.has(panel) ? absent(this.infos[panel]) : far >= 0.9 ? `${title} 그림이 다 보여요.`
       : far >= 0.3 ? '종이들이 그림으로 모이고 있어요.' : '한 줄을 읽을 수 있는 거리예요.';
     if (stage !== this.stage) { this.stage = stage; this.parts.status.textContent = stage; }
   }

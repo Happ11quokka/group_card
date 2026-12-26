@@ -28,7 +28,7 @@ const HTML = `
   <p id="reveal-words"><span></span><small></small></p>
   <div class="reveal-buttons">
     <button type="button" class="plain" id="reveal-skip">건너뛰기</button>
-    <button type="button" class="main" id="reveal-whole">병풍 전체 보기</button>
+    <button type="button" class="main" id="reveal-whole">그림 모두 보기</button>
     <button type="button" class="plain" id="reveal-share">이미지 저장</button>
     <button type="button" class="plain" id="reveal-close">닫기</button>
   </div>`;
@@ -91,7 +91,6 @@ export class Reveal {
   get playing() { return !!this.beat && this.beat !== 'end'; }
   private get caption() { return `내 한 줄이 ‘${this.scene.panels[this.panel].title}’ 그림의 한 조각이 됐어요.`; }
   private found() {
-    this.words.classList.remove('slip');
     const { x, y } = this.line!.spot; this.tell(this.caption);
     this.scene.say(`${this.beat === 'start' && this.note ? `붙였어요. ${this.note} ` : ''}${this.caption} 그림의 ${sideOf(x, y)}에 있어요.`);
   }

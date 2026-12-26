@@ -50,7 +50,7 @@ export class Mine {
     this.list.className = 'mine'; this.list.setAttribute('aria-label', '내가 붙인 한 줄');
     this.card.className = 'card'; this.card.hidden = true; this.card.innerHTML = HTML; this.card.setAttribute('aria-label', '내가 붙인 한 줄');
     this.chip.type = 'button'; this.chip.className = 'chip'; this.chip.textContent = '내 한 줄'; this.chip.hidden = true;
-    stage.append(this.list); app.append(this.chip, this.card);
+    stage.append(this.list); app.append(this.card); (app.querySelector('#side') ?? app).append(this.chip);
     el(this.card, '#card-close').onclick = () => this.close();
     this.card.addEventListener('keydown', e => { if (e.key === 'Escape') this.close(); });
     // one after the other, newest first
