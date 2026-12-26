@@ -72,7 +72,7 @@ def parts():
     upright.save(MAIN / 'assets-src/raw/intro-tall.png')
 
 # shape: (clip, first picture, last picture, size of the web version, quality, the seconds in which the doors move)
-FILMS = {'wide': ('i14-wide-a', 'kr-door', 'intro-open-wide', (1920, 1080), 25, (.45, 3.9)), 'tall': ('i14-tall-a', 'intro-closed-tall', 'intro-open-tall', (900, 1600), 25, (.85, 3.95))}
+FILMS = {'wide': ('i14-wide-a', 'kr-door', 'intro-open-wide', (1920, 1080), 25, (.5, 4.02)), 'tall': ('i14-tall-a', 'intro-closed-tall', 'intro-open-tall', (900, 1600), 25, (.95, 4.02))}
 LENGTH, FPS = 2.6, 30                                 # how long it lasts on the page (FILM in src/intro.ts)
 
 def terms(a):
@@ -91,7 +91,7 @@ def film(name):
     enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(FPS), '-i', '-', '-an', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-c:v', 'libx264', '-preset', 'veryslow', '-crf', str(crf),
                             '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', path], stdin=subprocess.PIPE)
     for i, x in enumerate(f):
-        x = (terms(x.astype(np.float32)) @ fit).reshape(h, w, 3); start, end = max(0, 1 - i / 5), max(0, 1 - (n - 1 - i) / 9)
+        x = (terms(x.astype(np.float32)) @ fit).reshape(h, w, 3); start, end = max(0, 1 - i / 5), max(0, 1 - (n - 1 - i) / 4)
         x = x * (1 - start) + a * start; x = x * (1 - end) + b * end
         if i in (6, n - 11): print(f'  frame {i}: differs from the picture by {np.abs(x - (a if i < 9 else b)).mean():.1f} of 255')
         enc.stdin.write(np.clip(x + .5, 0, 255).astype(np.uint8).tobytes())
