@@ -28,7 +28,8 @@ test('the folding screen in the yard is pressed, a door opens onto the public wa
 
 test('with less motion there is no door, and from elsewhere the wall has none', async ({ page }) => {
   const films: string[] = []; page.on('request', r => { if (r.url().includes('/intro/')) films.push(r.url()); });
-  await open(page); await link(page, '함께 쓰는 병풍 보기').click(); await wall(page); await expect(page).toHaveURL('/wall/'); expect(films).toEqual([]);
+  await open(page, 'gate'); await button(page, '마당').click(); await link(page, '함께 쓰는 병풍 보기').click(); await wall(page); await expect(page).toHaveURL('/wall/'); expect(films).toEqual([]);
+  await page.goBack(); await expect(button(page, '마당')).toHaveAttribute('aria-current', 'location');                      // where one stood, not where one began
   await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.goto('/wall/'); await wall(page); expect(films).toEqual([]);
 });
 

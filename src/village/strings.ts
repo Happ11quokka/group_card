@@ -1,6 +1,6 @@
 // Where the 청사초롱 hang: ropes over the yard and hooks along the eaves, and in which order they are taken. Only numbers.
 //
-// One 나도요 lights one lantern. The first few hang over the folding screen from the beginning, unlit: they show what a 나도요 does, and
+// One 나도요 lights one lantern. The first few hang over the folding screen and at the gate from the beginning, unlit: they show what a 나도요 does, and
 // a yard where nobody has said it yet looks ready, not empty. Everything beyond them, ropes included, is there only once it is lit.
 import { STANDS } from './plan';
 

@@ -76,8 +76,8 @@ export class Village {
   greet() { if (this.still) return; this.bow = 0; this.wake(); }
   /** Something more for the village. Where there is room for it says STANDS in plan.ts. */
   add(thing: Object3D, { place, press, moves }: Addition = {}) { this.scene.add(thing); if (place && press) this.pressable.push({ thing, place, press }); if (moves) this.moving.push(moves); this.refresh(); }
-  /** Something that was added has changed: draws again, with its shadow. */
-  refresh() { this.renderer.shadowMap.needsUpdate = true; this.wake(); }
+  /** Something that was added has changed: draws again, with its shadow. It can be pressed at once, also before the next picture. */
+  refresh() { this.scene.updateMatrixWorld(); this.renderer.shadowMap.needsUpdate = true; this.wake(); }
 
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas; if (!w || !h) return;

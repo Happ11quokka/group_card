@@ -36,8 +36,9 @@ function showDeed() {
     if (button instanceof HTMLAnchorElement) button.href = deed.href!; else { button.type = 'button'; button.addEventListener('click', () => deed.run?.()); } return button;
   }));
   if (held) box.querySelector<HTMLElement>('a, button')?.focus();
-  $('lanterns').hidden = walking || here !== 'yard' || !state; $('hint').hidden ||= here === 'yard'; tighten();
+  $('hint').hidden ||= here === 'yard'; showLanterns();
 }
+function showLanterns() { $('lanterns').hidden = walking || here !== 'yard' || !state; if (state) $('lanterns').textContent = lit(state); tighten(); }
 /** Very large letters on a small window: everything a little smaller, so that what is above and below do not meet. */
 function tighten() { page.classList.remove('tight'); page.classList.toggle('tight', page.querySelector('header')!.getBoundingClientRect().bottom + 8 > $('foot').getBoundingClientRect().top); }
 
@@ -47,7 +48,8 @@ const number = (n: number) => n.toLocaleString('ko');
 /** `?from=village` opens the doors on the way in, and is gone from the address at once (src/together/main.ts) */
 const toWall = (screen?: number) => `/wall/?${screen ? `screen=${screen}&` : ''}from=village`;
 /** Whoever comes back from there with the button of the browser stands where he was. */
-const leave = (to: string) => { history.replaceState(null, '', `#${here}`); location.assign(to); };
+const keepPlace = () => history.replaceState(null, '', `#${here}`), leave = (to: string) => { keepPlace(); location.assign(to); };
+page.addEventListener('click', e => { if ((e.target as HTMLElement).closest('a[href^="/wall/"]')) keepPlace(); });
 const lit = ({ metoo }: State) => !metoo ? '글에 ‘나도요’를 누르면 초롱이 켜져요' : metoo > MOST ? `‘나도요’ ${number(metoo)}개. 초롱은 ${number(MOST)}개까지 켜져요` : `‘나도요’ ${number(metoo)}개만큼 초롱이 켜졌어요`;
 /** What a screen reader hears of it on arrival. */
 function made(at: PlaceId) {
@@ -59,9 +61,11 @@ function made(at: PlaceId) {
 const told = (at: PlaceId) => PLACES.find(p => p.id === at)!.told + made(at);
 const full = $<HTMLDialogElement>('full'); $('full-close').onclick = () => full.close(); full.addEventListener('pointerdown', e => { if (e.target === full) full.close(); });
 function know(now: State) {
-  state = now; const n = now.screens - 1; $('lanterns').textContent = lit(now);
-  $('full-list').replaceChildren(...Array.from({ length: n }, (_, i) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = toWall(n - i); a.textContent = `${n - i}번째 병풍`; li.append(a); return li; }));
-  offer('gate', enter, ...n ? [{ label: '다 채운 병풍 보기', ...n > 1 ? { run: () => full.showModal() } : { href: toWall(1) } }] : []); showDeed();
+  const n = now.screens - 1, before = (state?.screens ?? 1) - 1; state = now; showLanterns();
+  if (n !== before) {                                               // otherwise the buttons stay as they are: somebody may just be pressing one
+    $('full-list').replaceChildren(...Array.from({ length: n }, (_, i) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = toWall(n - i); a.textContent = `${n - i}번째 병풍`; li.append(a); return li; }));
+    offer('gate', enter, ...n ? [{ label: '다 채운 병풍 보기', ...n > 1 ? { run: () => full.showModal() } : { href: toWall(1) } }] : []);
+  }
   if (status.textContent && !walking) status.textContent = told(here);                         // it came late, or has changed since somebody was told
 }
 offer('yard', { label: '함께 쓰는 병풍 보기', href: toWall() });
