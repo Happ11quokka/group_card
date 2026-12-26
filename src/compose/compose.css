@@ -144,8 +144,9 @@ textarea[aria-invalid='true']::selection { background: color-mix(in srgb, curren
   .desk { --p: min(300px, (var(--room) - 60px) / var(--high)); }
   [data-form='postcard'].desk { --p: min(380px, 46vw); }
   .cloth { width: min(100%, 820px); grid-template-columns: auto 1fr; column-gap: 26px; align-items: center; }
+  .desk.tight { --p: min(300px, (var(--room) - 44px) / var(--high)); } .tight .desk-go { align-self: center; }
   .own-paper { grid-row: 1 / span 3; }
-  .carry { width: min(100%, 820px); grid-template-columns: minmax(230px, 4fr) 5fr; column-gap: 18px; padding-top: 8px; align-items: center; }
+  section.carry { width: min(100%, 820px); grid-template-columns: minmax(230px, 4fr) 5fr; column-gap: 18px; padding-top: 8px; align-items: center; }
   .which { grid-row: 1 / span 2; } .which button { flex-basis: 48px; }
 }
 

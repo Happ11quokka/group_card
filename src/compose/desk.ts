@@ -381,8 +381,8 @@ export class Desk {
   private room() {
     const v = window.visualViewport, h = v?.height ?? innerHeight;
     this.box.style.setProperty('--room', `${h}px`); this.box.style.setProperty('--room-top', `${v?.offsetTop ?? 0}px`);
-    // only little height left: put everything away that is not needed for typing
-    this.box.classList.toggle('tight', this.box.classList.contains('typing') && h < 560 && innerWidth < 700);
+    // only little height left: put everything away that is not needed for typing. On a phone held sideways paper and drawers lie side by side and need less
+    this.box.classList.toggle('tight', this.box.classList.contains('typing') && h < (innerWidth < 600 ? 560 : 330));
     this.box.style.setProperty('--notice', `${this.notice.textContent ? this.notice.offsetHeight + 12 : 0}px`);       // the paper makes room for it
   }
 

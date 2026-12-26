@@ -8,10 +8,13 @@
 .lit :is(.tools, .walk, .hint, .tip, .chip, .roll-in) { visibility: hidden; }
 /* that all of this is invented stays readable above the shade */
 .lit .example { z-index: 4; }
+/* the row of the lamp needs the whole width: the note hangs below the title meanwhile */
+@media (min-width: 840px) and (max-width: 1239.9px) { .lit .example { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 92px); } }
+@media (min-width: 840px) and (max-width: 1239.9px) and (max-height: 480px) { .lit .example { top: calc(max(14px, env(safe-area-inset-top)) + 46px); } }
 :is(.reading, .writing, .revealing) .lamp { visibility: hidden; }
 .panels span { transition: color .8s; } .lit .panels span { color: #f3e6cf; }
 .scrolls .jokja, .scroll-names { transition: filter .8s, opacity .8s; } .lit .scrolls:not(.open) .jokja { filter: brightness(.36); } .lit .scroll-names { opacity: .25; }
-@media (min-width: 840px) { .lamp { display: flex; justify-content: center; align-items: center; gap: 20px; min-height: calc(50px + var(--foot)); } }
+@media (min-width: 840px), (max-height: 480px) { .lamp { display: flex; justify-content: center; align-items: center; gap: 20px; min-height: calc(50px + var(--foot)); } }
 
 /* a topic on the paper in the hand */
 .tag { position: absolute; z-index: 1; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; white-space: nowrap; touch-action: manipulation; }

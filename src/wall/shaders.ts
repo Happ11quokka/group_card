@@ -190,11 +190,11 @@ void main() {
     float cell = floor(vStick.w), way = (vStick.w - cell) * 6.28319; vec2 s = turn(vLocal - vStick.xy, way) / vStick.z, inside = step(abs(s), vec2(.5));
     vec2 grid = vec2(6., 4.), corner = vec2(mod(cell, 6.), 3. - floor(cell / 6.));
     vec2 under = s - turn(vec2(.008, -.014), vForm.x + way) / vStick.z;
-    float ps = texture2D(uStickers, (corner + clamp(under + .5, .01, .99)) / grid, 1.5).a * .36;
+    float ps = texture2D(uStickers, (corner + clamp(under + .5, .01, .99)) / grid, 1.5).a * .36 * (1. - k);
     result.rgb *= 1. - ps; result.a = max(result.a, ps);
     vec4 stick = texture2D(uStickers, (corner + clamp(s + .5, .01, .99)) / grid, -.4) * inside.x * inside.y;
-    stick.a *= 1. - .8 * k;
-    result = vec4(mix(stick.rgb, paint, k * .8) * stick.a, stick.a) + result * (1. - stick.a);
+    stick.a *= 1. - min(1., k * 1.08);                       // from afar it is gone: grey rims would lie on the painting like stains
+    result = vec4(mix(stick.rgb, paint, k * .6) * stick.a, stick.a) + result * (1. - stick.a);
   }
 #endif
 
@@ -203,7 +203,7 @@ void main() {
     float high = 1. - uPinIn, size = (vPin.x > 2.5 ? .40 : .125) * (1. + high * 1.7);
     vec2 p = turn(vLocal - vPin.yz, vPin.w) / size;
     vec2 d = turn(vec2(.022, -.032) * (1. + high * 9.), vForm.x + vPin.w) / size * (vPin.x > 2.5 ? .25 : 1.);
-    float ps = prop(vPin.x, p - d, 2.5 + high * 2.).a * (vPin.x > 2.5 ? .12 : .42) * (1. - high * high);
+    float ps = prop(vPin.x, p - d, 2.5 + high * 2.).a * (vPin.x > 2.5 ? .12 : .42) * (1. - high * high) * (1. - .55 * k);
     result.rgb *= 1. - ps; result.a = max(result.a, ps);
     vec4 pin = prop(vPin.x, p, 0.);
     if (vPin.x > 2.5) { pin.rgb = mix(pin.rgb, own, .12); pin.a *= .9; }

@@ -28,6 +28,10 @@
 .metoo:active .metoo-tool { transform: translateY(2px); }
 .metoo-tool.flying { bottom: auto; z-index: 9; }
 
+.metoo.done { padding-right: 18px; }
+/* stamp, answer and back in one row on small phones as well */
+@media (max-width: 419.9px) { .hand-foot { padding-inline: 8px; } .hand-row { gap: 6px; } .hand-row .plain { padding: 0 11px; } .hand-row .metoo { min-width: 0; padding: 0 13px 0 62px; font-size: 19px; } .hand-row .metoo.done { font-size: 15.5px; padding: 0 9px 0 60px; } .metoo-tool { left: 7px; bottom: 7px; width: 51px; height: 68px; } }
+
 .reached { position: absolute; pointer-events: none; outline: 4px solid var(--brick); outline-offset: 3px; box-shadow: 0 0 0 3px #fff6e6; }
 .stage.on-paper:not(.dragging) { cursor: pointer; }
 .tip { position: fixed; z-index: 2; left: 50%; bottom: calc(var(--foot) + 4px); transform: translateX(-50%); padding: 9px 16px; font-size: 14.5px; line-height: 1.35; white-space: nowrap; pointer-events: none;

@@ -9,3 +9,8 @@
 .share #share-words:empty { display: none; }
 .share-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .share :is(.plain, .main):focus-visible { outline-color: #fff6e6; }
+/* a phone held sideways: the picture has the whole height, words and buttons stand beside it */
+@media (max-height: 480px) and (orientation: landscape) {
+  .share[open] { grid-template: 1fr auto auto auto 1fr / auto minmax(0, 300px); justify-content: center; align-content: center; column-gap: 26px; }
+  .share img { grid-row: 1 / -1; } .share #share-photo { grid-row: 2; } .share #share-words { grid-row: 3; } .share-buttons { grid-row: 4; } .share img, .share:has(#share-photo:not([hidden])) img { max-height: calc(100vh - 30px); max-height: calc(100dvh - 30px); }
+}

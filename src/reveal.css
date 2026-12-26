@@ -1,6 +1,6 @@
 /* The scene after pinning. The words and buttons stay in the strip below the picture that the camera keeps free. */
 .reveal { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; padding: 0 var(--edge) var(--foot); display: flex; align-items: center; justify-content: center; gap: 18px; pointer-events: none; }
-.reveal p { font-size: 18px; line-height: 1.4; transition: opacity .7s; }
+.reveal p { text-wrap: balance; font-size: 18px; line-height: 1.4; transition: opacity .7s; }
 .reveal small { display: block; font-size: 14px; color: #5a3a30; }
 .reveal small:empty { display: none; }
 .reveal p.gone { opacity: 0; }
@@ -12,6 +12,7 @@
 .reveal:not(.done) :is(#reveal-whole, #reveal-share, #reveal-close), .reveal.done #reveal-skip { display: none; }
 .reveal:not(.done) { min-height: calc(46px + var(--foot)); }
 .revealing :is(.tools, .example, .chip, .walk, .hint) { visibility: hidden; }
+@media (max-width: 839.9px) { .revealing .example { visibility: visible; } }        /* there it is a line of the title */
 
 /* Red brush ring around the own line. */
 .ring { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
@@ -26,7 +27,8 @@
 .ring.low span { bottom: auto; top: 100%; transform: translate(calc(var(--aside, 0px) - 50%), 4px); }
 .ring.small span { opacity: 0; transition-delay: 0s; }
 
-@media (max-width: 839.9px) {
+@media (max-width: 839.9px) and (max-height: 480px) { .reveal { gap: 12px; } .reveal p { font-size: 15.5px; } .reveal :is(.plain, .main) { padding: 0 13px; font-size: 15.5px; } }
+@media (max-width: 839.9px) and (min-height: 480.1px) {
   .reveal { flex-direction: column; gap: 10px; }
   .reveal p { font-size: 16px; text-align: center; }
   .reveal:not(.done) { justify-content: flex-start; min-height: 122px; padding-bottom: 0; }

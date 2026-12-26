@@ -7,7 +7,7 @@ import { PHOTO_KIND } from '../pieces';
 import { Trouble, type Photos, type Shot } from './photos';
 
 const HTML = `
-  <p class="photo-note">얼굴이나 개인정보가 없는 사진을 써 주세요. 사진은 기기 밖으로 나가지 않습니다.</p>
+  <p class="photo-note">얼굴이나 개인정보가 없는 사진을 써 주세요. 사진은 기기 밖으로 나가지 않아요.</p>
   <p class="photo-state" id="photo-state" role="status"></p>
   <div class="photo-bar" aria-hidden="true"><i></i></div>
   <div class="choice photo-ways" role="group" aria-label="사진 모양">

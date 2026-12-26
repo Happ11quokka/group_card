@@ -1,10 +1,13 @@
 import './style.css';
+import { About } from './about';
+import { Calm } from './calm';
 import { attachGestures, Camera, type View } from './camera';
 import { WritingFlow } from './compose/flow';
 import type { Scene } from './compose/scene';
 import { FILM, FIRST, PANELS } from './data/panels';
 import { LINES, onWall, SEATS } from './data/answers';
 import { SAMPLES, WORDS } from './data/samples';
+import { threadOf, TOPICS } from './data/scrolls';
 import { Lamp } from './lamp';
 import { layoutPanel, paintingFromPixels, type Painting } from './layout';
 import { Intro } from './intro';
@@ -26,7 +29,8 @@ import { Prints } from './wall/prints';
 import { loadArt, loadTexture, Wall } from './wall/wall';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = new Calm();
+new About($('app'), $('about'), calm);
 const sound = new Sound($<HTMLButtonElement>('sound'));
 /** walks up to the wall while the light of the opening goes */
 let arrive = (_ms: number) => {};
@@ -56,6 +60,10 @@ function showFallback(title: string, text: string) {
     return figure;
   }));
   $('fallback-notes').replaceChildren(...SAMPLES.map(s => Object.assign(document.createElement('li'), { textContent: s.text })));
+  $('fallback-scrolls').replaceChildren(...TOPICS.flatMap((t, i) => {
+    const list = document.createElement('ol'); list.append(...threadOf(i).map(l => Object.assign(document.createElement('li'), { textContent: l.text })));
+    return [Object.assign(document.createElement('h3'), { textContent: `${t.name} 두루마리, ${t.about}` }), list];
+  }));
   $('retry').onclick = () => location.reload();
   $('fallback').hidden = false;
 }
@@ -99,7 +107,7 @@ async function start() {
   const toggle = $<HTMLButtonElement>('toggle'), zoomIn = $<HTMLButtonElement>('in'), zoomOut = $<HTMLButtonElement>('out');
   const prev = $<HTMLButtonElement>('prev'), next = $<HTMLButtonElement>('next');
   const reading = PANELS.map(p => p.start);          // where one was reading on every panel, to return there
-  let at = FIRST, heading: number | undefined, frame = 0, before = 0, told = false;
+  let at = FIRST, heading: number | undefined, frame = 0, before = 0, told = false, drawn = false;       // drawn: the visitor has seen the papers become a picture
 
   // Draw only when something changed; an idle wall costs no battery.
   const draw = (now: number) => {
@@ -118,7 +126,7 @@ async function start() {
     wall.render(camera); texts.update(camera, at); flow.mine.update(camera); reveal.update(camera); scrolls.update();
     toggle.textContent = far > 0.6 ? '글 읽기' : '그림 보기';
     zoomIn.disabled = view.h <= camera.closestHeight * 1.001; zoomOut.disabled = view.h >= camera.fitHeight * 0.999;
-    $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; $('tip').hidden = far > 0.5 || examples.known; stage.classList.toggle('whole', whole);
+    $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; drawn ||= far > 0.8; advise(far); stage.classList.toggle('whole', whole);
     $('here').textContent = PANELS[at].title;
     // not `disabled`, that would take the keyboard focus away at the ends of the row
     const first = at === 0, last = at === PANELS.length - 1;
@@ -127,8 +135,13 @@ async function start() {
     next.setAttribute('aria-label', last ? '다음 폭 없음' : `다음 폭, ${PANELS[at + 1].title}`);
     if (moving) frame = requestAnimationFrame(draw);
   };
+  /** One thing to try at a time: what is known already is not said again. */
+  const advise = (far: number) => {
+    const text = far > 0.5 ? '' : !examples.known && !drawn ? '종이는 눌러 읽고, 멀어지면 그림이 보여요' : !examples.known ? '종이를 누르면 떼어서 크게 읽을 수 있어요' : !drawn ? '멀리서 보면 이 종이들이 그림이 돼요' : '';
+    $('tip').hidden = !text; if (text && $('tip').textContent !== text) $('tip').textContent = text;
+  };
   const changed = () => { if (!frame) { before = performance.now(); frame = requestAnimationFrame(draw); } };
-  const fly = (to: View, ms: number, slow = false) => { camera.flyTo(to, calm.matches ? 0 : ms, slow); changed(); };
+  const fly = (to: View, ms: number, slow = false) => { camera.flyTo(to, calm.on ? 0 : ms, slow); changed(); };
 
   /** Goes to a panel, if there is one of that number: in front of the whole picture, or close enough to read its notes. */
   function goTo(i: number, close = false) {
@@ -139,7 +152,7 @@ async function start() {
   }
 
   const scene: Scene = {
-    stage, app: $('app'), camera, wall, art: faceArt, photos, panels: PANELS, calm: () => calm.matches, changed,
+    stage, app: $('app'), camera, wall, art: faceArt, photos, panels: PANELS, calm: () => calm.on, changed,
     here: () => at, painting: i => up[i]?.painting,
     approach: (i, p, h, ms, slow) => { const o = camera.screen.panels[i]; at = heading = i; fly({ x: o.x + p.x, y: o.y + p.y, h }, ms, slow); },
     neighbour: (i, x, y) => up[i]?.written.reduce<{ d: number; text?: string }>((best, w) => {
@@ -153,7 +166,8 @@ async function start() {
   if (late) void known.then(() => flow.mine.refresh());
   const examples = new Examples(scene, reader, up, new StampStore(browserShelf()), new Prints(wall, printArt), texts);
   examples.free = () => !flow.mine.asleep; examples.show(FIRST);
-  const motion = new Motion(wall, PANELS, FILM, () => calm.matches, changed);
+  const motion = new Motion(wall, PANELS, FILM, () => calm.on, changed);
+  calm.onChange(changed);
   const reveal = new Reveal(scene, flow.mine, motion, () => $('whole').click());
   flow.onPinned(({ line, kept, note }) => reveal.play(line, kept, note));
   flow.mine.find = line => reveal.play(line);
@@ -174,7 +188,7 @@ async function start() {
   const scrolls = new Scrolls({ stage, app: scene.app, camera, store, calm: scene.calm, changed, say: scene.say, opening: () => { reveal.leave(); lamp.off(); reader.putBack(false); }, goThere: () => $('whole').click(), topic: t => lamp.light(t), pulled: speed => sound.pull(speed), sealed: () => sound.play('stamp', 0.8) });
   flow.onScroll((topic, draft) => scrolls.show(topic, { draft, from: $('write') }));
 
-  attachGestures(stage, camera, () => { heading = undefined; reveal.taken(); lamp.taken(); ties.taken(); changed(); }, () => calm.matches, p => {
+  attachGestures(stage, camera, () => { heading = undefined; reveal.taken(); lamp.taken(); ties.taken(); changed(); }, () => calm.on, p => {
     if (scrolls.tapped() || reveal.tapped() || flow.tapped(p) || examples.tapped(p) || lamp.tapped()) return;
     // from afar any panel, in front of one panel its neighbours
     const i = camera.far > 0.9 ? panelAt(camera.screen, p, camera.view, camera.fold, camera.width, camera.height) : undefined;
