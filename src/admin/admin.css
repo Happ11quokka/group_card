@@ -12,3 +12,6 @@ body { grid-template-columns: minmax(0, 1fr); }                /* or the field f
 .decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr)); gap: .625rem; margin-top: .75rem; }
 .sheet .decide button { min-height: 3.75rem; font-size: 1.25rem; }
 .sheet .decide [data-to=shown][aria-pressed=true] { background: #1c5c40; } .sheet .decide [data-to=hidden][aria-pressed=true] { background: var(--brick); }
+/* what was reported is the first thing to look at */
+#reported:not(:empty) { margin-left: .375rem; padding: 0 .5rem; background: var(--brick); color: #fff6e6; }
+.sheet .card .why { margin-top: .5rem; padding-left: .75rem; border-left: 4px solid var(--brick); font-size: 1.125rem; }

@@ -35,8 +35,8 @@ export interface Taking {
   contact?: string; storedIn?: string;
 }
 export interface State extends Taking {
-  /** how many lines everybody can read */
-  lines: number;
+  /** how many lines everybody can read, and how many 나도요 those have together */
+  lines: number; metoo: number;
   /** how many folding screens there are, the last one still filling, and how many places each has */
   screens: number; perScreen: number;
 }
@@ -71,14 +71,21 @@ export interface Query { q?: string; mind?: Mind; before?: string; limit?: numbe
 
 export const REASONS = ['개인정보', '욕설이나 비하', '광고', '다른 이유'] as const;
 export type Reason = typeof REASONS[number];
+/** `hidden` false: the admin has shown it again after an earlier report, and it stays */
+export interface Reported { hidden: boolean }
+/** how many there are now */
+export interface Metoo { metoo: number }
 
 export type Problem = 'text' | 'closed' | 'too-many' | 'missing' | 'not-allowed' | 'invalid' | 'server';
 /** `message` is plain Korean and can be shown as it is. `marks` are string indexes in the text that was sent. */
 export interface Failure { error: Problem; message: string; marks?: { from: number; to: number }[]; /** with `too-many`: seconds until there is room again */ wait?: number }
 
-export interface AdminLine extends OwnLine { reports: { reason: Reason; at: number }[] }
-/** newest first, as in `Page`; `waiting`: how many are not looked at yet, whichever list this is */
-export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number }
+/** `reports`: newest first, kept after the decision. `reported`: hidden by one of them, and the admin has not decided yet */
+export interface AdminLine extends OwnLine { reported: boolean; reports: { reason: Reason; at: number }[] }
+/** what the admin looks through: the lines of one state, or those that a report has hidden and that are not decided yet */
+export type Pile = Status | 'reported';
+/** newest first, as in `Page`; `waiting` and `reported`: how many of these are not looked at yet, whichever list this is */
+export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number; reported: number }
 /** `paused`: the switch, also when lines are not taken for another reason. `why`: what is missing before they can be, in plain Korean */
 export interface AdminState extends Taking { paused: boolean; why?: string }
 
@@ -91,19 +98,17 @@ export interface AdminState extends Taking { paused: boolean; why?: string }
   GET    /api/lines/:id            [X-Line-Key]             PublicLine, or OwnLine with the key
   GET    /api/screens/:screen                               ScreenLines
   DELETE /api/lines/:id            X-Line-Key               204; `not-allowed` with another key, `missing` when it is gone
+  PUT    /api/lines/:id/metoo      X-Device                 Metoo; `not-allowed` for one's own line, `missing` unless it is shown, `closed` when lines are not taken
+  DELETE /api/lines/:id/metoo      X-Device                 Metoo, at any time
+  POST   /api/lines/:id/report     { reason }  X-Device     Reported, at any time; `missing` unless it is shown or was just reported
   POST   /api/mine                 { keys }                 Mine: the writer's own lines, 50 keys at most
   POST   /api/admin/login          { password }             204, cookie: HttpOnly, SameSite=Strict, Path=/api/admin, Secure in public
   POST   /api/admin/logout                                  204
-  GET    /api/admin/lines?status&before                     AdminPage, the waiting ones without `status`
+  GET    /api/admin/lines?status&before                     AdminPage of a Pile, the waiting ones without `status`
   POST   /api/admin/lines/:id      { status: 'shown' | 'hidden' }   AdminLine
   GET    /api/admin/writing                                 AdminState
   POST   /api/admin/writing        { on?: boolean, lastDay?: '2027-02-07' }   AdminState, at once; `closed` while `why` stands in the way
   Below /api/admin `not-allowed` means: sign in (again), and `closed`: this server has no password for the admin.
-
-  Agreed, comes with its ticket. State grows along: `metoo` (#23).
-  PUT    /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
-  DELETE /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
-  POST   /api/lines/:id/report     { reason }  X-Device     204                                                   #23
 
   Everything that goes wrong answers with a Failure and a fitting status code (server/refuse.ts).
 */
