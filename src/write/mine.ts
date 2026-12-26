@@ -1,6 +1,7 @@
 // What this browser has written: what became of every line, and a way to take it back.
 import type { OwnLine, Status } from '../shared/api';
 import { getMine, own, Refused, takeBack, unanswered } from '../shared/client';
+import { forgetPhotos } from '../together/keepsake';
 import { proposal, proposalNotes, whatItDoes } from '../propose';
 import { placed } from './card';
 
@@ -48,7 +49,7 @@ export class Mine {
       const sure = document.createElement('p'), stay = button('그만두기', () => { wrong.textContent = ''; row.replaceChildren(propose, first); first.focus(); }); sure.id = `sure-${line.id}`; sure.textContent = '정말 지울까요? 되돌릴 수 없어요.';
       const yes = button('네, 지울게요', async () => {
         if (li.ariaBusy === 'true') return; li.ariaBusy = 'true'; wrong.textContent = '';
-        try { await takeBack(line.id); this.lines = this.lines.filter(l => l.id !== line.id); this.gone(line); this.draw(); this.say('지웠어요. 이제 아무에게도 보이지 않아요.'); el('mine-title').focus(); }
+        try { await takeBack(line.id); void forgetPhotos(line.id); this.lines = this.lines.filter(l => l.id !== line.id); this.gone(line); this.draw(); this.say('지웠어요. 이제 아무에게도 보이지 않아요.'); el('mine-title').focus(); }
         catch (e) { if (!(e instanceof Refused)) throw e; wrong.textContent = e.message; } finally { li.ariaBusy = 'false'; }
       });
       // the question is heard with the button that does no harm, and a second press on the same key does not answer it

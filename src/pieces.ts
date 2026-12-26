@@ -61,6 +61,12 @@ export function keepOn(p: Sticker, form: LineForm, ratio: number): Sticker {
   return { ...p, size, rot: Math.atan2(Math.sin(p.rot), Math.cos(p.rot)), x: inside(p.x, half.w, 1), y: inside(p.y * high, half.h, high) / high };
 }
 
+/** Whether a piece could have been stuck on like this: what `keepOn` makes always could. */
+export function couldBe({ x, y, size, rot }: Sticker, form: LineForm): boolean {
+  const { w } = formOf(form), within = (n: number, lo: number, hi: number) => Number.isFinite(n) && n >= lo - 1e-6 && n <= hi + 1e-6;
+  return within(x, 0, 1) && within(y, 0, 1) && within(size, LEAST_UNITS / w, LARGEST_UNITS / w) && within(rot, -Math.PI, Math.PI);
+}
+
 /** The same pieces on another kind of paper, as large as before to the eye. */
 export function moveOver(all: Sticker[], from: LineForm, to: LineForm, ratio: (kind: string) => number): Sticker[] {
   const k = formOf(from).w / formOf(to).w;

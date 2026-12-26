@@ -1,22 +1,30 @@
 // The public wall: the painting of the six panels made of blank paper, and on it only what people have really written. The paper is up
 // before anything comes from the server, so the pictures are whole on the first day and when the server is away.
 //
-// The desk and the red threads come here with #26, together with what the demo does around them in src/main.ts.
+// A line is written on the easy page, or here at the desk (writing.ts) by those who want to decorate their paper or go on from another one.
 import './together.css';
 import { Calm } from '../calm';
 import { attachGestures, Camera, usual, type View } from '../camera';
 import '../compose/compose.css';
 import { toPanel, type Scene } from '../compose/scene';
 import { PANELS } from '../data/panels';
+import { Lamp } from '../lamp';
+import { Photos } from '../photo/photos';
 import { Reader } from '../read/reader';
 import { arrange, panelAt, project } from '../screen';
-import { Refused } from '../shared/client';
+import type { OwnLine } from '../shared/api';
+import { getLine, Refused } from '../shared/client';
 import { TextLayer } from '../textLayer';
+import { label, Ties } from '../tie';
 import { loadFaceArt } from '../wall/face';
 import { HANDS } from '../wall/ink';
 import { loadArt, loadTexture, Wall } from '../wall/wall';
+import { around } from './around';
 import { gather, wanted, wayTo, type Gathered } from './gather';
+import { album, stillDressed } from './keepsake';
 import { Lines, type Hanging } from './lines';
+import { litOf, tiedOf } from './papers';
+import { Writing, type Lying } from './writing';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = new Calm();
@@ -46,7 +54,7 @@ async function start() {
   const screen = arrange(PANELS.length, upright(), { scrolls: false }), wall = new Wall(canvas, art, screen);
   canvas.addEventListener('webglcontextlost', () => showInstead('그림을 그리다 멈췄어요', '기기의 3D 기능이 잠깐 끊겼어요. 다시 열면 대부분 바로 보여요.', true));
   /** Very large letters on a small window: what is only nice to know goes, so that title and buttons do not meet. */
-  const tighten = () => { const app = $('app'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize); app.classList.remove('tight'); app.classList.toggle('tight', $('slip').offsetHeight + $('write').parentElement!.offsetHeight + rem * 7 > innerHeight * 0.75); };
+  const tighten = () => { const app = $('app'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize); app.classList.remove('cramped'); app.classList.toggle('cramped', $('slip').offsetHeight + $('write').parentElement!.offsetHeight + rem * 7 > innerHeight * 0.75); };
   /** what the title takes away from the pictures on an upright phone; 92: where they begin otherwise (camera.ts) */
   const below = () => Math.max(0, $('slip').getBoundingClientRect().bottom + 4 - 92);
   /** and the buttons at the foot: with large letters they break into more rows. One more row is for the tip or the way to the other pictures; 126: what the camera keeps free by itself */
@@ -55,16 +63,18 @@ async function start() {
   const texts = new TextLayer({ box: $('texts'), notes: $('notes'), picture: $('picture'), status: $('status'), panels: $('panels') }, PANELS, i => goTo(i), '');
 
   const toggle = $<HTMLButtonElement>('toggle'), zoomIn = $<HTMLButtonElement>('in'), zoomOut = $<HTMLButtonElement>('out'), prev = $('prev'), next = $('next');
-  let at = 0, heading: number | undefined, frame = 0, before = 0, turn = 0, empty = false;       // turn: counts what moves the camera, so that a slow walk to a line ends with the first touch
+  let at = 0, heading: number | undefined, frame = 0, before = 0, turn = 0, empty = false, shown = 0;       // shown: which folding screen's lines hang here. turn: counts what moves the camera, so that a slow walk to a line ends with the first touch
   /** the line somebody came for, until a paper is taken */
   let target: Hanging | undefined;
   const flags = new Map<string, HTMLElement>();
+  /** the lines have come for the first time, or it is known that they do not */
+  let began = () => {}; const first = new Promise<void>(done => { began = done; });
 
   // Draw only when something changed; an idle wall costs no battery.
   const draw = (now: number) => {
     cancelAnimationFrame(frame); frame = 0;
     const dt = Math.min(50, now - before); before = now;
-    const flying = camera.tick(now, dt), moving = reader.tick(dt) || flying; reader.update(camera);
+    const flying = camera.tick(now, dt), held = reader.tick(dt), lighting = lamp.tick(dt); reader.update(camera); const moving = [flying, held, lighting, ties.tick(dt)].some(Boolean);
     const { far, wide, view } = camera, whole = wide > 0.9; if (!flying) heading = undefined;
     if (wide < 0.4 && heading === undefined) at = camera.panel;
     wall.render(camera); texts.update(camera, at); showFlags(far);
@@ -88,8 +98,11 @@ async function start() {
     $('tip').hidden = !text || !$('notice').hidden; if ($('tip').textContent !== text) $('tip').textContent = text;
   };
 
-  /** The place to read at on a panel: where its newest line hangs. */
-  const spot = (i: number) => lines.newest(i)?.sheet ?? PANELS[i].start;
+  /** The place to read at on a panel: its newest line, a little aside when that brings others into the free part of the window as well. */
+  const spot = (i: number) => {
+    const all = lines.newest(i).map(f => f.sheet); if (!all.length) return PANELS[i].start;
+    const px = camera.height / camera.nearHeight, taken = Math.max($('slip').offsetHeight, $('write').parentElement!.offsetHeight) + 20; return around(all, innerWidth / px - 1.2, (innerHeight - 2 * taken) / px - 1.2);
+  };
   const approach: Scene['approach'] = (i, p, h, ms, slow) => { const o = camera.screen.panels[i]; at = heading = i; fly({ x: o.x + p.x, y: o.y + p.y, h }, ms, slow); };
   /** Goes to a panel, if there is one of that number: in front of the whole picture, or close enough to read. */
   function goTo(i: number, close = false) {
@@ -98,9 +111,20 @@ async function start() {
     if (close) approach(i, spot(i), camera.nearHeight, ms); else { at = heading = i; fly(camera.panelView(i), ms); }
   }
 
-  const scene = { stage, app: $('app'), camera, wall, panels: PANELS, calm: () => calm.on, changed, here: () => at, approach };
+  const scene = { stage, app: $('app'), camera, wall, panels: PANELS, calm: () => calm.on, changed, here: () => at, approach, art: faceArt, say: (text: string) => { $('say').textContent = text; } };
   const reader = new Reader(scene), lines = new Lines(scene, reader, texts, faceArt); let ready = false;
-  reader.onTake = () => { turn++; target = undefined; };
+  const photos = new Photos(faceArt.pictures, album); void photos.load(stillDressed()).then(() => reader.resized());
+  const writing = new Writing(scene, photos, { look: id => ties.papers.look(id), ready: line => join(line), up: (line, from, words) => putUp(line, from, words), tell: text => tell(text) });
+  const lamp = new Lamp(scene, litOf(lines), texts, reader, ms => fly(camera.wholeView(), ms, true)), ties = new Ties(scene, tiedOf(camera, lines, () => !writing.closed), reader);
+  ties.lit = id => lamp.has(id); ties.onAnswer = id => { lamp.off(); reader.putBack(false); writing.answer(id); };
+  lines.onShow = () => { ties.refresh(); lamp.gather(); };
+  reader.onTake = () => { turn++; target = undefined; lamp.taken(); ties.taken(); tell(''); };
+  // the paper this one goes on from hangs on another folding screen: no thread reaches there, but a way does
+  reader.offers.push(async ({ ref }, { links }) => {
+    const to = lines.at(ref)?.line.replyTo; if (!to || lines.at(to)) return;
+    const front = await getLine(to).catch(() => undefined); if (!front?.screen || reader.ref !== ref) return;
+    const a = document.createElement('a'); a.href = wayTo(front.screen, front.id); label(a, '앞글', front.text); links.prepend(a); reader.resized();
+  });
 
   /** Small slips on the wall: the visitor's own lines, and the one somebody came for. */
   function showFlags(far: number) {
@@ -109,7 +133,7 @@ async function start() {
     for (const { line, sheet: s, panel } of shown) {
       let e = flags.get(line.id); if (!e) { flags.set(line.id, e = document.createElement('div')); e.className = 'flag'; e.append(document.createElement('b')); $('flags').append(e); }
       const p = project(camera.screen, panel, s, camera.view, camera.fold, camera.width, camera.height), k = camera.pxPerUnit;
-      e.classList.toggle('here', line.id === target?.line.id); e.hidden = reader.ref === line.id;
+      e.classList.toggle('here', line.id === target?.line.id); e.hidden = !!reader.holds(line.id);
       e.firstChild!.textContent = line.waiting ? '내 한 줄, 확인 중' : line.mine ? '내 한 줄' : '이 글이에요';
       e.style.cssText = `left:${p.x}px;top:${p.y}px;width:${s.w * k}px;height:${s.h * k}px;rotate:${-s.rot}rad`;
     }
@@ -123,25 +147,43 @@ async function start() {
     approach(f.panel, f.sheet, camera.nearHeight, 1800, true);
   }
 
+  /** How many lines everybody can read here. */
+  function counted() { const read = lines.all.filter(f => !f.line.waiting).length; empty = !lines.all.length; $('count').textContent = read ? `모두의 한 줄 ${read.toLocaleString('ko')}개가 붙어 있어요` : '모두의 한 줄이 이 종이를 채워요'; }
+  // one that cannot be loaded is replaced by the next font of its family list
+  const fonts = (text: string, wait = FONTS) => Promise.race([pause(wait), Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text).catch(e => { console.warn('font', e); })))]);
+
   const tell = (text: string, again = false) => { $('notice').hidden = !text; $('notice-text').textContent = text; $('again').hidden = !again; changed(); };
   /** What came from the server goes up. */
   async function receive(answer: unknown) {
     if (answer instanceof Error || !answer) { if (!(answer instanceof Refused)) console.error(answer); tell(answer instanceof Refused ? answer.message : '글을 불러오지 못했어요.', true); return; }
-    const { screen, screens, lines: all } = answer as Gathered, { id } = wanted(), text = all.map(l => l.text).join('');
-    // one that cannot be loaded is replaced by the next font of its family list
-    if (text) await Promise.race([pause(FONTS), Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text).catch(e => { console.warn('font', e); })))]);
-    lines.show(all); ready = true; empty = !all.length; tell('');
-    const read = all.filter(l => !l.waiting).length; $('count').textContent = read ? `모두의 한 줄 ${read.toLocaleString('ko')}개가 붙어 있어요` : '모두의 한 줄이 이 종이를 채워요';
+    const { screen, screens, lines: all, closed, found } = answer as Gathered, { id } = wanted(), text = all.map(l => l.text).join('');
+    if (text) await fonts(text);
+    shown = screen; lines.show(all); ready = true; counted(); writing.learn(closed, found);
     const link = (n: number, words: string) => Object.assign(document.createElement('a'), { href: wayTo(n), textContent: words });
     $('screens').hidden = screens < 2; $('screens').replaceChildren(...screen > 1 ? [link(screen - 1, '지난 병풍')] : [], Object.assign(document.createElement('span'), { textContent: `${screen}번째 병풍` }), ...screen < screens ? [link(screen + 1, '다음 병풍')] : []);
     const goal = camera.flying && camera.goal; fit(); if (goal) fly(goal, 700);                    // somebody is already on the way to a picture
     $('app').dataset.lines = 'ready'; if (id) void visit(id);
   }
-  $('again').onclick = async () => { $('again').hidden = true; $('notice-text').textContent = '글을 불러오고 있어요.'; await receive(await gather().catch((e: unknown) => e)); };
-  addEventListener('hashchange', async () => { const { id } = wanted(); if (!id) return; if (lines.at(id)) { reader.putBack(false); void visit(id); } else location.reload(); });
+  /** A line that was just taken hangs among the others: on this screen, or on the one where the server has found a place. */
+  async function join(line: OwnLine) {
+    await first; const up = { ...line, mine: true, waiting: line.status === 'waiting' };
+    if (shown !== line.screen) { const there = await gather({ screen: line.screen }).catch(() => undefined); if (there) await receive(there); }
+    if (shown !== line.screen) return;
+    await fonts(line.text, 3000);
+    // whoever hung there before is gone, or the server would not have given the place away
+    lines.show([...lines.all.map(f => f.line).filter(l => l.id !== line.id && l.slot !== line.slot), up]); counted();
+  }
+  /** The paper flies there from the desk, and the visitor goes along. */
+  function putUp(line: OwnLine, from: Lying, words: string) {
+    if (line.screen) history.replaceState(null, '', wayTo(line.screen, line.id)); const f = lines.at(line.id); if (!f) { tell(words); return; }
+    const ms = camera.wide > 0.4 ? 2600 : 1700; target = undefined; approach(f.panel, f.sheet, camera.nearHeight, ms, true);
+    reader.fly(lines.paper(f), from, ms, () => { if (!reader.ref) target = lines.at(line.id); tell(words); });
+  }
+  $('again').onclick = async () => { $('again').hidden = true; $('notice-text').textContent = '글을 불러오고 있어요.'; const now = await gather().catch((e: unknown) => e); tell(''); await receive(now); };
+  addEventListener('hashchange', async () => { if (Writing.asked) { reader.putBack(false); writing.open(); return; } const { id } = wanted(); if (!id) return; if (lines.at(id)) { reader.putBack(false); void visit(id); } else location.reload(); });
 
-  attachGestures(stage, camera, () => { heading = undefined; turn++; changed(); }, () => calm.on, p => {
-    if (lines.tapped(p)) return;
+  attachGestures(stage, camera, () => { heading = undefined; turn++; lamp.taken(); ties.taken(); changed(); }, () => calm.on, p => {
+    if (lines.tapped(p) || lamp.tapped()) return;
     if (camera.far <= 0.9) return;
     const i = panelAt(camera.screen, p, camera.view, camera.fold, camera.width, camera.height); if (i === undefined) return;
     if (i !== at || camera.wide > 0.4) return goTo(i);
@@ -150,9 +192,10 @@ async function start() {
   });
   stage.addEventListener('keydown', e => { const step = { PageUp: -1, PageDown: 1 }[e.key]; if (!step) return; e.preventDefault(); goTo(at + step, camera.far < 0.6); });
   toggle.onclick = () => {
-    // from afar the picture with the newest line, if the one in the middle has none
-    if (camera.wide > 0.4 && !lines.newest(at)) at = [...lines.all].sort((a, b) => b.line.at - a.line.at)[0]?.panel ?? at;
-    goTo(at, camera.far > 0.6);
+    const close = camera.far > 0.6; if (!close || lines.newest(at).length || !lines.all.length) { goTo(at, close); return; }
+    // nothing to read on this picture: from afar to the newest line of all, in front of a picture to the closest one that has any
+    const o = camera.screen.panels, away = (i: number) => Math.hypot(o[i].x - o[at].x, o[i].y - o[at].y), all = lines.newest(), { panel } = camera.wide > 0.4 ? all[0] : all.reduce((a, b) => away(b.panel) < away(a.panel) ? b : a);
+    scene.say(`${PANELS[at].title} 그림에는 아직 글이 없어요. 글이 있는 ${PANELS[panel].title} 그림으로 가요.`); goTo(panel, true);
   };
   prev.onclick = () => goTo(at - 1); next.onclick = () => goTo(at + 1);
   $('whole').onclick = () => fly(camera.wholeView(), 1800);
@@ -166,12 +209,15 @@ async function start() {
   };
   addEventListener('resize', fit); calm.onChange(changed);
 
+  // Whoever comes to write does not wait for the pictures, only a moment for the news whether lines are taken at all.
+  if (Writing.asked) void Promise.race([asked, pause(2500)]).then(now => { if (now && !(now instanceof Error)) writing.learn((now as Gathered).closed, (now as Gathered).found); if (Writing.asked) writing.open(); });
+
   // Blank paper for all panels, and each is seen as soon as its picture is there.
   for (let i = 0; i < PANELS.length; i++) { lines.blank(i); await pause(0); }
   const hang = async (i: number) => { for (const wait of AGAIN) { if (wait) await pause(wait); try { wall.setPainting(i, await loadTexture(PANELS[i].painting)); changed(); return; } catch (e) { console.warn(PANELS[i].key, e); } } texts.absent.add(i); changed(); };
   const all = Promise.all(PANELS.map((_, i) => hang(i))); await Promise.race([all, pause(PICTURES)]);
   fit(); draw(performance.now()); $('app').removeAttribute('aria-busy');
-  await receive(await asked); await all; $('app').dataset.panels = 'ready';
+  await receive(await asked); began(); await all; $('app').dataset.panels = 'ready';
 }
 
 if (!has3d()) showInstead('이 기기에서는 3D 그림을 볼 수 없어요', '쉬운 화면에서 한 줄을 쓰고, 모두의 글을 읽을 수 있어요.');
