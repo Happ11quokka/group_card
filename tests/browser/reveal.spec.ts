@@ -136,7 +136,8 @@ test('on the whole screen the six pictures move one after the other, from one vi
         const [a, c] = [shrink(now, box, w, h), shrink(still, box, w, h)]; return Math.max(...Array.from(a.rgb, (v, k) => Math.abs(v - c.rgb[k])));
       };
       if (change(part(b, 0.06, 0.8), 12, 22) > 0.2) began[i] ??= t;
-      expect(change(part(b, 0.945, 0.02), 6, 1), names[i]).toBeLessThan(0.05);           // nothing spills over from a neighbour
+      // nothing spills over from a neighbour; only the petals really fall past the stripes at the bottom
+      if (i < 5) expect(change(part(b, 0.945, 0.02), 6, 1), names[i]).toBeLessThan(0.05);
     });
     if (began.every(v => v !== undefined)) break;
   }

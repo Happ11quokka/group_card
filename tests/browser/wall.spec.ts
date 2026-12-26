@@ -13,7 +13,9 @@ const picture = (page: Page) => page.getByRole('img', { name: /까치.*호랑이
 const status = (page: Page) => page.getByRole('status');
 const box = async (page: Page): Promise<Box> => (await picture(page).boundingBox())!;
 
+/** These tests are about the still paintings; the moving ones are in reveal.spec.ts. */
 async function open(page: Page) {
+  await page.route('**/motion/*', r => r.abort());
   await page.goto('/');
   await expect(status(page)).toHaveText('한 줄을 읽을 수 있는 거리예요.');
 }
