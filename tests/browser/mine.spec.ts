@@ -159,3 +159,15 @@ test('the second half of a slow double tap on the button presses nothing', async
   await page.touchscreen.tap(x, y); await page.waitForTimeout(400); expect(opened).toEqual([]); await expect(page).toHaveURL('/write/'); await expect(done(page)).toContainText('두 번 누르는 한 줄'); await expect(done(page)).not.toContainText('글을 복사했어요');
   await page.waitForTimeout(500); await button(page, '한 줄 더 쓰기').tap(); await expect(text(page)).toBeVisible();
 });
+
+test('what is said about a line is mended as soon as the server can be asked again', async ({ page, request }) => {
+  await page.goto('/write/'); await put(page, '확인을 기다리는 한 줄'); await expect(done(page)).toContainText('지금은 확인 중이에요'); await signIn(request); const id = (await (await request.get('/api/admin/lines')).json()).lines[0].id;
+  /** the page is looked at again, and the server does not answer */
+  const failing = async () => { await page.route('**/api/mine', r => r.abort()); await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))); await expect(page.getByText('내가 쓴 글을 불러오지 못했어요.')).toBeVisible(); await page.unroute('**/api/mine'); };
+  await decide(request, id, 'shown'); await failing(); await expect(done(page)).toContainText('지금은 확인 중이에요'); await button(page, '내 글 다시 불러오기').click(); await expect(done(page)).toContainText('이제 모두에게 보여요.');
+  await decide(request, id, 'hidden'); await failing(); await page.evaluate(() => dispatchEvent(new Event('online'))); await expect(done(page)).toContainText('지금은 가려져 있어요.');
+  // taken back in another window, while this one could not ask
+  await decide(request, id, 'shown'); await page.getByRole('button', { name: '찾기' }).click(); await expect(all(page)).toHaveCount(1); await failing();
+  const other = await page.context().newPage(); await other.goto(page.url()); await mine(other).getByRole('button', { name: '지우기' }).click(); await button(other, '네, 지울게요').click(); await expect(other.getByText('지웠어요.')).toBeVisible(); await other.close();
+  await button(page, '내 글 다시 불러오기').click(); await expect(done(page)).toBeHidden(); await expect(text(page)).toHaveValue(''); await expect(all(page)).toHaveCount(0); await expect(mine(page)).toHaveCount(0);
+});

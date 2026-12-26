@@ -42,8 +42,16 @@ test.describe('going back', () => {
     const away = () => page.getByRole('link', { name: '함께 쓰는 병풍 보기' }).click(), { id } = await signIn(request).then(async () => (await (await request.get('/api/admin/lines')).json()).lines[0]);
     await away(); await decide(request, id, 'shown'); await back(/\/write\/$/); await expect(done).toContainText('이제 모두에게 보여요.'); await away(); await decide(request, id, 'hidden'); await back(/\/write\/$/); await expect(done).toContainText('지금은 가려져 있어요.');
     // taken back on another page: nothing is said to be up
-    await away(); await page.locator('#app[data-lines=ready]').waitFor(); await page.goto('/write/?q=x'); await page.getByRole('list', { name: '내가 쓴 한 줄' }).getByRole('button', { name: '지우기' }).click(); await button('네, 지울게요').click(); await expect(page.getByText('지웠어요.')).toBeVisible(); await back(/\/wall\/$/).catch(() => {}); await back(/\/write\/$/);
+    await away(); await page.locator('#app[data-lines=ready]').waitFor(); await mark(); await page.goto('/write/?q=x'); await page.getByRole('list', { name: '내가 쓴 한 줄' }).getByRole('button', { name: '지우기' }).click(); await button('네, 지울게요').click(); await expect(page.getByText('지웠어요.')).toBeVisible(); await back(/\/wall\/$/); await back(/\/write\/$/);
     await expect(done).toBeHidden(); await expect(easy).toHaveValue(''); await expect(page.getByRole('heading', { name: '내가 쓴 한 줄' })).toBeHidden();
+  });
+  test('a wall that comes back lays the newest paper on its desk, not the one it was left with', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' }); const { words, button, back, mark } = setup(page), color = (name: string) => page.getByRole('button', { name, exact: true }), ready = () => page.locator('#app[data-panels=ready][data-lines=ready]').waitFor();
+    await page.goto('/wall/#desk'); await ready(); await words.fill('꾸미던 글'); await color('하양').click(); await button('닫기').click(); await mark(); await page.getByRole('link', { name: '한 줄 쓰기', exact: true }).click(); await expect(page).toHaveURL(/\/write\/$/); await mark();
+    await page.getByRole('link', { name: '종이와 스티커로 꾸미기' }).click(); await ready(); await expect(color('하양')).toHaveAttribute('aria-pressed', 'true'); await color('파랑').click(); await page.getByRole('button', { name: /^엽서/ }).click(); await button('꾸미기').click(); await button('청사초롱').click(); await expect(page.locator('.piece')).toHaveCount(1);
+    await back(/\/write\/$/); await back(/\/wall\/$/); await page.evaluate(() => { location.hash = '#desk'; });
+    await expect(words).toHaveValue('꾸미던 글'); await expect(color('파랑')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('.piece')).toHaveCount(1); await expect(page.getByRole('button', { name: /^엽서/ })).toHaveAttribute('aria-pressed', 'true');
+    await words.fill('고친 글'); const kept = await page.evaluate(() => localStorage.getItem('saehae-public:drafts')); for (const part of ['blue', 'postcard', 'lantern', '고친 글']) expect(kept).toContain(part);
   });
   test('a line that was taken back on another page has left the wall, and the hand', async ({ page, request }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); const { easy, button, back, mark } = setup(page); await shown(request, '다른 사람의 글'); await page.goto('/write/'); await easy.fill('지울 글'); await button('붙이기').click(); await page.getByRole('link', { name: '그림에서 내 한 줄 보기' }).click(); await page.locator('#app[data-panels=ready][data-lines=ready]').waitFor(); await mark();

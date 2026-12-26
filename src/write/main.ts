@@ -31,6 +31,10 @@ const all = new All(state), mine = new Mine(line => {
   if (!form.holds(line)) return false;
   // the words in the box are up already: said here too
   const here = el('write').contains(document.activeElement); keepUnsent({ text: '' }); show(line); if (here) el('done').focus({ preventScroll: true }); return true;
+}, (lines, gone) => {
+  // what is said here about lines has to be true of them now: one may have been decided about, or taken back in another window
+  for (const id of gone) all.drop(id); if (!up) return; const now = lines.find(l => l.id === up!.id); if (now) { if (now.status !== up.status) show(now); return; }
+  const here = el('done').contains(document.activeElement); next(); void state.then(close); if (here) form.focus();
 });
 /** Back to the paper: an empty one, unless something newer has been begun elsewhere meanwhile. */
 function next() { if (remembers() && unsent().text) form.again(); else form.clear(); show(undefined); }
@@ -39,9 +43,6 @@ el('again').onclick = () => { next(); form.focus(); };
 function close(now: Awaited<typeof state>) { if (now?.closed) { el('closed').textContent = CLOSED[now.closed]; form.close(); el('again').hidden = true; } }
 el('unkept').hidden = remembers(); void state.then(close); void mine.look().then(() => { if (location.hash === '#mine') mine.arrive(); });
 // The browser may show this page again just as it was left. What was written or put up at the desk of the wall meanwhile counts more than what stands here.
-addEventListener('pageshow', async e => {
-  if (!e.persisted) return; if (up && remembers() && unsent().text) { next(); void state.then(close); } else form.again();
-  const before = mine.lines; if (!await mine.look()) return; for (const { id } of before) if (!mine.lines.some(l => l.id === id)) all.drop(id);
-  // and what is said about the line that is up has to be true of it now
-  const now = mine.lines.find(l => l.id === up?.id); if (up && !now) { next(); void state.then(close); } else if (now && now.status !== up?.status) show(now);
+addEventListener('pageshow', e => {
+  if (!e.persisted) return; if (up && remembers() && unsent().text) { next(); void state.then(close); } else form.again(); void mine.look();
 });

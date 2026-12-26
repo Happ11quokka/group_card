@@ -28,16 +28,18 @@ function plain(letter: string): string {
 }
 
 /**
- * `apart`: a blank between a digit of another script and one of ours that it touches. Faces are made with such digits, and in 5678٩( ᐛ )و they do not
- * belong to the number.
+ * `without`: parts that are left out, `instead` stands in the place of each. `apart`: a blank between a digit of another script and one of ours that
+ * it touches, as at 5678٩ where nothing else shows that the last one is an arm.
  */
-export function fold(source: string, apart = false): Folded {
-  const out: Folded = { text: '', from: [], to: [] }; let at = 0, before: 'own' | 'strange' | undefined;
+export function fold(source: string, { without = [], instead = ' ', apart = false }: { without?: { from: number; to: number }[]; instead?: string; apart?: boolean } = {}): Folded {
+  const out: Folded = { text: '', from: [], to: [] }; let at = 0, next = 0, before: 'own' | 'strange' | undefined; const put = (c: string, from: number, to: number) => { out.text += c; out.from.push(from); out.to.push(to); };
   for (const letter of letters(source)) {
-    const digit = /^\p{Nd}/u.test(letter) ? /^[0-9]/.test(letter.normalize('NFKC')) ? 'own' : 'strange' : undefined;
-    if (apart && digit && before && digit !== before) { out.text += ' '; out.from.push(at); out.to.push(at); } before = digit;
-    for (const c of plain(letter).split('')) { out.text += c; out.from.push(at); out.to.push(at + letter.length); }
-    at += letter.length;
+    const end = at + letter.length; while (next < without.length && without[next].to <= at) next++;
+    const gap = without[next]; if (gap && gap.from < end) { if (out.from.at(-1) !== gap.from) put(instead, gap.from, gap.from); before = undefined; at = end; continue; }
+    const digit = !apart ? undefined : /^\p{Nd}/u.test(letter) ? /^[0-9]/.test(letter.normalize('NFKC')) ? 'own' : 'strange' : undefined;
+    if (digit && before && digit !== before) put(' ', at, at); before = digit;
+    for (const c of plain(letter).split('')) put(c, at, end);
+    at = end;
   }
   return out;
 }

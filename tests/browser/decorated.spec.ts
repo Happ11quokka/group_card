@@ -220,6 +220,11 @@ test('coming back to the desk with the button of the browser, the words are the 
   await still(page); await decorate(page, '책상에 있던 말'); await ready(page); await back({ text: '쉬운 화면에서 고친 말' }); await expect(words(page)).toHaveValue('쉬운 화면에서 고친 말'); await back(null); await expect(desk(page)).toBeHidden();
 });
 
+test('a photo stays on the paper when the desk is closed and opened again', async ({ page }) => {
+  await still(page); await decorate(page, '사진이 있는 글'); await button(page, '꾸미기', true).click(); await button(page, '사진', true).click(); await page.locator('#photo-file').setInputFiles(DOG); await button(page, '원본 그대로').click(); await expect(page.locator('.piece')).toHaveCount(1); await ready(page);
+  await button(page, '닫기').click(); await expect(desk(page)).toBeHidden(); await page.evaluate(() => { location.hash = '#desk'; }); await expect(desk(page)).toBeVisible(); await expect(page.locator('.piece')).toHaveCount(1); await expect(page.locator('#photo-only')).toContainText('이 기기에만');
+});
+
 for (const moment of [60, 700, 1400]) test(`a window that changes its size ${moment} ms into the flight does not keep the camera from the line`, async ({ page }) => {
   const { width, height } = page.viewportSize()!; await page.goto('/write/'); await easy(page).fill('자판이 사라져도 도착하는 글'); await link(page, '종이와 스티커로 꾸미기').click(); await ready(page); await page.setViewportSize({ width, height: Math.round(height * 0.6) }); await words(page).focus();
   await button(page, '붙이기').click(); await expect(page.locator('.held.leaving')).toHaveCount(1); await page.waitForTimeout(moment); await page.setViewportSize({ width, height });

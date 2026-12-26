@@ -50,7 +50,7 @@ const ORDINARY = new RegExp(`^(?:${[
  */
 const LONGEST = 10, ENOUGH = 5;
 type Ask = (piece: string) => boolean;
-const remembering = (): Ask => { const known = new Map<string, boolean>(); return piece => { let says = known.get(piece); if (says === undefined) known.set(piece, says = check(piece)); return says; }; };
+export const remembering = (): Ask => { const known = new Map<string, boolean>(); return piece => { let says = known.get(piece); if (says === undefined) known.set(piece, says = check(piece)); return says; }; };
 
 /** Shortest piece of a word that korcen objects to. */
 function smallest(word: string, bad: Ask): Span | undefined {
@@ -70,8 +70,9 @@ function listed(word: string, at: number, bad: Ask, found: Span[]) {
   listed(word.slice(0, s.from), at, bad, found); if (!harmless) found.push({ from: at + s.from, to: at + s.to }); listed(rest, at + s.to, bad, found);
 }
 
-export function abuses(f: Folded): Span[] {
-  const bad = remembering(), read = (g: Folded) => {
+/** `bad`: the same for all readings of one text */
+export function abuses(f: Folded, bad = remembering()): Span[] {
+  const read = (g: Folded) => {
     const rare: Span[] = []; for (const m of g.text.matchAll(/[가-힣]{2,}/g)) listed(m[0], m.index, bad, rare);
     return [...WORDS.flatMap(w => Array.from(g.text.matchAll(w), m => ({ from: m.index, to: m.index + m[0].length }))), ...rare].map(s => ({ from: g.from[s.from], to: g.to[s.to - 1] }));
   };

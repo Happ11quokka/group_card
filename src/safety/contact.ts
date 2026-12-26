@@ -96,9 +96,11 @@ const all = (text: string, re: RegExp, part = 0): Span[] => Array.from(text.matc
   const from = m.index + (part ? m[0].lastIndexOf(m[part]) : 0); return { from, to: from + m[part].length };
 });
 
-export function phones(f: Folded): Span[] {
+/** `whole`: only numbers that are complete by themselves, and none that is one because of the words before it. */
+export function phones(f: Folded, whole = false): Span[] {
   const t = f.text, found = find(f, phone, 6);
   for (const s of found) while (/[(+]/.test(t[s.from - 1] ?? '')) s.from--;
+  if (whole) return found;
   return [...found,
     // letters thrown in between: 010ㅋ1234ㅋ5678
     ...all(t, /(?<!\d)010[^\d번호년월일시분원명개층동건장]{1,4}\d{4}[^\d번호년월일시분원명개층동건장]{1,4}\d{4}(?!\d)/g),
@@ -109,9 +111,10 @@ export function phones(f: Folded): Span[] {
   ];
 }
 
-export function residents(f: Folded): Span[] {
+export function residents(f: Folded, whole = false): Span[] {
   const day = '\\d\\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])';
-  return [...find(f, resident, 8),
+  const found = find(f, resident, 8); if (whole) return found;
+  return [...found,
     // the visible half still tells the birthday: 900101-1******
     ...all(f.text, new RegExp(`(?<!\\d)${day} ?[^\\p{L}\\p{N}]? ?[1-8] ?[*x●○•_#]{3,6}`, 'gu')),
     ...all(f.text, new RegExp(`(?<!\\d)(?:19|20)${day} ?[-.*/]? ?[1-8]\\d{6}(?!\\d| ?원)`, 'g')),
