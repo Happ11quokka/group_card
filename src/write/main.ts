@@ -3,13 +3,14 @@ import { CLOSED, type OwnLine } from '../shared/api';
 import { getState, keepUnsent, remembers, unanswered } from '../shared/client';
 import { proposal, proposalNotes, whatItDoes } from '../propose';
 import { All } from './all';
+import { wayToPicture } from './card';
 import { Form } from './form';
 import { Mine } from './mine';
 
 const el = (id: string) => document.getElementById(id)!;
 /** the line that the page says it has put up */
 let up: OwnLine | undefined;
-function show(line: OwnLine | undefined) { up = line; el('done').hidden = !line; el('write').hidden = !!line; el('done-words').textContent = line?.text ?? ''; showProposal(line); }
+function show(line: OwnLine | undefined) { up = line; el('done').hidden = !line; el('write').hidden = !!line; el('done-words').textContent = line?.text ?? ''; el('see').replaceChildren(line && wayToPicture(line, '그림에서 내 한 줄 보기') || ''); showProposal(line); }
 function showProposal(line: OwnLine | undefined) { const { button, answer } = proposal(line?.text ?? '', 'done-words'); el('done-propose').replaceChildren(...line ? proposalNotes(whatItDoes(), button, answer) : []); }
 
 const state = getState().catch(() => undefined);                                // without an answer the page goes on; the server says no by itself
