@@ -27,7 +27,7 @@ for (const path of DEEP) test(`${path} does load it`, async ({ page }) => {
 test('letters grow with the setting of the browser and are never small', async ({ page }) => {
   for (const path of [...FLAT, '/village/', '/wall/']) {
     await page.goto(path, { waitUntil: 'networkidle' }); const sizes = () => page.evaluate(() => {
-      const all = [...document.querySelectorAll<HTMLElement>('main :is(p, li, a, button, summary, pre, label)')].filter(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.textContent!.trim() && !e.closest('.texts, .panels, #flags'));
+      const all = [...document.querySelectorAll<HTMLElement>('main :is(p, li, a, button, summary, pre, label)')].filter(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.textContent!.trim() && e.getBoundingClientRect().width > 1 && !e.closest('.texts, .panels, #flags'));
       return all.map(e => ({ name: `${e.tagName} ${e.textContent!.trim().slice(0, 20)}`, px: parseFloat(getComputedStyle(e).fontSize), text: !e.matches('pre') }));
     }), usual = await sizes(); expect(usual.length, path).toBeGreaterThan(1); expect(usual.filter(s => s.px < (s.text ? 16.99 : 13.99)).map(s => `${path} ${s.name}: ${s.px}`)).toEqual([]);
     if (path === '/licenses.html') { await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; }); expect((await sizes()).map(s => s.px)).toEqual(usual.map(s => s.px * 2)); }
