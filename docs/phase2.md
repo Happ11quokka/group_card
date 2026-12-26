@@ -16,7 +16,7 @@
 | `/privacy/` | 개인정보 안내와 이용 안내 | 없음 |
 | `/admin/` | 글 승인과 글 받기 스위치 | 없음 |
 
-지금 있는 것은 `/`(임시), `/write/`, `/wall/`, `/village/`, `/admin/`, `/demo/`, `/privacy/`다. 나머지는 각 작업이 더한다.
+지금 있는 것은 `/`, `/write/`, `/wall/`, `/village/`, `/admin/`, `/demo/`, `/privacy/`다. 나머지는 각 작업이 더한다.
 
 3D가 없는 기기에서 `/wall/`과 `/village/`는 `/write/`로 가는 버튼을 보인다. 마을에서만 할 수 있는 일은 만들지 않는다.
 
@@ -60,6 +60,9 @@
 - 글을 받지 않는 이유는 `src/shared/api.ts`의 `CLOSED`에 적는다. 서버는 이 말로 거절하고 `/write/`는 쓰기 전에 이 말을 보인다. `State.closed`에 새 이유를 더하면 양쪽에 함께 나온다.
 - 글의 낱말 검사(개인정보, 욕설, 글자 수)는 `src/shared/check.ts` 하나다. 페이지는 보내기 전에, 서버는 저장하기 전에 같은 것을 묻는다. 데모도 `src/gate.ts`를 거쳐 이것을 쓴다.
 - `src/line.ts`는 서버와 3D 없는 페이지도 쓴다. 벽이나 예시 글을 불러오게 하지 않는다. 데모의 글을 완성하는 `lineFrom`은 그래서 `src/finish.ts`에 있다.
+- 첫 화면은 `index.html`과 `src/front/`다. 그림은 `assets-src/pack-gate.py`가 `public/gate/`에 만든다. 세로 그림은 창의 가로가 세로의 4/5보다 좁을 때, 나머지는 가로 그림을 쓴다.
+  - **반복 영상은 `index.html`의 `data-film-wide`와 `data-film-tall`에 주소를 적으면 켜진다.** 비어 있으면 그림과 흔들리는 청사초롱만 보인다. 영상을 못 받거나 움직임 줄이기, 데이터 절약이면 그림이 남는다.
+  - 움직이는 것이 있는 페이지에는 멈추는 버튼을 둔다. `src/calm.ts`를 쓰면 다른 페이지에서 고른 것이 이어진다.
 - 3D 없는 페이지의 목록은 `src/write/list.ts`(나눠 불러오기)와 `src/write/card.ts`(글 하나)로 만든다. 관리 화면도 같은 것을 쓴다. `/write/`의 세 부분은 `form.ts`(쓰기), `mine.ts`(내 글과 지우기), `all.ts`(모든 글과 찾기)다. 나도요와 신고는 목록에서 `src/write/agree.ts`, 공개 벽에서 `src/together/agree.ts`이고, 하는 말은 `src/shared/words.ts`에 함께 있다. 벽의 도장은 데모의 것(`src/read/stamp.ts`)이다.
 - 운영자는 비밀번호로 들어가 7일짜리 서명된 쿠키를 받는다. 비밀번호나 `SECRET`을 바꾸면 전에 받은 쿠키는 모두 못 쓰게 된다.
 - 오류 기록에는 방문자가 보낸 내용을 적지 않는다. 데이터베이스의 오류 문장에는 값이 섞일 수 있어 번호만 적는다.
