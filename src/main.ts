@@ -135,7 +135,7 @@ async function start() {
   // the clip has the time of writing to arrive
   $('write').addEventListener('click', () => { reveal.leave(); motion.sleep(); motion.prepare(at); });
 
-  const scrolls = new Scrolls({ stage, app: scene.app, camera, store, calm: scene.calm, changed, say: scene.say, opening: () => reveal.leave() });
+  const scrolls = new Scrolls({ stage, app: scene.app, camera, store, calm: scene.calm, changed, say: scene.say, opening: () => reveal.leave(), goThere: () => $('whole').click() });
   flow.onScroll((topic, draft) => scrolls.show(topic, { draft, from: $('write') }));
 
   attachGestures(stage, camera, () => { heading = undefined; reveal.taken(); changed(); }, () => calm.matches, p => {

@@ -43,8 +43,8 @@ export class Unroll {
     this.goal = { at: near, pull: Math.abs(speed) > 60 ? SLIDE : GO };
   }
 
-  /** Told where to go; `speed` = what the hand gave it on the way. */
-  go(to: number, speed = this.speed) { this.hand = undefined; this.speed = speed; this.goal = { at: clamp(to, this.least, this.most), pull: GO }; }
+  /** Told where to go; `speed` = what the hand gave it on the way, `pull` = how quickly it gets there. */
+  go(to: number, speed = this.speed, pull = GO) { this.hand = undefined; this.speed = speed; this.goal = { at: clamp(to, this.least, this.most), pull }; }
   jump(to: number) { this.hand = this.goal = undefined; this.speed = 0; this.out = clamp(to, this.least, this.most); }
 
   /** true while it still moves */

@@ -4,7 +4,7 @@ const TOPICS = [['하늘', '온라인', /학/], ['땅', '창구 방문', /기와
 const MINE = '저도 갈게요. 돗자리는 제가 챙길게요';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
-const hanging = (page: Page, topic: string) => button(page, new RegExp(`^${topic} 족자`));
+const hanging = (page: Page, topic: string) => button(page, new RegExp(`^${topic} 두루마리`));
 const open = (page: Page) => page.getByRole('dialog', { name: /하늘|땅|물|불/ });
 const lines = (page: Page) => open(page).getByRole('list').getByRole('listitem');
 const field = (page: Page) => page.getByRole('textbox', { name: '이어 쓰기' });
@@ -21,14 +21,14 @@ async function touch(page: Page, isMobile: boolean, topic: string) {
   const { x, y } = await middle(page, topic); await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   await expect(open(page)).toBeVisible();
 }
-/** Lower end of the paper that is out, and the last line that can be read above it. */
+/** The loose end of the paper, how many lines have come out from under the roll, and how many of them the bar lies on. */
 const paper = (page: Page) => open(page).evaluate(box => {
-  const roll = box.querySelector('.j-roll')!.getBoundingClientRect(), end = roll.top;
-  const seen = [...box.querySelectorAll('.j-thread li')].map(li => { const r = li.querySelector('span')!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
-  return { end, whole: seen.filter(r => r.bottom <= end + 2).length, cut: seen.filter(r => r.top < end - 2 && r.bottom > end + 2).length };
+  const at = (s: string) => box.querySelector(s)!.getBoundingClientRect(), roll = at('.j-body').bottom, bar = at('.j-bar');
+  const lines = [...box.querySelectorAll('.j-thread li')].map(li => li.querySelector('span')!.getBoundingClientRect());
+  return { end: at('.j-tip').top, out: lines.filter(r => r.top >= roll - 2).length, barred: lines.filter(r => r.top < bar.bottom - 3 && r.bottom > bar.top + 3).length };
 });
 
-test('four scrolls can be told apart by picture and words, and read to the end', async ({ page, isMobile }) => {
+test('four rolls can be told apart by picture and words, and read to the end', async ({ page, isMobile }) => {
   await whole(page);
   for (const [name, about, picture] of TOPICS) {
     await expect(hanging(page, name)).toHaveAccessibleName(new RegExp(about));
@@ -36,6 +36,8 @@ test('four scrolls can be told apart by picture and words, and read to the end',
     await expect(open(page)).toHaveAccessibleName(new RegExp(`${name}\\s*${about}`));
     await expect(open(page).getByRole('img', { name: picture })).toBeVisible();
     expect(await lines(page).count()).toBeGreaterThanOrEqual(8);
+    // it runs off to the first line; from there one reads on down to the end
+    await expect(lines(page).first()).toBeInViewport(); expect((await paper(page)).out).toBe(await lines(page).count());
     await page.keyboard.press('End');
     await expect(field(page)).toBeInViewport();
     await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0);
@@ -51,21 +53,21 @@ test('the paper follows the pulling hand and comes to rest between two lines', a
   const to = (y: number) => cdp ? finger('touchMove', y) : page.mouse.move(from.x, y);
   if (cdp) await finger('touchStart', from.y); else { await page.mouse.move(from.x, from.y); await page.mouse.down(); }
 
-  // the farther down the hand goes, the farther the roll; it stays under the hand
+  // the farther down the hand goes, the more paper comes off the roll
   const down = Math.min(200, page.viewportSize()!.height - 40 - from.y), ends: number[] = [];
   for (const part of [0.4, 0.7, 1]) {
     for (let i = 1; i <= 4; i++) await to(from.y + down * (part - 0.075 * (4 - i)));
     await page.waitForTimeout(80); ends.push((await paper(page)).end);
   }
   expect(ends[1]).toBeGreaterThan(ends[0] + 10); expect(ends[2]).toBeGreaterThan(ends[1] + 5);
-  expect(Math.abs(ends[2] - (from.y + down))).toBeLessThan(75);
+  const pulled = (await paper(page)).out; expect(pulled).toBeGreaterThan(0);
   if (cdp) await finger('touchEnd'); else await page.mouse.up();
 
   // let go, it goes on by itself and then stops
   await expect(button(page, '말아 두기')).toBeVisible();
   await expect.poll(async () => { const a = await paper(page); await page.waitForTimeout(200); return Math.abs((await paper(page)).end - a.end); }).toBeLessThan(0.5);
   const still = await paper(page);
-  expect(still.whole).toBeGreaterThanOrEqual(1); expect(still.cut).toBe(0);
+  expect(still.out).toBeGreaterThanOrEqual(pulled); expect(still.barred).toBe(0);
   // the wall behind has not moved
   await page.keyboard.press('Escape'); await expect(open(page)).toHaveCount(0);
   await expect.poll(place).toEqual(wall);
@@ -130,15 +132,25 @@ test('works with the keyboard alone', async ({ page }) => {
   await whole(page);
   for (let i = 0; i < 24 && !(await hanging(page, '불').evaluate(b => b === document.activeElement)); i++) await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  await expect(open(page)).toBeFocused(); await expect(live(page)).toHaveText('불 족자가 풀렸어요.');
-  const short = (await paper(page)).whole; await page.keyboard.press('PageDown');
-  await expect.poll(async () => (await paper(page)).whole).toBeGreaterThan(short);
+  await expect(open(page)).toBeFocused(); await expect(live(page)).toHaveText('불 두루마리가 풀렸어요.');
+  const all = (await paper(page)).out; await page.keyboard.press('PageDown');
+  await expect.poll(async () => (await paper(page)).out).toBeLessThan(all);
   // on to the blank end; what is outside the scroll cannot be reached
   await page.keyboard.press('Tab'); await expect(field(page)).toBeFocused(); await expect(field(page)).toBeInViewport();
   await page.keyboard.type(MINE); await page.keyboard.press('Enter');
   await page.keyboard.press('Tab'); await expect(button(page, '제안 낙관 찍고 잇기')).toBeFocused(); await page.keyboard.press('Enter');
   await expect(lines(page).last()).toContainText(MINE); await expect(button(page, '말아 두기')).toBeFocused();
   await page.keyboard.press('Enter'); await expect(hanging(page, '불')).toBeFocused();
+});
+
+test('those who read notes find the rolls with one touch', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  const way = button(page, '두루마리 네 개 보러 가기'), b = (await way.boundingBox())!;
+  // it hangs from the upper edge and touches neither the title nor the buttons
+  expect(b.y).toBeLessThan(5); expect(b.y + b.height).toBeLessThan(120);
+  for (const other of [page.locator('.title'), page.locator('.tools')]) { const o = (await other.boundingBox())!; expect(b.x >= o.x + o.width || b.x + b.width <= o.x || b.y >= o.y + o.height || b.y + b.height <= o.y).toBe(true); }
+  const x = b.x + b.width / 2, y = b.y + b.height - 25; await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await expect(hanging(page, '하늘')).toBeInViewport(); await expect(way).toBeHidden();
 });
 
 test('two fingers on a scroll still zoom the wall', async ({ page, isMobile }) => {

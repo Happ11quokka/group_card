@@ -1,5 +1,6 @@
-// The four hanging scrolls beside the folding screen. On the wall they hang rolled up; pulled or touched, one comes
-// closer, its roll runs down, and the visitor reads what others wrote and goes on writing at its end.
+// The four paper rolls beside the folding screen: a walnut board, a thick roll of hanji on brass brackets, and the strip
+// that runs down from it under a slim bar. Pulled or touched, one comes closer and the paper runs off the roll: first the
+// loose end where one goes on writing, then, the more one pulls, what others wrote before, back to the first line.
 //
 // They are ordinary page elements made of pictures, moved along with the camera: the text stays sharp at every size
 // and there is one text for eyes, screen readers and tests. While a scroll is open the wall is neither moved nor drawn.
@@ -14,16 +15,18 @@ import type { LineStore } from '../store';
 import { HANDS } from '../wall/ink';
 import { rollRadius, Swing, Unroll } from './unroll';
 
-// Measures of a scroll, in hundredths of the width of its silk. The same numbers stand in scrolls.css.
-/** from the nail to where the written paper begins: cord, rod, blue silk, picture */
-const TOP = 127;
-/** half the thickness of the bare rod, and of the whole roll */
-const CORE = 3.4, FULL = 8;
-/** width of the silk compared to the place that is free for a scroll; rods and knobs stick out a little */
-const SHARE = 0.93;
-/** the part of the top that is pushed out of the picture when a scroll opens: nail and cord */
-const CORD = 24;
-const BAR = 76;                                      // room for the buttons at the bottom, in CSS pixels
+// Measures of a holder, in hundredths of the width of its paper. The same numbers stand in scrolls.css.
+/** the board; cord and rod on top of it are only a little wider */
+const WIDE = 136;
+/** from the nail down: upper edge of the picture on the board, middle of the roll, middle of the bar, loose end while it hangs on the wall */
+const SIGN = 39, AXIS = 118, PRESS = 186, END = 224;
+/** the torn edge below the strip */
+const TIP = 4;
+/** half the thickness of the roll when nearly all paper is on it, and when it has run off */
+const FULL = 22, THIN = 14;
+/** width of the board compared to the place that is free for it */
+const SHARE = 0.97;
+const FOOT = 76;                                     // room for the buttons at the bottom, in CSS pixels
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -33,35 +36,37 @@ const el = <T extends HTMLElement>(root: ParentNode, selector: string) => root.q
 interface Surroundings {
   stage: HTMLElement; app: HTMLElement; camera: Camera; store: LineStore;
   calm(): boolean; changed(): void; say(text: string): void;
+  /** to the whole screen, where the four rolls hang */
+  goThere(): void;
   /** a scroll is about to come forward: whatever else is going on should end */
   opening(): void;
 }
 
 interface Jokja {
-  box: HTMLElement; window: HTMLElement; strip: HTMLElement; thread: HTMLElement; end: HTMLElement; roll: HTMLElement;
+  box: HTMLElement; window: HTMLElement; strip: HTMLElement; thread: HTMLElement; end: HTMLElement; roll: HTMLElement; tip: HTMLElement;
   name: HTMLButtonElement;
   paper: Unroll;
   /** what has been typed at its end and not been signed yet */
   draft: Draft;
 }
 
-/** Where a scroll is drawn: middle of its nail, and size. */
+/** Where a holder is drawn: middle of its nail, and size. */
 interface Pose { x: number; y: number; size: number }
 
 export class Scrolls {
   private layer = document.createElement('div'); private back = document.createElement('div'); private bar = document.createElement('div');
   private word: HTMLElement; private undo: HTMLButtonElement; private go: HTMLButtonElement;
+  private wayIn = document.createElement('button');  // a small roll at the upper edge, for those who are reading notes
   private all: Jokja[];
   private k = 4;                                     // CSS pixels per hundredth of the silk's width, when open
   private open?: number;                             // the one in front of the wall
   private closing = false;
   /** 0 = in its place on the wall, 1 = in front of the visitor */
   private near = 0; private nearSpeed = 0; private nearGoal = 0;
-  /** 0 = as the hand holds it, 1 = moved up so far that its roll stays above the buttons */
-  private lifted = 1;
   private swing = new Swing();
-  private press?: { id: number; i: number; x: number; y: number; on: boolean; t: number; v: number };       // a hand on a scroll on the wall
-  private drag?: { id: number; x: number; y: number; t: number; v: number; by: 'roll' | 'paper' };  // a hand on the open one
+  private press?: { id: number; i: number; x: number; y: number; on: boolean; t: number; v: number;
+    /** how far above the loose end the hand has taken the paper, in full size */ hold: number };       // a hand on a scroll on the wall
+  private drag?: { id: number; x: number; y: number; t: number; v: number };       // a hand on the open one
   private pulled = false;                          // the present touch belongs to a scroll
   private frame = 0; private before = 0; private from?: HTMLElement; private greeted = false;
   private wide = 0; private arranged?: unknown;        // what the measures were taken for
@@ -74,8 +79,11 @@ export class Scrolls {
     this.word = el(this.bar, '.scroll-word'); this.undo = el(this.bar, '[data-do=undo]'); this.go = el(this.bar, '[data-do=write]');
     this.all = TOPICS.map((_, i) => this.make(i));
     const names = document.createElement('div'); names.className = 'scroll-names';
-    names.setAttribute('role', 'group'); names.setAttribute('aria-label', '족자 네 개'); names.append(...this.all.map(j => j.name));
-    this.layer.append(names, this.back, ...this.all.map(j => j.box), this.bar); app.append(this.layer);
+    names.setAttribute('role', 'group'); names.setAttribute('aria-label', '두루마리 네 개'); names.append(...this.all.map(j => j.name));
+    this.wayIn.type = 'button'; this.wayIn.className = 'roll-in'; this.wayIn.setAttribute('aria-label', '두루마리 네 개 보러 가기');
+    this.wayIn.innerHTML = '<span class="in-strip"><i class="in-tip"></i><b>두루마리<br>이어 쓰기</b></span><i class="in-roll"></i>';
+    this.leadIn();
+    this.layer.append(names, this.wayIn, this.back, ...this.all.map(j => j.box), this.bar); app.append(this.layer);
 
     this.back.onclick = () => this.close(); this.back.onmousedown = e => e.preventDefault();       // keeps the focus in the scroll
     el(this.bar, '[data-do=close]').onclick = () => this.close();
@@ -83,7 +91,7 @@ export class Scrolls {
     this.layer.addEventListener('keydown', e => this.key(e));
     this.layer.addEventListener('wheel', e => {
       const j = this.front(); if (!j || this.closing) return;
-      e.preventDefault(); this.roll(e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1));
+      e.preventDefault(); this.roll(-e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1));
     }, { passive: false });
     // whatever gets the focus has to be on the unrolled part
     this.layer.addEventListener('focusin', e => { const t = e.target as HTMLElement; if (this.front()?.strip.contains(t)) this.reveal(t); });
@@ -96,7 +104,10 @@ export class Scrolls {
       if (this.press) { this.letGo(false); return; }
       const i = e.pointerType === 'mouse' && e.button !== 0 ? undefined : this.at(e.clientX, e.clientY);
       this.pulled = false;
-      if (i !== undefined && around.camera.wide > 0.9) this.press = { id: e.pointerId, i, x: e.clientX, y: e.clientY, on: false, t: e.timeStamp, v: 0 };
+      if (i !== undefined && around.camera.wide > 0.9) {
+        const p = this.wallPose(i);
+        this.press = { id: e.pointerId, i, x: e.clientX, y: e.clientY, on: false, t: e.timeStamp, v: 0, hold: (p.y - e.clientY) / p.size + AXIS * this.k + this.hung() };
+      }
     }, true);
     stage.addEventListener('pointermove', e => {
       const p = this.press;
@@ -117,26 +128,36 @@ export class Scrolls {
     this.measure(); document.fonts.addEventListener('loadingdone', resized);
   }
 
+  /** A touch or a pull on the small roll: its paper comes down a bit, then one stands before the four big ones. */
+  private leadIn() {
+    const b = this.wayIn; let from: number | undefined, done = false;
+    const pull = (px: number) => b.style.setProperty('--pull', `${px}px`);
+    const go = () => { if (done) return; done = true; pull(26); this.greeted = false; this.layer.classList.remove('greet'); setTimeout(() => { this.around.goThere(); done = false; from = undefined; pull(0); }, this.around.calm() ? 0 : 170); };
+    b.onpointerdown = e => { from = e.clientY; b.setPointerCapture(e.pointerId); };
+    b.onpointermove = e => { if (from === undefined || done) return; const d = clamp(e.clientY - from, 0, 40); pull(d * 0.8); if (d > 30) go(); };
+    b.onpointerup = b.onpointercancel = () => { from = undefined; if (!done) pull(0); };
+    b.onclick = go;
+  }
+
   // ---- building
   private make(i: number): Jokja {
     const t = TOPICS[i], box = document.createElement('article'), name = document.createElement('button');
     box.className = 'jokja'; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', `${t.key}-name`); box.setAttribute('aria-describedby', `${t.key}-how`);
     box.innerHTML = `
-      <div class="j-silk"><h2 id="${t.key}-name">${t.name}<small>${t.about}</small></h2></div>
+      <div class="j-head"></div><div class="j-board"></div>
+      <div class="j-sign"><div class="j-picture" role="img" aria-label="${t.alt}" style="--col:${i % 2};--row:${Math.floor(i / 2)}"></div><h2 id="${t.key}-name">${t.name}<small>${t.about}</small></h2></div>
+      <p class="visually-hidden" id="${t.key}-how">두루마리가 풀렸어요. 앞사람들이 이어 쓴 글이에요. 가상의 예시예요. 위아래 화살표로 풀고 감아요. 끝에서 이어 쓸 수 있어요.</p>
       <div class="j-window"><div class="j-strip">
-        <div class="j-picture" role="img" aria-label="${t.alt}" style="--col:${i % 2};--row:${Math.floor(i / 2)}"></div>
-        <p class="visually-hidden" id="${t.key}-how">족자가 풀렸어요. 앞사람들이 이어 쓴 글이에요. 가상의 예시예요. 위아래 화살표로 풀고, 끝에서 이어 쓸 수 있어요.</p>
-        <div class="j-paper"><ol class="j-thread" aria-label="${t.name} 족자에 이어진 글"></ol><div class="j-end"></div></div>
-        <div class="j-foot"></div>
+        <p class="j-first" aria-hidden="true">첫 글</p><ol class="j-thread" aria-label="${t.name} 두루마리에 이어진 글"></ol><div class="j-end"></div>
       </div></div>
-      <div class="j-head"></div>
-      <div class="j-roll"><i class="j-knob"></i><i class="j-knob right"></i><i class="j-body"></i></div>`;
+      <div class="j-tip"></div><div class="j-bar"></div>
+      <div class="j-roll"><i class="j-body"></i></div>`;
     this.rest(box, true);
-    name.type = 'button'; name.innerHTML = `<span><b>${t.name}</b> ${t.about}</span>`; name.setAttribute('aria-label', `${t.name} 족자, ${t.about}. 당겨서 읽기`);
+    name.type = 'button'; name.innerHTML = `<span><b>${t.name}</b> ${t.about}</span>`; name.setAttribute('aria-label', `${t.name} 두루마리, ${t.about}. 당겨서 읽기`);
     name.setAttribute('aria-description', t.alt); name.onclick = () => this.show(i, { from: name });
     const thread = el(box, '.j-thread');
     thread.append(...threadOf(i).map((l, n) => this.entry(l.text, l.mind, n)));
-    const j: Jokja = { box, thread, name, window: el(box, '.j-window'), strip: el(box, '.j-strip'), end: el(box, '.j-end'), roll: el(box, '.j-roll'), paper: new Unroll(0, 1), draft: asScroll(newDraft()) };
+    const j: Jokja = { box, thread, name, window: el(box, '.j-window'), strip: el(box, '.j-strip'), end: el(box, '.j-end'), roll: el(box, '.j-roll'), tip: el(box, '.j-tip'), paper: new Unroll(0, 1), draft: asScroll(newDraft()) };
     for (const l of ownOf(i, this.around.store.lines)) thread.append(this.own(j, l));
     return j;
   }
@@ -229,8 +250,8 @@ export class Scrolls {
     const j = this.all[i];
     if (draft && (draft.text || draft.mind)) j.draft = asScroll({ ...draft, text: draft.text || j.draft.text });
     this.take(i); this.from = from; this.settle();
-    if (draft) this.write(); else { j.paper.go(this.firstStop(j)); j.box.focus({ preventScroll: true }); }
-    this.around.say(`${TOPICS[i].name} 족자가 풀렸어요.`); this.run();
+    if (draft) this.write(); else { j.paper.go(j.paper.most, j.paper.speed, 4.6); j.box.focus({ preventScroll: true }); }
+    this.around.say(`${TOPICS[i].name} 두루마리가 풀렸어요.`); this.run();
   }
 
   /** Takes a scroll off the wall; it still lies exactly where it hung. */
@@ -244,10 +265,10 @@ export class Scrolls {
     const { camera, changed, calm } = this.around;
     if (camera.wide > 0.9 && camera.view.h < camera.fitHeight * 0.999) { camera.flyTo(camera.wholeView(), calm() ? 0 : 300); changed(); }
     app.classList.add('unrolled'); this.layer.classList.add('open'); j.box.classList.add('front'); this.rest(j.box, false); j.box.setAttribute('aria-modal', 'true');
-    el(this.layer, '.scroll-names').inert = true;
+    el(this.layer, '.scroll-names').inert = this.wayIn.inert = true;
     if (!j.end.firstElementChild) this.blank(j);
-    this.tell(''); this.word.textContent = '앞의 글은 모두 가상의 예시예요';
-    if (first) { this.around.opening(); this.near = this.nearSpeed = 0; this.lifted = 1; this.swing.still(); }
+    this.tell(''); this.word.textContent = '당기면 앞의 글이 나와요. 모두 가상의 예시예요';
+    if (first) { this.around.opening(); this.near = this.nearSpeed = 0; this.swing.still(); }
     this.measure();
   }
 
@@ -262,7 +283,7 @@ export class Scrolls {
     // the wall is free again at once: a scroll can be caught on its way back, or another one taken
     this.closing = true; this.nearGoal = 0; this.drag = undefined; this.around.stage.inert = false; this.layer.classList.remove('settled', 'typing');
     (document.activeElement as HTMLElement | null)?.blur();
-    j.paper.least = this.hung(); j.paper.go(j.paper.least);
+    j.paper.least = this.hung(); j.paper.go(j.paper.least, j.paper.speed, 9);
     if (this.around.calm()) { this.near = 0; j.paper.jump(j.paper.least); }
     this.run();
   }
@@ -272,7 +293,7 @@ export class Scrolls {
     const j = this.front(); if (!j) return;
     const { app, stage } = this.around;
     for (const c of app.children) (c as HTMLElement).inert = false;
-    stage.inert = false; el(this.layer, '.scroll-names').inert = false;
+    stage.inert = false; el(this.layer, '.scroll-names').inert = this.wayIn.inert = false;
     app.classList.remove('unrolled'); this.layer.classList.remove('open', 'settled', 'typing'); j.box.classList.remove('front'); j.box.removeAttribute('aria-modal'); this.rest(j.box, true);
     j.end.replaceChildren(); this.open = undefined; this.closing = false; this.near = this.nearGoal = this.nearSpeed = 0; this.swing.still(); this.back.style.opacity = '';
     this.measure();
@@ -283,7 +304,7 @@ export class Scrolls {
   // ---- writing
   private write() {
     const j = this.front(); if (!j) return;
-    j.paper.go(j.paper.most); el(j.end, 'textarea').focus({ preventScroll: true }); this.run();
+    j.paper.go(j.paper.least); el(j.end, 'textarea').focus({ preventScroll: true }); this.run();
   }
 
   /** The seal is the last thing on a line: it goes through the gate, is stored, and the paper runs on. */
@@ -293,14 +314,13 @@ export class Scrolls {
       this.warn(j, no); text.focus({ preventScroll: true });
       if (no.field === 'text' && no.from !== undefined) text.setSelectionRange(no.from, no.to ?? no.from);
       if (!this.around.calm()) this.swing.push(9);
-      j.paper.go(j.paper.most); this.run(); return;
+      j.paper.go(j.paper.least); this.run(); return;
     }
     const line = lineFrom(j.draft, { panel: TOPICS[this.open!].key, x: 0, y: 0, rot: 0 }, Date.now()), kept = this.around.store.add(line), li = this.own(j, line);
     li.classList.add('fresh'); j.thread.append(li); j.draft = asScroll(newDraft()); navigator.vibrate?.(12);
     this.blank(j); this.layer.classList.remove('typing'); this.measure();
     this.tell(kept ? '이었어요. 이 브라우저에만 저장돼요.' : '이었어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.');
-    // the new line rests in the middle of what one sees; the blank end stays rolled up for the next one
-    j.paper.go(li.offsetTop + li.offsetHeight - this.k); el(this.bar, '[data-do=close]').focus({ preventScroll: true }); this.run();
+    j.paper.go(j.paper.least); el(this.bar, '[data-do=close]').focus({ preventScroll: true }); this.run();
   }
 
   // ---- hands on the open scroll
@@ -309,24 +329,19 @@ export class Scrolls {
     if (!j || this.closing || this.drag || !j.box.contains(t) || t.closest('button, textarea') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (this.layer.classList.contains('typing')) (document.activeElement as HTMLElement).blur();       // puts a phone's keyboard away
     j.box.setPointerCapture(e.pointerId); j.box.classList.add('held');
-    // The roll goes with the hand. Once it is as low as the screen allows, the paper is drawn up out of it like any page.
-    const by = j.roll.contains(t) || !this.low(j) ? 'roll' : 'paper';
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, v: 0, by }; j.paper.hold(); this.run();
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, v: 0 }; j.paper.hold(); this.run();
   }
   private move(e: PointerEvent) {
     const d = this.drag, j = this.front(); if (!d || !j || d.id !== e.pointerId) return;
     const dy = e.clientY - d.y, dx = e.clientX - d.x, dt = Math.max(1, e.timeStamp - d.t);
-    const by = d.by === 'paper' ? -dy : this.low(j) && dy > 0 ? dy * 2 : dy;       // at the edge of the screen a short pull has to be enough
-    d.v = d.v * 0.6 + by / dt * 0.4; Object.assign(d, { x: e.clientX, y: e.clientY, t: e.timeStamp });
-    j.paper.pull(by); if (!this.around.calm()) this.swing.push(dx * 0.12);
+    d.v = d.v * 0.6 + dy / dt * 0.4; Object.assign(d, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+    j.paper.pull(dy); if (!this.around.calm()) this.swing.push(dx * 0.04);
     this.run();
   }
   private drop(e: PointerEvent) {
     const d = this.drag, j = this.front(); if (!d || !j || d.id !== e.pointerId) return;
     this.drag = undefined; j.box.classList.remove('held');
     const speed = e.type === 'pointerup' && e.timeStamp - d.t < 70 ? d.v * 1000 : 0;
-    // pushed all the way up: rolled up
-    if (d.by === 'roll' && j.paper.out + speed / 5 < this.hung() * 0.75) { this.close(); return; }
     j.paper.letGo(speed); if (this.around.calm()) j.paper.jump(j.paper.target);
     this.run();
   }
@@ -338,21 +353,19 @@ export class Scrolls {
     const j = this.front(); if (!j || e.isComposing) return;
     if (e.key === 'Escape') { e.stopPropagation(); this.close(); return; }
     if ((e.target as HTMLElement).tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
-    const page = this.room().height * 0.5, act: Record<string, number> = { ArrowDown: 90, ArrowUp: -90, PageDown: page, PageUp: -page, End: 1e6, Home: -1e6 };
+    const page = this.room().height * 0.5, act: Record<string, number> = { ArrowDown: -90, ArrowUp: 90, PageDown: -page, PageUp: page, End: -1e6, Home: 1e6 };       // down = on towards the end
     if (act[e.key]) { e.preventDefault(); this.roll(act[e.key]); }
   }
 
   // ---- pulling one off the wall
   private draw(e: PointerEvent) {
     const p = this.press!, j = this.all[p.i], wall = this.wallPose(p.i), down = Math.max(0, e.clientY - p.y);
-    this.near = this.nearGoal = smooth(clamp(down / 130, 0, 1)); this.nearSpeed = this.lifted = 0;
-    const size = mix(wall.size, 1, this.near), top = mix(wall.y, this.room().top + 10, this.near), r = this.radius(j);
-    // the roll comes to lie under the hand, wherever the scroll was taken
-    const start = wall.y + wall.size * (TOP * this.k + this.hung() + r), hand = e.clientY - (p.y - start) * (1 - this.near);
-    const was = j.paper.out, dt = Math.max(1, e.timeStamp - p.t);
-    j.paper.pullTo(Math.max(this.hung() * (1 - this.near), (hand - top) / size - TOP * this.k - r));
+    this.near = this.nearGoal = smooth(clamp(down / 130, 0, 1)); this.nearSpeed = 0;
+    // the hand keeps hold of the same spot of the paper while the holder comes closer
+    const { y, size } = this.pose(p.i, wall), was = j.paper.out, dt = Math.max(1, e.timeStamp - p.t);
+    j.paper.pullTo(Math.max(this.hung() * (1 - this.near), (e.clientY - y) / size - AXIS * this.k + p.hold));
     p.v = p.v * 0.6 + (j.paper.out - was) / dt * 400; p.t = e.timeStamp;
-    if (!this.around.calm()) this.swing.push((e.movementX || 0) * 0.12);
+    if (!this.around.calm()) this.swing.push((e.movementX || 0) * 0.04);
     this.run();
   }
   /** `opens` false: called off, for example by a second finger. */
@@ -363,11 +376,11 @@ export class Scrolls {
     const j = this.all[p.i];
     if (!opens || this.near < 0.35) { this.from = this.all[p.i].name; this.close(); return; }
     this.from = j.name; this.settle(); 
-    // it runs on at least far enough to read, and never stops in the middle of a line
-    const far = Math.max(j.paper.out + Math.max(0, p.v) / 9, this.firstStop(j)) - 4;
-    j.paper.go(j.paper.stops.find(s => s >= far) ?? j.paper.most, clamp(p.v, 0, 2500)); j.box.focus({ preventScroll: true });
+    // it runs on a little and never stops in the middle of a line
+    const far = j.paper.out + Math.max(0, p.v) / 5 - 4;
+    j.paper.go(j.paper.stops.find(s => s >= far) ?? j.paper.most, clamp(p.v, 0, 2500), 5); j.box.focus({ preventScroll: true });
     if (this.around.calm()) j.paper.jump(j.paper.target);
-    this.around.say(`${TOPICS[p.i].name} 족자가 풀렸어요.`); this.run();
+    this.around.say(`${TOPICS[p.i].name} 두루마리가 풀렸어요.`); this.run();
   }
 
   /** A mouse over a scroll: it stirs a little on its nail. */
@@ -379,30 +392,30 @@ export class Scrolls {
 
   // ---- where things are
   private room() { const v = window.visualViewport; return { top: v?.offsetTop ?? 0, height: v?.height ?? innerHeight }; }
-  /** a phone's keyboard leaves little: then the rod may go under it */
+  /** a phone's keyboard leaves little: then the holder moves up for the words */
   private get tight() { return this.layer.classList.contains('typing') && this.room().height < 560; }
-  private floor() { const r = this.room(); return r.top + r.height - (this.tight ? 6 - (CORE * 2 + 13) * this.k : BAR); }
-  private radius(j: Jokja) { return rollRadius(j.paper.most - j.paper.out, j.paper.most, CORE, FULL) * this.k; }
-  private rollEnd(j: Jokja) { return this.room().top + 10 + TOP * this.k + j.paper.out + this.radius(j) * 2; }
-  private low(j: Jokja) { return this.rollEnd(j) > this.floor() - 4; }
-  /** how much paper is out when a scroll has just been opened */
-  private firstStop(j: Jokja) {
-    const far = Math.max(this.hung(), this.floor() - this.room().top - 10 - (TOP - CORD + 11) * this.k);
-    return [...j.paper.stops].reverse().find(s => s <= far + 4) ?? far;
+  private floor() { const r = this.room(); return r.top + r.height - (this.tight ? 6 : FOOT); }
+  private radius(j: Jokja) { return rollRadius(j.paper.most - j.paper.out, j.paper.most, THIN, FULL) * this.k; }
+  /** Upper end of an open holder on the screen. Nail and cord are out of sight, on a low screen the picture as well. */
+  private top(j: Jokja) {
+    const r = this.room(), floor = this.floor(), top = r.top + 10 - (SIGN - 9) * this.k, roll = top + (AXIS + FULL) * this.k;
+    const usual = top - Math.max(0, roll - (floor - (floor - r.top) * 0.45));
+    // the end where one writes has to be in view: towards it the holder moves up as far as it needs
+    const below = Math.max(0, usual + AXIS * this.k + j.paper.least - floor + 8), near = 1 - clamp((j.paper.out - j.paper.least) / (70 * this.k), 0, 1);
+    return usual - below * smooth(near);
   }
   /** Rolls so far that an element of the paper is well in view. */
   private reveal(t: HTMLElement) {
-    const j = this.front()!; if (t.closest('.j-end')) { j.paper.go(j.paper.most); this.run(); return; }
-    const li = (t.closest('li') ?? t) as HTMLElement;
-    j.paper.go(li.offsetTop + li.offsetHeight + 5 * this.k + (this.floor() - this.room().top) * 0.12); this.run();
+    const j = this.front()!, li = t.closest('li');
+    j.paper.go(li ? j.paper.stops[j.thread.children.length - 1 - [...j.thread.children].indexOf(li)] : j.paper.least); this.run();
   }
 
   /** The paper that is out while a scroll hangs on the wall, in its full size: it fills its place. */
-  private hung() { const s = this.around.camera.screen.scrolls[0]; return Math.max(22, s.h / (s.w * SHARE) * 100 - TOP - FULL * 2) * this.k; }
+  private hung() { const s = this.around.camera.screen.scrolls[0]; return (Math.min(END, s.h / (s.w * SHARE) * WIDE) - AXIS) * this.k; }
 
   private wallPose(i: number): Pose {
     const c = this.around.camera, a = scrollPlace(c.screen, i, c.view, c.fold, c.width, c.height);
-    return { x: a.x + a.w / 2, y: a.y, size: a.w * SHARE / (100 * this.k) };
+    return { x: a.x + a.w / 2, y: a.y, size: a.w * SHARE / (WIDE * this.k) };
   }
   /** The scroll whose place lies under a point. */
   private at(x: number, y: number): number | undefined {
@@ -411,9 +424,9 @@ export class Scrolls {
     return i < 0 ? undefined : i;
   }
   private pose(i: number, wall = this.wallPose(i)): Pose {
-    const j = this.all[i], y = this.room().top + 10 - Math.max(0, this.rollEnd(j) - this.floor()) * this.lifted, t = this.near;
-    // from where its place cannot be seen a scroll comes down from above
-    if (this.around.camera.wide < 0.5) wall = { x: innerWidth / 2, y: -(TOP + FULL * 2) * this.k - this.hung() - 30, size: 1 };
+    const y = this.top(this.all[i]), t = this.near;
+    // from where its place cannot be seen a holder comes down from above
+    if (this.around.camera.wide < 0.5) wall = { x: innerWidth / 2, y: -AXIS * this.k - this.hung() - 40, size: 1 };
     return { x: mix(wall.x, innerWidth / 2, t), y: mix(wall.y, y, t), size: mix(wall.size, 1, t) };
   }
 
@@ -421,15 +434,19 @@ export class Scrolls {
   private measure() {
     this.layer.classList.toggle('tight', this.tight); this.arranged = this.around.camera.screen;
     // a phone that makes the page lower for its keyboard must not make the scroll narrower
-    if (!this.layer.classList.contains('typing') || innerWidth !== this.wide) this.k = clamp(Math.min((innerWidth - 12) / 1.14, innerHeight * 0.56), 270, 430) / 100;
+    if (!this.layer.classList.contains('typing') || innerWidth !== this.wide) this.k = clamp(Math.min((innerWidth + 12) / 132, innerHeight * 0.0042), 2.7, 3.8);
     this.wide = innerWidth; this.layer.style.setProperty('--k', `${this.k}px`);
     this.all.forEach((j, i) => {
-      const old = j.paper.most, atEnd = Math.abs(j.paper.target - old) < 1;
-      j.paper.most = Math.max(1, j.strip.offsetHeight - j.thread.offsetTop);
-      j.paper.least = this.open === i && !this.closing ? 0 : this.hung();
-      j.paper.stops = ([...j.thread.children] as HTMLElement[]).map(l => l.offsetTop + l.offsetHeight - 1.5 * this.k);
-      if (this.open !== i) j.paper.jump(this.hung());
-      else if (!this.drag && (atEnd || this.layer.classList.contains('typing')) && old > 1) { j.paper.go(j.paper.most); this.run(); }
+      const writing = this.layer.classList.contains('typing'), long = j.strip.offsetHeight, bar = (PRESS - AXIS + TIP) * this.k, all = [...j.thread.children] as HTMLElement[];
+      const atEnd = this.open === i && !this.drag && !this.closing && (writing || Math.abs(j.paper.target - j.paper.least) < 1);
+      // lengths at which the bar lies between two lines, from the last one back to the first
+      const below = (y: number) => bar + long - j.thread.offsetTop - y;
+      j.paper.stops = all.map(l => below(l.offsetTop + l.offsetHeight - 4.4 * this.k)).reverse();
+      // all of it: the first line has come out from under the roll
+      const first = (THIN + 5 + TIP) * this.k + long - j.thread.offsetTop;
+      j.paper.most = j.paper.stops.find(s => s >= first) ?? first;
+      j.paper.least = this.open === i && !this.closing ? j.paper.stops[0] : this.hung();
+      if (this.open !== i) j.paper.jump(this.hung()); else if (atEnd) { j.paper.go(j.paper.least); this.run(); }
       this.paint(j, i);
     });
   }
@@ -446,6 +463,7 @@ export class Scrolls {
       if (seen) { const p = this.wallPose(i); j.box.style.transform = `translate(${p.x}px, ${p.y}px) scale(${p.size}) rotate(var(--tilt))`; }
       j.name.style.cssText = `left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px`;
     });
+    if (this.wayIn.hidden !== c.wide > 0.12) { if (document.activeElement === this.wayIn) this.around.stage.focus({ preventScroll: true }); this.wayIn.hidden = c.wide > 0.12; }
     const names = el(this.layer, '.scroll-names');
     names.classList.toggle('narrow', c.screen.scrolls[0].w * c.pxPerUnit < 66);
     if (names.hidden === whole) {
@@ -455,9 +473,9 @@ export class Scrolls {
   }
 
   private paint(j: Jokja, i: number) {
-    const r = this.radius(j), out = j.paper.out, s = j.box.style;
-    s.height = `${TOP * this.k + out + r * 2}px`; j.window.style.height = `${(TOP - 47) * this.k + out}px`;
-    j.roll.style.transform = `translateY(${TOP * this.k + out}px)`; j.roll.style.setProperty('--r', `${r}px`); j.roll.style.setProperty('--turn', `${out}px`);
+    const r = this.radius(j), out = j.paper.out, s = j.box.style, axis = AXIS * this.k;
+    s.height = `${axis + out}px`; j.window.style.height = `${out - TIP * this.k}px`; j.tip.style.transform = `translateY(${axis + out - (TIP + 0.4) * this.k}px)`;
+    j.roll.style.transform = `translateY(${axis - r}px)`; j.roll.style.setProperty('--r', `${r}px`); j.roll.style.setProperty('--turn', `${-out}px`);
     if (this.open !== i) return;
     const p = this.pose(i); s.visibility = s.opacity = '';
     s.transform = `translate(${p.x}px, ${p.y}px) scale(${p.size}) rotate(${this.swing.angle}deg)`;
@@ -474,7 +492,6 @@ export class Scrolls {
       this.near = this.nearGoal + (x + b * s) * fade; this.nearSpeed = (this.nearSpeed - k * b * s) * fade;
       if (Math.abs(this.near - this.nearGoal) < 0.002 && Math.abs(this.nearSpeed) < 0.02) this.near = this.nearGoal; else busy = true;
     }
-    if (!this.press?.on && this.lifted < 1) { this.lifted = this.around.calm() || this.lifted > 0.998 ? 1 : 1 - (1 - this.lifted) * Math.exp(-9 * s); busy = true; }
     this.paint(j, this.open!);
     if (this.closing && this.near === 0 && !j.paper.speed) { this.finish(); return; }
     if (busy || this.closing) { this.frame = requestAnimationFrame(t => this.step(t)); }

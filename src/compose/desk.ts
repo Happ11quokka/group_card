@@ -24,9 +24,9 @@ const HTML = `
       </div>
       <div class="drawer" data-drawer="form" role="group" aria-label="모양 고르기">
         <button type="button" class="form" data-form="memo" aria-pressed="true"><span class="form-memo"><i class="skin"></i></span><b>메모지</b><small>그림 벽에 붙여요</small></button>
-        <button type="button" class="form" data-form="scroll" aria-pressed="false"><span class="form-scroll"></span><b>두루마리</b><small>족자에 이어 써요</small></button>
+        <button type="button" class="form" data-form="scroll" aria-pressed="false"><span class="form-scroll"></span><b>두루마리</b><small>앞의 글에 이어 써요</small></button>
       </div>
-      <div class="drawer" data-drawer="scroll" role="group" aria-label="이어 쓸 족자 고르기">
+      <div class="drawer" data-drawer="scroll" role="group" aria-label="이어 쓸 두루마리 고르기">
         ${TOPICS.map((t, i) => `<button type="button" class="topic" data-topic="${i}"><span class="topic-picture" style="--col:${i % 2};--row:${Math.floor(i / 2)}"></span><b>${t.name}</b><small>${t.about}</small></button>`).join('')}
       </div>
     </div>

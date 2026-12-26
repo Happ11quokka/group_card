@@ -73,9 +73,8 @@ textarea[aria-invalid='true']::selection { background: color-mix(in srgb, curren
 /* the two forms, and the four scrolls one can go on writing on */
 .form { max-width: 150px; justify-self: center; }
 .form-memo { position: relative; width: 60px; height: 60px; margin: 16px 0 10px; --paper: rgb(247 181 43); filter: drop-shadow(2px 4px 3px #2a18104d); transform: rotate(-3deg); }
-.form-scroll { width: 62px; height: 80px; margin: 2px 0 4px; filter: drop-shadow(2px 4px 3px #2a18104d);
-  background: url('/art/scroll-head.webp') 0 0 / 62px 15.5px no-repeat, linear-gradient(#a98f6b, #fff6e6 30%, #e9dcc4 70%, #a08a6b) 50% 100% / 58px 11px no-repeat,
-    url('/art/scroll-silk-blue.webp') 50% 14px / 54px 12px no-repeat, linear-gradient(#f7efdf, #f7efdf) 50% 26px / 54px 46px no-repeat; }
+.form-scroll { width: 84px; height: 84px; margin: 2px 0 0; filter: drop-shadow(2px 4px 3px #2a18104d);
+  background: url('/art/roll-small.webp') 0 0 / 84px 39.5px no-repeat, url('/art/roll-end.webp') 50% 78px / 61px 4.6px no-repeat, linear-gradient(#cdbd9f, #f2e9d6 12px) 50% 39px / 61px 39px no-repeat; }
 .topic-picture { width: 100%; max-width: 88px; aspect-ratio: 1.28; margin: 18px 0 8px; background: url('/art/scroll-topics.webp') calc(var(--col) * 100%) calc(var(--row) * 100%) / 200% 200%; box-shadow: 0 0 0 4px #ece6d8, 0 0 0 5px #24457a, 2px 6px 8px 4px #2a18104d; transition: transform .18s; }
 .topic:hover .topic-picture { transform: translateY(-4px); }
 .drawer:has(.topic) { gap: 12px; }
