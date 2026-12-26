@@ -1,15 +1,22 @@
 // What the server answers: the API below /api/, and the built pages for everything else.
 import { type Context, Hono } from 'hono';
-import type { Failure, State } from '../src/shared/api';
+import { bodyLimit } from 'hono/body-limit';
+import type { Mine, State } from '../src/shared/api';
+import { wrongWith } from '../src/shared/check';
+import { admin } from './admin';
 import type { Config } from './config';
 import type { Db } from './db';
 import { HEADERS } from './headers';
+import { isId, isNumber, jsonOf, keys, newLine, search } from './incoming';
+import { Nowhere, openLines } from './lines';
 import { pages } from './pages';
+import { mayWrite, season } from './permit';
+import { refuse } from './refuse';
 
 export interface Parts { db: Db; config: Config }
 
-const STATUS = { invalid: 400, 'not-allowed': 403, missing: 404, closed: 409, text: 422, 'too-many': 429, server: 500 } as const;
-export const refuse = (c: Context, failure: Failure) => c.json(failure, STATUS[failure.error]);
+/** how many lines a list gives at once, without being asked for a number, and at most */
+const PAGE = 20, LARGEST_PAGE = 50;
 
 /** Only what went wrong, never what somebody sent: messages of the database can quote it. */
 function tell(c: Context, e: unknown) {
@@ -18,19 +25,50 @@ function tell(c: Context, e: unknown) {
 }
 
 export function api({ db, config }: Parts) {
-  const app = new Hono().basePath('/api');
+  const app = new Hono().basePath('/api'), lines = openLines(db, config.secret);
   app.use(async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); });
+  app.use(bodyLimit({ maxSize: 32 * 1024, onError: c => refuse(c, { error: 'invalid', message: '보낸 내용이 너무 길어요.' }) }));
 
   /** for the host: this server is up and reaches its database */
   app.get('/health', async c => { await db.query('select 1'); return c.json({ ok: true }); });
 
-  app.get('/state', c => {
-    const { from, until } = config.season, now = Date.now(), closed = from !== undefined && now < from ? 'before' : now >= until ? 'after' : undefined;
-    return c.json<State>({ open: !closed, closed, from, until });
+  app.get('/state', async c => c.json<State>({ ...season(config.season), ...config.season, lines: await lines.shown() }));
+
+  app.get('/lines', async c => {
+    const limit = Number(c.req.query('limit') ?? PAGE); if (!Number.isInteger(limit) || limit < 1) return refuse(c, { error: 'invalid', message: '글을 몇 개씩 볼지 알 수 없어요.' });
+    const what = search(c.req.query('q'), c.req.query('mind')); if (!what) return refuse(c, { error: 'invalid', message: '이 말로는 찾을 수 없어요. 짧은 낱말로 찾아 주세요.' });
+    return c.json(await lines.page(c.req.query('before'), Math.min(limit, LARGEST_PAGE), what));
+  });
+  app.get('/lines/:id', async c => {
+    const id = c.req.param('id'), key = c.req.header('X-Line-Key'), line = isId(id) ? await lines.one(id, isNumber(key) ? key : undefined) : undefined;
+    return line ? c.json(line) : refuse(c, { error: 'missing', message: '이 글은 지금 볼 수 없어요. 지워졌거나 가려졌을 수 있어요.' });
+  });
+  app.delete('/lines/:id', async c => {
+    const id = c.req.param('id'), key = c.req.header('X-Line-Key'), done = isId(id) ? await lines.takeBack(id, isNumber(key) ? key : '') : 'missing';
+    if (done === 'gone') return c.body(null, 204);
+    return refuse(c, done === 'missing' ? { error: 'missing', message: '이미 지워진 글이에요.' } : { error: 'not-allowed', message: '이 글은 쓴 사람만, 글을 쓴 그 브라우저에서 지울 수 있어요.' });
+  });
+  // the keys are secrets, so they come in the body and not in the address
+  app.post('/mine', async c => {
+    const all = keys(await jsonOf(c)); return all ? c.json<Mine>({ lines: await lines.mine(all) }) : refuse(c, { error: 'invalid', message: '내 글을 찾지 못했어요. 페이지를 새로 열어 주세요.' });
+  });
+  app.post('/lines', async c => {
+    const line = newLine(await jsonOf(c)), device = c.req.header('X-Device');
+    if (!line || !isNumber(device)) return refuse(c, { error: 'invalid', message: '글을 받지 못했어요. 페이지를 새로 열고 다시 해 주세요.' });
+    // sent again because the answer got lost: it is there already, whatever has changed since
+    const taken = await lines.taken(line.key); if (taken) return c.json(taken);
+    const no = await mayWrite(c, config); if (no) return refuse(c, no);
+    const wrong = wrongWith(line.text, line.form); if (wrong) return refuse(c, { error: 'text', message: wrong.message, marks: wrong.marks });
+    const added = await lines.add(line, device); return c.json(added.line, added.fresh ? 201 : 200);
   });
 
+  app.route('/admin', admin(config, lines));
+
   app.all('*', c => refuse(c, { error: 'missing', message: '찾는 것이 없어요.' }));
-  app.onError((e, c) => { tell(c, e); return refuse(c, { error: 'server', message: '서버에 문제가 생겼어요. 잠시 뒤에 다시 해 주세요.' }); });
+  app.onError((e, c) => {
+    if (e instanceof Nowhere) return refuse(c, { error: 'invalid', message: '목록이 바뀌었어요. 처음부터 다시 봐 주세요.' });
+    tell(c, e); return refuse(c, { error: 'server', message: '서버에 문제가 생겼어요. 잠시 뒤에 다시 해 주세요.' });
+  });
   return app;
 }
 

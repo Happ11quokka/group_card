@@ -46,7 +46,8 @@ async function standBetween(page: Page, a: () => Promise<Box>, b: () => Promise<
 }
 
 test('touching a topic lights its papers on all panels, and everything comes back just as easily', async ({ page, isMobile }) => {
-  await open(page); const before = await rest(page), front = await example(page, FRONT), other = await example(page, '키오스크 옆에 사람 한 명').catch(() => undefined);
+  // the hint in the lower strip goes for good once one has done what it says; here it is about the papers
+  await open(page); await page.addStyleTag({ content: '#tip { visibility: hidden }' }); const before = await rest(page), front = await example(page, FRONT), other = await example(page, '키오스크 옆에 사람 한 명').catch(() => undefined);
   await press(page, isMobile, middle(await example(page, ANSWER)));
   await expect(hand(page)).toHaveAccessibleDescription(`불편: ${ANSWER} #주차`);
   const tag = button(page, '#주차 이야기 모아 보기'); await expect(tag).toHaveText('#주차'); await expect.poll(async () => (await tag.boundingBox())!.height).toBeGreaterThanOrEqual(43); await tag.click();

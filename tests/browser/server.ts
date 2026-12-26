@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
 
 export const ADMIN_PASSWORD = 'only for the tests';
@@ -25,15 +26,23 @@ export interface Server {
   url: string;
   /** Stops it and starts it again at the same address with the same database, like a new deployment; with other settings if some are given. */
   restart(settings?: Settings): Promise<void>;
+  /** All rows of all tables as JSON, to see what is really kept. The server is stopped meanwhile. */
+  everything(): Promise<string>;
 }
 
 /** An empty database of its own: PGlite in a new folder, or a new database on the Postgres named by TEST_POSTGRES. */
-async function emptyDatabase(): Promise<{ settings: Settings; remove: () => Promise<unknown> }> {
+async function emptyDatabase(): Promise<{ settings: Settings; read: () => Promise<string>; remove: () => Promise<unknown> }> {
+  type Ask = (sql: string) => Promise<{ rows: unknown[] }>;
+  const dump = async (ask: Ask) => {
+    const tables = (await ask("select table_name from information_schema.tables where table_schema = 'public' order by 1")).rows as { table_name: string }[], all: Record<string, unknown[]> = {};
+    for (const { table_name: t } of tables) all[t] = (await ask(`select * from "${t}"`)).rows; return JSON.stringify(all);
+  };
   const real = process.env.TEST_POSTGRES;
-  if (!real) { const folder = await mkdtemp(join(tmpdir(), 'saehae-db-')); return { settings: { DATABASE_FOLDER: folder }, remove: () => rm(folder, { recursive: true, force: true }) }; }
+  if (!real) { const folder = await mkdtemp(join(tmpdir(), 'saehae-db-')); return { settings: { DATABASE_FOLDER: folder }, read: async () => { const db = await PGlite.create({ dataDir: folder }); try { return await dump(sql => db.query(sql)); } finally { await db.close(); } }, remove: () => rm(folder, { recursive: true, force: true }) }; }
   const name = `saehae_test_${randomBytes(6).toString('hex')}`, url = new URL(real); url.pathname = `/${name}`;
   const ask = async (sql: string) => { const c = new pg.Client({ connectionString: real }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
-  await ask(`create database ${name}`); return { settings: { DATABASE_URL: String(url) }, remove: () => ask(`drop database ${name} with (force)`) };
+  const read = async () => { const c = new pg.Client({ connectionString: String(url) }); await c.connect(); try { return await dump(sql => c.query(sql)); } finally { await c.end(); } };
+  await ask(`create database ${name}`); return { settings: { DATABASE_URL: String(url) }, read, remove: () => ask(`drop database ${name} with (force)`) };
 }
 
 export async function ownServer(settings: Settings, use: (server: Server) => Promise<void>) {
@@ -44,6 +53,7 @@ export async function ownServer(settings: Settings, use: (server: Server) => Pro
   };
   try {
     const port = String(await start('0'));
-    await use({ url: `http://127.0.0.1:${port}`, async restart(more = {}) { await end(child!); now = { ...now, ...more }; await start(port); } });
+    await use({ url: `http://127.0.0.1:${port}`, async restart(more = {}) { await end(child!); now = { ...now, ...more }; await start(port); },
+      async everything() { await end(child!); try { return await data.read(); } finally { await start(port); } } });
   } finally { if (child) await end(child); await data.remove(); }
 }
