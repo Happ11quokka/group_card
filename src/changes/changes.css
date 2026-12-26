@@ -1,0 +1,6 @@
+@import '../plain.css';
+@import './list.css';
+
+body { place-items: start center; }
+.sheet { max-width: 40rem; }
+.propose { margin-top: 2.25rem; } .propose h2 { font-size: 1.375rem; line-height: 1.35; } .propose .outside { margin-top: .5rem; }

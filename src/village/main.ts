@@ -1,5 +1,6 @@
 // The page around the village: the place buttons, what can be done at each place, keys and fingers, and what is said to those who do not see it.
 import { Calm } from '../calm';
+import { changes } from '../changes/list';
 import { PLACES, type PlaceId } from './plan';
 import type { Village } from './village';
 
@@ -13,8 +14,16 @@ let village: Village | undefined;
 let here: PlaceId = PLACES.find(p => `#${p.id}` === location.hash)?.id ?? 'gate';
 
 const deeds: Partial<Record<PlaceId, Deed>> = { gate: { label: '마당으로 들어가기', run: () => village?.go('yard') } };
-/** Gives a place something to do (#29: yard, #30: study). */
+/** Gives a place something to do (#29: yard). */
 export function offer(place: PlaceId, deed: Deed | undefined) { deeds[place] = deed; if (place === here) showDeed(); }
+
+// what has changed, on the wall of the study: read here, not off the wall
+const readings = $<HTMLDialogElement>('readings'); $('examples').append(...changes('h3'));
+$('readings-close').onclick = () => readings.close(); readings.addEventListener('pointerdown', e => { if (e.target === readings) readings.close(); });      // beside the paper
+const read = () => { if (!readings.open) readings.showModal(); };
+/** Once the finger is up again: before that, the dialog would take the end of the press away from the picture. */
+function readAfterPress() { const over = new AbortController(); for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { over.abort(); if (type === 'pointerup') read(); }, { signal: over.signal }); }
+deeds.study = { label: '바뀐 일 읽기', run: read };
 function showDeed(away = false) {
   const deed = away ? undefined : deeds[here], box = $('deed'); box.hidden = !deed; if (!deed) return;
   const button = document.createElement(deed.href ? 'a' : 'button'); button.textContent = deed.label;
@@ -28,7 +37,7 @@ const buttons = PLACES.map(({ id, name }) => {
 function show(at: PlaceId, away = false) { here = at; buttons.forEach((b, i) => { if (!away && PLACES[i].id === at) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current'); }); showDeed(away); }
 
 function flat(title: string, text: string, again = false) {
-  village?.close(); village = undefined; page.removeAttribute('aria-busy'); page.classList.add('flat'); $('fallback-title').textContent = title; $('fallback-text').textContent = text; $('fallback').hidden = false;
+  readings.close(); village?.close(); village = undefined; page.removeAttribute('aria-busy'); page.classList.add('flat'); $('fallback-title').textContent = title; $('fallback-text').textContent = text; $('fallback').hidden = false;
   $('retry').hidden = !again; $('retry').onclick = () => location.reload();
 }
 const has3d = () => { try { const gl = document.createElement('canvas').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl; } catch { return false; } };
@@ -48,6 +57,7 @@ async function open() {
     });
   } catch (e) { console.error(e); return flat('마을을 열지 못했어요', '인터넷 연결을 확인하고 다시 열어 주세요. 한 줄 쓰기는 쉬운 화면에서도 할 수 있어요.', true); }
   const v = village; v.still = calm.on; calm.onChange(() => { v.still = calm.on; }); new ResizeObserver(() => v.resize()).observe(stage);
+  void import('./examples').then(e => e.examples()).then(sheets => v.add(sheets, { place: 'study', press: readAfterPress })).catch(console.error);        // the button leads to the same words
   controls(v); show(here); page.removeAttribute('aria-busy'); if (here === 'gate') v.greet();
 }
 

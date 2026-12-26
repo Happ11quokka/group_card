@@ -49,7 +49,7 @@ test('with the keyboard alone, and what became of it can be heard', async ({ pag
   await reach('제안'); await page.keyboard.press('Space'); await reach('go'); await page.keyboard.press('Enter');
   await expect(done(page)).toBeFocused(); await expect(done(page)).toHaveAccessibleDescription('지금은 확인 중이에요. 확인하고 나면 모두에게 보여요.');
   await expect(mine(page)).toHaveText(/전화 말고 화면으로 묻고 싶어요\s*확인 중\s*제안/);
-  await reach('한 줄 더 쓰기'); await page.keyboard.press('Enter'); await expect(text(page)).toBeFocused(); await expect(text(page)).toHaveValue(''); await expect(button(page, '제안')).toHaveAttribute('aria-pressed', 'false');
+  await reach('한 줄 더 쓰기'); await page.keyboard.press('Enter'); await expect(text(page)).toBeFocused(); await expect(text(page)).toHaveValue(''); await expect(page.getByRole('button', { name: '제안', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('says how many letters are left, and takes no more than 40', async ({ page }) => {

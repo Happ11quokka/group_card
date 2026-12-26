@@ -1,6 +1,7 @@
 // What this browser has written: what became of every line, and a way to take it back.
 import type { OwnLine, Status } from '../shared/api';
 import { getMine, own, Refused, takeBack, unanswered } from '../shared/client';
+import { proposal, proposalNotes, whatItDoes } from '../propose';
 import { countOf } from './agree';
 import { placed } from './card';
 
@@ -19,7 +20,7 @@ export class Mine {
   /** `gone`: a line was taken back. `found`: this one had been sent and its answer lost, but it is there; true: whoever is told has said so */
   constructor(private gone: (line: OwnLine) => void, private found: (line: OwnLine) => boolean) {
     this.more.onclick = () => { const next = this.room; this.room += FEW; this.draw(); const li = this.box.children[next] as HTMLElement | undefined; if (li) { li.tabIndex = -1; li.focus(); } };
-    this.retry.onclick = () => void this.look();
+    this.retry.onclick = () => void this.look(); el('mine-propose').append(...proposalNotes(whatItDoes()));
     addEventListener('online', () => { if (unanswered() || !this.retry.hidden) void this.look(); });
   }
 
@@ -43,9 +44,9 @@ export class Mine {
   private item(line: OwnLine) {
     const li = placed(line, line.status), words = li.querySelector('.words')!, row = document.createElement('div'), wrong = document.createElement('p'), means = MEANING[line.status];
     if (means) { const p = document.createElement('p'); p.className = 'about'; p.textContent = means; li.insertBefore(p, li.querySelector('.to-picture')); }
-    li.querySelector('.about')!.after(countOf(line)); words.id = `mine-${line.id}`; row.className = 'row'; wrong.className = 'wrong'; wrong.setAttribute('role', 'alert');
+    li.querySelector('.about')!.after(countOf(line)); words.id = `mine-${line.id}`; row.className = 'row'; wrong.className = 'wrong'; wrong.setAttribute('role', 'alert'); const { button: propose, answer } = proposal(line.text, words.id);
     const first = button('지우기', () => {
-      const sure = document.createElement('p'), stay = button('그만두기', () => { wrong.textContent = ''; row.replaceChildren(first); first.focus(); }); sure.id = `sure-${line.id}`; sure.textContent = '정말 지울까요? 되돌릴 수 없어요.';
+      const sure = document.createElement('p'), stay = button('그만두기', () => { wrong.textContent = ''; row.replaceChildren(propose, first); first.focus(); }); sure.id = `sure-${line.id}`; sure.textContent = '정말 지울까요? 되돌릴 수 없어요.';
       const yes = button('네, 지울게요', async () => {
         if (li.ariaBusy === 'true') return; li.ariaBusy = 'true'; wrong.textContent = '';
         try { await takeBack(line.id); this.lines = this.lines.filter(l => l.id !== line.id); this.gone(line); this.draw(); this.say('지웠어요. 이제 아무에게도 보이지 않아요.'); el('mine-title').focus(); }
@@ -54,6 +55,6 @@ export class Mine {
       // the question is heard with the button that does no harm, and a second press on the same key does not answer it
       yes.className = 'yes'; stay.setAttribute('aria-describedby', sure.id); yes.setAttribute('aria-describedby', words.id); row.replaceChildren(sure, yes, stay); stay.focus();
     });
-    first.setAttribute('aria-describedby', words.id); row.append(first); li.append(row, wrong); return li;
+    first.setAttribute('aria-describedby', words.id); row.append(propose, first); li.append(row, answer, wrong); return li;
   }
 }
