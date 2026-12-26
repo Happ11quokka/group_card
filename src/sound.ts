@@ -27,8 +27,6 @@ export class Sound {
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.ctx?.suspend(); else if (this.wanted) void this.ctx?.resume(); });
   }
 
-  get on() { return this.wanted; }
-
   private show() { this.button.querySelector('span')!.textContent = this.button.title = this.wanted ? '소리 끄기' : '소리 켜기'; this.button.classList.toggle('on', this.wanted); }
 
   turn(on: boolean) {

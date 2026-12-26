@@ -31,7 +31,7 @@ export interface Tag { topic: string; x: number; y: number; w: number; h: number
 /** What an `Offer` may add to: the paper itself, slips that lead to other papers, the row of buttons. */
 export interface InHand { sheet: HTMLElement; links: HTMLElement; row: HTMLElement }
 
-/** Adds something to a paper that has just been taken, usually buttons for the row below it. #13 adds its own here. */
+/** Adds something to a paper that has just been taken, usually buttons for the row below it: the stamp (examples.ts), what one can do with an own line (compose/mine.ts), the way along a thread (tie.ts). */
 export type Offer = (paper: Paper, held: InHand) => void;
 
 const HTML = `

@@ -1,6 +1,7 @@
 // Is the public page there, for anybody and complete? Asks like a stranger without a login for the page and everything its first screen,
 // films, sounds and photo stickers need. Prints one line; exit code 1 = something is missing.
 // usage: node tools/alive.mjs [address]        no packages needed, runs on any Node from 20 on
+import { readdirSync } from 'node:fs';
 const home = new URL(process.argv[2] ?? 'https://saehae-hanjul.up.railway.app/'), wrong = [];
 const ask = async (path, type) => {
   const t = Date.now();
@@ -19,6 +20,8 @@ if (!script || !style) wrong.push('/: no script or style');
 const [code, looks] = await Promise.all([script ? ask(script, 'javascript') : undefined, style ? ask(style, 'css') : undefined]);
 const more = new Set([...`${code?.text()}${looks?.text()}`.matchAll(/\/?assets\/[\w.-]+\.(?:woff2|png|js|onnx|wasm)/g)].map(m => `/${m[0].replace(/^\//, '')}`));
 const type = { woff2: 'font', png: 'image/png', js: 'javascript', onnx: '', wasm: 'wasm', webp: 'image/webp', mp4: 'video/mp4', mp3: 'audio' };
-await Promise.all([...more, '/art/panel-tiger.webp', '/art/sheets.webp', '/motion/screen.mp4', '/intro/door-wide.mp4', '/intro/door-tall.mp4', '/sound/music.mp3', '/share.jpg', '/licenses.html'].map(p => ask(p, type[p.split('.').pop()] ?? '')));
-console.log(`${new Date().toISOString()} ${home.host} ${wrong.length ? `NOT OK: ${wrong.join(', ')}` : `ok, page in ${page.ms} ms, ${more.size + 10} files`}`);
+// and every picture, film, sound and page in the public folder beside this script
+for (const f of readdirSync(new URL('../public/', import.meta.url), { recursive: true })) if (/\w\.\w+$/.test(f)) more.add(`/${f}`);
+await Promise.all([...more].map(p => ask(p, type[p.split('.').pop()] ?? '')));
+console.log(`${new Date().toISOString()} ${home.host} ${wrong.length ? `NOT OK: ${wrong.join(', ')}` : `ok, page in ${page.ms} ms, ${more.size + 3} files`}`);
 process.exitCode = wrong.length ? 1 : 0;

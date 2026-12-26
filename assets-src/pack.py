@@ -15,7 +15,7 @@ art = here.parent / 'public' / 'art'; art.mkdir(parents=True, exist_ok=True)
 data = here.parent / 'src' / 'data'
 
 PANELS = {'sunrise': 'p7-sunrise-h', 'tiger': 'p4-tiger-pine-a', 'sheep': 'p7-sheep-a', 'pouch': 'p7-pouch-d', 'kite': 'p7-kite-a', 'maehwa': 'p7-maehwa-m'}
-SHEETS = ['deckle', 'cut', 'fold', 'dogear', 'ruled', 'grid', 'torn', 'stitched']   # order is used by src/wall/looks.ts
+SHEETS = ['deckle', 'cut', 'fold', 'dogear', 'ruled', 'grid', 'torn', 'stitched']   # order is used by src/wall/wall.ts
 PINS = ['pr-pin-wood', 'pr-pin-brass', 'pr-pin-red-a', 'pr-tape']       # order is used by src/wall/wall.ts
 
 def cutout(path):

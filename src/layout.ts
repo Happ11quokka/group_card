@@ -12,13 +12,10 @@ export type Rgb = [number, number, number];
 /** The painting as a small pixel grid, first row at the top. */
 export interface Painting { width: number; height: number; data: Float32Array }
 
-export type Form = 'memo';                          // postcards, photos and scrolls arrive with later tickets
-
 export interface Sheet {
   /** centre, size and turn (radians, counter-clockwise) in panel units */
   x: number; y: number; w: number; h: number; rot: number;
   color: Rgb;
-  form: Form;
   /** 0 = lies flat, 1 = lower edge lifts clearly off the wall */
   curl: number;
   /** backing sheets fill gaps under the others and are never written on */
@@ -194,7 +191,7 @@ export function layoutPanel(p: Painting, seed: number): Sheet[] {
     const sheet: Sheet = {
       x: r.x + r.w / 2 + (random() - 0.5) * s * 0.09, y: r.y + r.h / 2 + (random() - 0.5) * s * 0.09,
       w: r.w * over, h: r.h * over, rot: (random() - 0.5) * (small ? 0.26 : 0.14),
-      color: color.map(v => clamp(v, 0, 1)) as Rgb, form: 'memo',
+      color: color.map(v => clamp(v, 0, 1)) as Rgb,
       curl: random() < 0.35 ? 0.4 + random() * 0.6 : random() * 0.3, backing: false, seed: random(),
     };
     if (pop) accent.add(sheet);
@@ -209,7 +206,7 @@ export function layoutPanel(p: Painting, seed: number): Sheet[] {
     for (let y = y0; y < y1 && !gap; y++) for (let x = x0; x < x1; x++) if (bare[y * p.width + x] < 0) { gap = true; break; }
     if (gap) backing.push({
       x: r.x + r.w / 2, y: r.y + r.h / 2, w: r.w * 1.12, h: r.h * 1.12, rot: 0, color: mainColor(p, r),
-      form: 'memo', curl: 0, backing: true, seed: random(),
+      curl: 0, backing: true, seed: random(),
     });
   }
   sheets = [...backing, ...sheets];

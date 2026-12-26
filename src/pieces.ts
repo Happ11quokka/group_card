@@ -1,4 +1,4 @@
-// Pieces stuck onto a paper: emoji, drawn stickers and, later, photos. Pure calculation, no DOM.
+// Pieces stuck onto a paper: emoji, drawn stickers and photos. Pure calculation, no DOM.
 //
 // Measures: `x` and `y` are the centre as parts of the paper's width and height (0..1, y down), `size` is the
 // longer side as part of the paper's width, `rot` turns clockwise. Boxes count both ways in paper widths.

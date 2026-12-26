@@ -8,6 +8,7 @@ const MEMO = '등본 한 장이면 다 되는 새해가 오면 좋겠어요';
 const CARD = '이사하고 주소를 열두 군데나 바꿨어요. 번호표를 뽑고 기다리는 동안 떡국이 다 불었답니다. 새해에는 이사 신고 한 번으로 주소가 모두 바뀌면 좋겠어요. 창구 너머 분들도 새해 복 많이 받으세요! 😊';
 await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true], ['small', 360, 640, 2, true]].map(async ([name, width, height, deviceScaleFactor, hasTouch]) => {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch, isMobile: hasTouch });
+  await page.addInitScript(() => localStorage.setItem('saehae-hanjul:intro', '1'));                  // without the opening
   page.on('console', m => ['error', 'warning'].includes(m.type()) && errors.push(`${name}: ${m.text()}`));
   page.on('pageerror', e => errors.push(`${name}: ${e}`));
   const shot = async (n, wait = 0) => { await page.waitForTimeout(wait); await page.screenshot({ path: `${dir}/${name}-${n}.png` }); };
