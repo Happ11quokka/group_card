@@ -19,6 +19,8 @@ const HTML = `
   <p class="card-text" id="card-text"></p>
   <div class="card-buttons"><button type="button" class="plain" id="card-act"></button><button type="button" class="main" id="card-close">닫기</button></div>`;
 
+/** That many of the newest lines are as sharp on the wall as they can be; whoever writes a hundred must not fill the memory of a phone. */
+const SHARP = 20;
 const pen = document.createElement('canvas').getContext('2d')!;
 /** the same paper looks the same after every reload */
 export const seedOf = (line: { at: number }) => (line.at % 9973) / 9973;
@@ -59,13 +61,13 @@ export class Mine {
       if (this.share) add('이미지 저장', () => this.share!(line));
     });
 
-    for (const line of store.lines) if (this.panelOf(line) >= 0) this.adopt(line, this.hang(line));
+    const old = store.lines.filter(l => this.panelOf(l) >= 0); old.forEach((line, i) => this.adopt(line, this.hang(line, old.length - i > SHARP ? 0.5 : 1)));
   }
 
   private panelOf(line: Line) { return this.scene.panels.findIndex(p => p.key === line.spot.panel); }
-  private hang(line: Line): OwnNote {
+  private hang(line: Line, sharp = 1): OwnNote {
     const { wall, art } = this.scene, { x, y, rot } = line.spot;
-    const note = new OwnNote(wall, this.panelOf(line), drawFace(line, art), paperOf(line.paper).color, formOf(line.form), planOf(line.form).sheet, seedOf(line), pinOf(line));
+    const note = new OwnNote(wall, this.panelOf(line), drawFace(line, art, sharp), paperOf(line.paper).color, formOf(line.form), planOf(line.form).sheet, seedOf(line), pinOf(line));
     note.hang(x, y, rot); return note;
   }
 

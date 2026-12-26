@@ -34,9 +34,10 @@ export class Threads {
   private mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>; private room = 0;
   private uniforms = { uScreen: { value: new Vector2(1, 1) }, uUnit: { value: 1 }, uWide: { value: 0 }, uDark: { value: 0 } };
 
-  constructor(private wall: Wall) {
+  /** `order`: threads between examples pass below the visitor's own papers (2.8), all others above everything */
+  constructor(private wall: Wall, order = THREADS) {
     this.mesh = new Mesh(new InstancedBufferGeometry(), new ShaderMaterial({ uniforms: this.uniforms, vertexShader: threadVertex, fragmentShader: threadFragment, ...PAINT }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = THREADS; this.mesh.visible = false; wall.add(this.mesh);        // above every paper, also one in the hand; only photo stickers hang higher, see Mine.stack
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.visible = false; wall.add(this.mesh);        // above every paper, also one in the hand; only photo stickers hang higher, see Mine.stack
   }
 
   private grow(count: number) {

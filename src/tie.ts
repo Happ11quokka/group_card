@@ -31,7 +31,7 @@ const seedOf = (id: string) => { let h = 7; for (const c of id) h = Math.imul(h 
 const short = (t: string) => t.length > 26 ? `${t.slice(0, 25).trimEnd()}…` : t;
 
 export class Ties {
-  private threads: Threads; private links: Link[] = [];
+  private threads: Threads; private low: Threads; private links: Link[] = [];
   private alive = new Map<LineRef, Moving>(); private hand?: Moving;
   private going?: LineRef;
   /** the visitor wants to go on from this paper */
@@ -42,7 +42,7 @@ export class Ties {
   lit: (ref: LineRef) => boolean = () => false;
 
   constructor(private scene: Scene, private store: LineStore, private examples: Examples, private mine: Mine, private reader: Reader) {
-    this.threads = new Threads(scene.wall);
+    this.threads = new Threads(scene.wall); this.low = new Threads(scene.wall, 2.8);
     reader.offers.push((paper, { links, row }) => {
       const to = this.before(paper.ref), from = this.after(paper.ref);
       for (const [name, ref] of [...(to ? [['앞글', to]] : []), ...from.map(f => ['이어 쓴 글', f])]) {
@@ -116,7 +116,7 @@ export class Ties {
 
   /** Moves the threads and hands them to the wall. True while one still moves. */
   tick(dt: number): boolean {
-    const { scene } = this, calm = scene.calm(), s = dt / 1000, out: Strand[] = []; let moving = false;
+    const { scene } = this, calm = scene.calm(), s = dt / 1000, out: Strand[] = [], low: Strand[] = []; let moving = false;
     if (this.going && !scene.camera.flying) { const ref = this.going; this.going = undefined; if (this.mine.look(ref)) this.mine.take(ref); else this.examples.take(ref); }
     const draw = (m: Moving, a: { at: Dot; seam?: Dot }, b: { at: Dot; seam?: Dot }, lit: boolean, own: boolean) => {
       const from = m.before; m.before = { a: a.at, b: b.at };
@@ -126,7 +126,7 @@ export class Ties {
       }
       if (calm) { m.sway.at = m.slack.at = 0; } else moving = [m.sway.step(s), m.slack.step(s)].some(Boolean) || moving;
       const { sag, bow } = hanging(b.at.x - a.at.x, b.at.y - a.at.y, m.seed), most = sag * 0.9 + 0.1, soft = (v: number) => most * Math.tanh(v / most);
-      out.push({ a: a.at, b: b.at, sag: sag + soft(m.slack.at), bow: bow + soft(m.sway.at), seed: m.seed, opacity: m.opacity * (lit || own ? 1 : sinks(scene.camera.far)), lit, seamA: a.seam, seamB: b.seam });
+      (own ? out : low).push({ a: a.at, b: b.at, sag: sag + soft(m.slack.at), bow: bow + soft(m.sway.at), seed: m.seed, opacity: m.opacity * (lit || own ? 1 : sinks(scene.camera.far)), lit, seamA: a.seam, seamB: b.seam });
     };
     const tied = new Set(this.links.map(l => l.from));
     for (const [from, m] of this.alive) {
@@ -141,7 +141,7 @@ export class Ties {
       Object.assign(this.hand, { a, b: tie }); this.hand.opacity = Math.min(1, this.hand.opacity + (calm ? 1 : s / 0.3));
       draw(this.hand, { at: this.dot(a) }, this.end(tie), false, true); moving = true;
     } else this.hand = undefined;
-    this.threads.show(out, scene.camera);
+    this.threads.show(out, scene.camera); this.low.show(low, scene.camera);
     return moving || !!this.going;
   }
 }

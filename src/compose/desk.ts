@@ -148,7 +148,7 @@ export class Desk {
     // the part of the screen that a phone's keyboard leaves free
     const view = window.visualViewport;
     view?.addEventListener('resize', () => this.room()); view?.addEventListener('scroll', () => this.room());
-    addEventListener('resize', () => this.room());
+    addEventListener('resize', () => this.room()); new ResizeObserver(() => { this.room(); this.write(); }).observe(el(this.box, '.tray'));
   }
 
   open(draft: Draft) {
@@ -387,6 +387,9 @@ export class Desk {
     // only little height left: put everything away that is not needed for typing. On a phone held sideways paper and drawers lie side by side and need less
     this.box.classList.toggle('tight', this.box.classList.contains('typing') && h < (innerWidth < 600 ? 560 : 330));
     this.box.style.setProperty('--notice', `${this.notice.textContent ? this.notice.offsetHeight + 12 : 0}px`);       // the paper makes room for it
+    // a drawer with more in it than usual, as with a photo: the paper gives way, or its upper edge would be out of sight
+    this.box.style.removeProperty('--most'); const over = el(this.box, '.cloth').offsetHeight - h;
+    if (over > 0) this.box.style.setProperty('--most', `${Math.max(120, this.paper.offsetWidth * (1 - over / this.paper.offsetHeight))}px`);
   }
 
   private keepFocus(e: KeyboardEvent) {

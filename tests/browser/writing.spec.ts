@@ -261,6 +261,12 @@ test('sends nothing anywhere while writing and pinning', async ({ page, baseURL 
   expect(await page.evaluate(() => document.cookie)).toBe('');
 });
 
+test('whoever starts to write while the seal is still coming down is not interrupted', async ({ page }) => {
+  await open(page); await button(page, '한 줄 남기기').click(); await button(page, /^제안/).press('Enter');
+  const text = page.getByRole('textbox', { name: '한 줄 쓰기' }); await text.focus(); await page.keyboard.type('줄 서지 않는'); await expect(button(page, '노랑')).toBeVisible();     // the seal is done, the papers are out
+  await page.keyboard.type(' 새해'); await expect(text).toBeFocused(); await expect(text).toHaveValue('줄 서지 않는 새해');
+});
+
 test('says so when the browser does not keep anything', async ({ page }) => {
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
   await open(page); await write(page); await button(page, '벽으로 가져가기').click(); await paperInHand(page);

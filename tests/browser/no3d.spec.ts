@@ -9,5 +9,7 @@ test('explains itself and still shows the picture and the lines when 3D is not a
   await expect(page.getByRole('img', { name: /까치.*호랑이/ })).toBeVisible();
   expect(await page.getByRole('listitem').count()).toBeGreaterThanOrEqual(150);
   await expect(page.getByText('모두 가상의 예시예요.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '땅 두루마리, 창구 방문' })).toBeVisible();
+  await expect(page.getByText('그림은 생성형 AI로 만들었어요')).toBeVisible(); await expect(page.getByRole('link', { name: /라이선스/ })).toHaveAttribute('href', '/licenses.html');
   await expect(page.getByRole('button', { name: '다시 열기' })).toBeVisible();
 });

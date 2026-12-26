@@ -117,3 +117,4 @@
   #app:has(.roll-in:not([hidden])) .chip { top: 104px; }
 }
 @media (max-width: 379.9px), (max-height: 480px) { .roll-in { --w: 90px; } }
+@media (max-width: 379.9px) { .roll-in { right: 4px; } }
