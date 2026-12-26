@@ -25,7 +25,7 @@ import { browserShelf, DraftStore, LineStore, StampStore } from './store';
 import { Ties } from './tie';
 import { TextLayer, type Hung } from './textLayer';
 import { loadFaceArt } from './wall/face';
-import { HANDS } from './wall/ink';
+import { HANDS } from './wall/hands';
 import { Prints } from './wall/prints';
 import { loadArt, loadTexture, Wall } from './wall/wall';
 

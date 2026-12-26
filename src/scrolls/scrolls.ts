@@ -16,7 +16,7 @@ import { scrollPlace } from '../screen';
 import type { DraftStore, LineStore } from '../store';
 import { KNOWN } from '../data/samples';
 import { topicsIn } from '../topics';
-import { HANDS } from '../wall/ink';
+import { HANDS } from '../wall/hands';
 import { rollRadius, Swing, Unroll } from './unroll';
 
 // Measures of a holder, in hundredths of the width of its paper. The same numbers stand in scrolls.css.

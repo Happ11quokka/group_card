@@ -36,6 +36,13 @@ test.describe('with a server of its own', () => {
 
 /** Everything the public pages keep in the browser, with the words that tell of it. */
 const HERE: Record<string, string> = { 'saehae-public:lines': '내가 쓴 글의 번호와 열쇠', 'saehae-public:device': '기기 번호', 'saehae-public:unsent': '쓰다 만 글', 'saehae-public:drafts': '꾸미던 종이', 'saehae-public:photos': '종이에 붙인 사진과 그 위치' };
+test.describe('about the last day', () => {
+  test.use({ ownServer: { OPEN_UNTIL: '2026-01-01T00:00:00+09:00' } });
+  test('says that it is over, or that writing is stopped for now', async ({ page, server }) => {
+    const until = page.locator('#until'); await page.goto('/privacy/'); await expect(until).toHaveText('글 받는 기간은 2025년 12월 31일에 끝났어요. 지금은 읽기만 할 수 있어요.');
+    await server.restart({ OPEN_UNTIL: '2027-02-08T00:00:00+09:00', CONTACT: '' }); await page.reload(); await expect(until).toHaveText('지금은 글 받기를 잠시 멈췄어요. 다시 받으면 2027년 2월 7일까지 받아요.');
+  });
+});
 test.describe('in the browser', () => {
   test.use({ ownServer: {} });
   test('names everything that stays there as well', async ({ page }) => {

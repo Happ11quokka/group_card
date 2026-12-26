@@ -43,7 +43,7 @@ test('the way out of the demo lies on no picture and no scroll when all of them 
 });
 
 test('every page and file comes with the headers of the first phase', async ({ request }) => {
-  const POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'self'; object-src 'none'";
+  const POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
   for (const path of [...FLAT, ...DEEP, '/licenses.html', '/icon.png', '/api/state', '/api/nothing']) expect((await request.get(path)).headers(), path).toMatchObject({ 'content-security-policy': POLICY, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
 });
 

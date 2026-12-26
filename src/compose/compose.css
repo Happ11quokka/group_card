@@ -1,9 +1,7 @@
+@import '../skin.css';
+
 /* Writing a line: desk, carrying, own lines. Paper, seals and stones are pictures from public/art. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* One blank sheet from the same atlas the wall uses (4 x 2 cells, the paper fills the middle 80 % of its cell). */
-.skin { position: absolute; inset: -12.5%; background: url('/art/sheets.webp') var(--sheet, 0% 0%) / 400% 200% var(--paper); background-blend-mode: multiply;
-  -webkit-mask: url('/art/sheets.webp') var(--sheet, 0% 0%) / 400% 200%; mask: url('/art/sheets.webp') var(--sheet, 0% 0%) / 400% 200%; filter: brightness(1.1); }
 
 .plain, .main, .chip { border: 0; min-height: 50px; padding: 2px 18px; font: inherit; font-size: 1.0625rem; line-height: 1.2; color: var(--ink); cursor: pointer; }
 .plain, .chip { background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #3a241833, 0 6px 14px #3a24182e; }

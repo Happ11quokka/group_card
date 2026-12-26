@@ -27,6 +27,9 @@ export class Mine {
 
   add(line: OwnLine) { this.lines = [line, ...this.lines.filter(l => l.id !== line.id)]; this.say(''); this.draw(); }
 
+  /** Somebody comes from the wall to see the own lines. */
+  arrive() { if (this.all.hidden) return; this.all.scrollIntoView(); el('mine-title').focus({ preventScroll: true }); }
+
   /** Asks the server for all of them. */
   async look() {
     if (!own().length && !unanswered()) return;

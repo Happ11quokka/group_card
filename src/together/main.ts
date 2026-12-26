@@ -18,7 +18,7 @@ import { getLine, Refused } from '../shared/client';
 import { TextLayer } from '../textLayer';
 import { label, Ties } from '../tie';
 import { loadFaceArt } from '../wall/face';
-import { HANDS } from '../wall/ink';
+import { HANDS } from '../wall/hands';
 import { loadArt, loadTexture, Wall } from '../wall/wall';
 import { offerAgree } from './agree';
 import { around } from './around';

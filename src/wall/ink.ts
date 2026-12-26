@@ -2,6 +2,7 @@
 // Only coverage is stored (one byte per pixel); the paper shader decides the ink colour.
 import { LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RedFormat, Texture } from 'three';
 import { fill } from './fill';
+import { HANDS } from './hands';
 import type { Room } from './writing';
 
 /** Place in the texture, 0..1, v upwards. */
@@ -10,13 +11,6 @@ export interface InkBlock { u: number; v: number; du: number; dv: number }
 /** A text broken into rows; w and h are multiples of the letter size. */
 export interface Composed { hand: number; rows: string[]; px: { w: number; h: number }; w: number; h: number }
 
-export interface Hand { font: string; leading: number }
-/** The people who write on the wall. */
-export const HANDS: Hand[] = [
-  { font: '700 #px Gaegu, "Gowun Batang"', leading: 0.98 },
-  { font: '400 #px "Nanum Pen Script", "Gowun Batang"', leading: 0.86 },
-  { font: '700 #px "Gowun Batang"', leading: 1.28 },
-];
 const SCALE = [1, 1.16, 0.8];                 // the three fonts have very different letter sizes
 
 const SIZE = 4096, EM = 48, PAD = 5;

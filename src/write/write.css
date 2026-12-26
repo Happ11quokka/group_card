@@ -41,6 +41,7 @@ fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; } legend { pad
 .card { padding: .875rem 1rem; background: #fffaf0; box-shadow: 0 1px 3px #3a241833; min-width: 0; }
 .card:focus { outline: 3px solid var(--ink); }
 .sheet .card .words { margin-top: 0; font-size: 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
+.sheet .card .front { margin: 0 0 .5rem; padding-left: .75rem; border-left: 4px solid #a8321f80; font-size: 1.0625rem; line-height: 1.45; overflow-wrap: anywhere; }     /* the line this one answers */
 .sheet .card .about { display: flex; flex-wrap: wrap; gap: .25rem .625rem; margin-top: .375rem; font-size: 1.0625rem; color: #5b5055; }
 /* a question takes the whole width, its answers stand below it */
 .sheet .card .row { margin-top: .75rem; } .sheet .card .row p { flex: 1 0 100%; margin: 0; font-size: 1.125rem; } .sheet .card .yes { background: var(--brick); color: #fff6e6; box-shadow: none; }
