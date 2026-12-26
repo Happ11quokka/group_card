@@ -4,22 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>마을 둘러보기 | 한 줄로 그리는 새해</title>
-  <meta name="description" content="걸어 다니는 한옥마을을 준비하고 있어요.">
-  <meta name="theme-color" content="#e6dbc8">
+  <meta name="description" content="해 뜨는 한옥마을을 붉은 양과 함께 걸어 보세요.">
+  <meta name="theme-color" content="#cfdde2">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="/icon.png">
   <link rel="apple-touch-icon" href="/icon.png">
-  <link rel="stylesheet" href="/src/plain.css">
+  <link rel="stylesheet" href="/src/village/village.css">
 </head>
 <body>
-  <main class="sheet">
-    <!-- Holds the address until the village is there (#28). -->
-    <h1>마을 둘러보기</h1>
-    <p>걸어 다니는 한옥마을을 아직 만들고 있어요. 그동안 데모에서 여섯 폭 병풍을 볼 수 있어요.</p>
-    <nav aria-label="어디로 갈까요">
-      <a href="/demo/">데모 보기</a>
-      <a class="small" href="/">처음으로</a>
-    </nav>
+  <main id="village" aria-busy="true">
+    <header>
+      <div class="slip">
+        <h1>마을 둘러보기</h1>
+        <p><a href="/">처음으로</a> <a href="/licenses.html">작품 안내</a></p>
+      </div>
+      <a class="write" href="/write/">바로 한 줄 쓰기</a>
+    </header>
+
+    <div class="stage" id="stage" tabindex="0" role="group" aria-label="해 뜨는 한옥마을. 화살표로 붉은 양과 함께 걸어요. 아래 장소 버튼을 누르면 바로 그곳으로 가요.">
+      <canvas id="scene" aria-hidden="true"></canvas>
+    </div>
+    <p class="loading" id="loading">마을 문을 열고 있어요</p>
+    <p class="status" id="status" role="status"></p>
+
+    <div class="foot" id="foot">
+      <p class="hint" id="hint">바닥을 누르면 양이 걸어가요</p>
+      <div class="deed" id="deed" hidden></div>
+      <nav id="places" aria-label="장소"></nav>
+    </div>
+
+    <section class="fallback" id="fallback" hidden>
+      <h2 id="fallback-title"></h2>
+      <p id="fallback-text"></p>
+      <a class="write" href="/write/">쉬운 화면으로 가기</a>
+      <button type="button" id="retry" hidden>다시 열기</button>
+    </section>
   </main>
+  <noscript>마을은 자바스크립트가 켜져 있어야 볼 수 있어요. <a href="/">처음으로</a></noscript>
+  <script type="module" src="/src/village/main.ts"></script>
 </body>
 </html>
