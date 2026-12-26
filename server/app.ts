@@ -2,17 +2,17 @@
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { compress } from 'hono/compress';
-import type { Mine, ScreenLines, State } from '../src/shared/api';
+import type { Failure, Metoo, Mine, Reported, ScreenLines, State } from '../src/shared/api';
 import { wrongWith } from '../src/shared/check';
 import { admin } from './admin';
 import type { Config } from './config';
 import type { Counts } from './counts';
 import type { Db } from './db';
 import { HEADERS } from './headers';
-import { isId, isNumber, jsonOf, keys, newLine, search } from './incoming';
+import { isId, isNumber, jsonOf, keys, newLine, reasonOf, search } from './incoming';
 import { Nowhere, openLines, PER_SCREEN } from './lines';
 import { pages } from './pages';
-import { mayWrite } from './permit';
+import { mayMetoo, mayReport, mayWrite } from './permit';
 import { refuse } from './refuse';
 import { openWriting } from './writing';
 
@@ -20,6 +20,8 @@ export interface Parts { db: Db; config: Config; counts: Counts }
 
 /** how many lines a list gives at once, without being asked for a number, and at most */
 const PAGE = 20, LARGEST_PAGE = 50;
+
+const UNKNOWN: Failure = { error: 'invalid', message: '누른 것을 받지 못했어요. 페이지를 새로 열고 다시 해 주세요.' }, UNSEEN: Failure = { error: 'missing', message: '이 글은 이제 볼 수 없어요. 지워졌거나 가려졌어요.' };
 
 /** Only what went wrong, never what somebody sent: messages of the database can quote it. */
 function tell(c: Context, e: unknown) {
@@ -36,7 +38,7 @@ export function api({ db, config, counts }: Parts) {
   app.get('/health', async c => { await db.query('select 1'); return c.json({ ok: true }); });
 
   app.get('/state', async c => {
-    const { paused, why, ...now } = await writing.now(); return c.json<State>({ ...now, lines: await lines.shown(), screens: await lines.screens(), perScreen: PER_SCREEN });
+    const { paused, why, ...now } = await writing.now(); return c.json<State>({ ...now, lines: await lines.shown(), metoo: await lines.metoos(), screens: await lines.screens(), perScreen: PER_SCREEN });
   });
 
   app.get('/lines', async c => {
@@ -69,6 +71,21 @@ export function api({ db, config, counts }: Parts) {
       if (await lines.repeats(line, device)) return refuse(c, { error: 'too-many', message: '이미 붙인 글과 똑같아요. 다른 이야기를 적어 주세요.' });
       const added = await lines.add(line, device); fresh = added.fresh; return c.json(added.line, fresh ? 201 : 200);
     } finally { if (!fresh) may.undo(); }
+  });
+
+  app.on(['PUT', 'DELETE'], '/lines/:id/metoo', async c => {
+    const id = c.req.param('id'), device = c.req.header('X-Device'), on = c.req.method === 'PUT'; if (!isNumber(device)) return refuse(c, UNKNOWN);
+    const may = on ? await mayMetoo(c, device, { config, counts, writing }) : undefined; if (may && 'error' in may) return refuse(c, may);
+    const now = isId(id) ? await lines.metoo(id, device, on) : 'missing'; if (typeof now === 'number') return c.json<Metoo>({ metoo: now });
+    may?.undo(); return refuse(c, now === 'own' ? { error: 'not-allowed', message: '내가 쓴 글이에요. 나도요는 다른 사람의 글에 누를 수 있어요.' } : UNSEEN);
+  });
+  app.post('/lines/:id/report', async c => {
+    const id = c.req.param('id'), device = c.req.header('X-Device'), reason = reasonOf((await jsonOf(c))?.reason); if (!isNumber(device)) return refuse(c, UNKNOWN);
+    if (!reason) return refuse(c, { error: 'invalid', message: '신고하는 이유를 하나 골라 주세요.' });
+    const may = mayReport(c, device, { config, counts }); if ('error' in may) return refuse(c, may);
+    const done = isId(id) ? await lines.report(id, device, reason) : 'missing'; if (typeof done === 'string' || !done.fresh) may.undo();
+    if (typeof done !== 'string') return c.json<Reported>({ hidden: done.hidden });
+    return refuse(c, done === 'own' ? { error: 'not-allowed', message: '내가 쓴 글이에요. 신고하지 않고 바로 지울 수 있어요.' } : UNSEEN);
   });
 
   // a full one has many hundred lines

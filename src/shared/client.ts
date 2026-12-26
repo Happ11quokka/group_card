@@ -1,6 +1,6 @@
 // The only way from the pages to the server, and what this browser remembers about its own public lines.
 import { MINDS, tidy, type Mind } from '../line';
-import { MOST_KEYS, type AdminLine, type AdminPage, type AdminState, type Failure, type Mine, type NewLine, type OwnLine, type Page, type Problem, type PublicLine, type Query, type Reason, type ScreenLines, type State, type Status } from './api';
+import { MOST_KEYS, type AdminLine, type AdminPage, type AdminState, type Failure, type Metoo, type Mine, type NewLine, type OwnLine, type Page, type Pile, type Problem, type PublicLine, type Query, type Reason, type Reported, type ScreenLines, type State } from './api';
 
 export class Refused extends Error {
   constructor(readonly failure: Failure, readonly status: number) { super(failure.message); }
@@ -129,15 +129,15 @@ export async function takeBack(id: string) {
   const k = read(); write({ ...k, own: k.own.filter(x => x.id !== id) });
 }
 export async function metoo(id: string, on: boolean): Promise<number> {
-  const { metoo } = await ask<{ metoo: number }>(`lines/${id}/metoo`, { method: on ? 'PUT' : 'DELETE', headers: me() });
+  const { metoo } = await ask<Metoo>(`lines/${id}/metoo`, { method: on ? 'PUT' : 'DELETE', headers: me() });
   const k = read(); write({ ...k, metoo: on ? [...new Set([...k.metoo, id])] : k.metoo.filter(x => x !== id) });
   return metoo;
 }
-export const report = (id: string, reason: Reason) => ask<void>(`lines/${id}/report`, { method: 'POST', body: { reason }, headers: me() });
+export const report = (id: string, reason: Reason) => ask<Reported>(`lines/${id}/report`, { method: 'POST', body: { reason }, headers: me() });
 
 export const signIn = (password: string) => ask<void>('admin/login', { method: 'POST', body: { password } });
 export const signOut = () => ask<void>('admin/logout', { method: 'POST' });
-export const getReview = (status: Status, before?: string) => ask<AdminPage>(`admin/lines?${new URLSearchParams({ status, ...before && { before } })}`);
+export const getReview = (status: Pile, before?: string) => ask<AdminPage>(`admin/lines?${new URLSearchParams({ status, ...before && { before } })}`);
 export const decide = (id: string, status: 'shown' | 'hidden') => ask<AdminLine>(`admin/lines/${id}`, { method: 'POST', body: { status } });
 export const getWriting = () => ask<AdminState>('admin/writing');
 export const setWriting = (change: { on?: boolean; lastDay?: string }) => ask<AdminState>('admin/writing', { method: 'POST', body: change });

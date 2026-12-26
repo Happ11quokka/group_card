@@ -3,7 +3,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
-import type { Status } from '../src/shared/api';
+import type { Pile } from '../src/shared/api';
 import { endOf, KEPT_UNTIL, spoken } from '../src/shared/season';
 import type { Config } from './config';
 import { type Counts, later, placeOf } from './counts';
@@ -12,7 +12,7 @@ import type { Lines } from './lines';
 import { refuse, slowDown } from './refuse';
 import type { Writing } from './writing';
 
-const COOKIE = 'saehae-admin', DAYS = 7, PAGE = 20, STATUSES: Status[] = ['waiting', 'shown', 'hidden'];
+const COOKIE = 'saehae-admin', DAYS = 7, PAGE = 20, PILES: Pile[] = ['waiting', 'reported', 'shown', 'hidden'];
 /** wrong passwords from one place; a guess that comes after them is not even looked at */
 const GUESSES = { what: 'password', most: 5, within: 10 * 6e4 };
 const digest = (text: string) => createHash('sha256').update(text).digest();
@@ -34,7 +34,7 @@ export function admin({ config, counts, lines, writing }: { config: Config; coun
   app.use(async (c, next) => Number(await getSignedCookie(c, signing, COOKIE)) > Date.now() ? next() : refuse(c, { error: 'not-allowed', message: '비밀번호를 넣어 주세요.' }));
 
   app.get('/lines', async c => {
-    const status = (c.req.query('status') ?? 'waiting') as Status; if (!STATUSES.includes(status)) return refuse(c, { error: 'invalid', message: '그런 목록은 없어요.' });
+    const status = (c.req.query('status') ?? 'waiting') as Pile; if (!PILES.includes(status)) return refuse(c, { error: 'invalid', message: '그런 목록은 없어요.' });
     return c.json(await lines.review(status, c.req.query('before'), PAGE));
   });
   app.post('/lines/:id', async c => {

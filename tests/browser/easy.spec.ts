@@ -77,7 +77,7 @@ test('contact data and swearing are stopped on the page, and by the server as we
   for (const odd of [{ text: 1 }, { text: '가'.repeat(5000) }, { text: '한 줄', mind: '칭찬' }, { text: '한 줄', paper: 'pink' }, { text: '한 줄', form: 'photo' }, { text: '한 줄', key: 'short' }, { text: '한 줄', replyTo: 5 }, { text: '한 줄', stickers: [{ kind: 'photo:1', x: 0.5, y: 0.5, size: 0.3, rot: 0 }] }, { text: '한 줄', stickers: [{ kind: 'tiger', x: 9, y: 0.5, size: 0.3, rot: 0 }] }])
     expect((await send(request, odd)).status(), JSON.stringify(odd).slice(0, 80)).toBe(400);
   expect((await send(request, { text: '한 줄' }, {})).status()).toBe(400); expect((await request.post('/api/lines', { data: 'x'.repeat(40_000) })).status()).toBe(400);
-  await signIn(request); expect(await (await request.get('/api/admin/lines')).json()).toEqual({ lines: [], waiting: 0 });
+  await signIn(request); expect(await (await request.get('/api/admin/lines')).json()).toEqual({ lines: [], waiting: 0, reported: 0 });
 });
 
 test('one line, however often it is sent', async ({ page, request }) => {

@@ -29,4 +29,9 @@ export const STEPS: string[] = [
   // What the admin has set while the server runs (server/writing.ts), and the way to find the same words from the same device.
   `create table settings (name text primary key, value jsonb not null);
   create index lines_by_device on lines (device_hash);`,
+  // 나도요 and reports (#23), once for every line and device. The hash of the device is another one for every line, so nobody can tell from
+  // these tables what else the same device has liked or reported. `reported`: a report has hidden the line and the admin has not decided yet.
+  `create table metoos (line_id text not null references lines (id) on delete cascade, device_hash text not null, primary key (line_id, device_hash));
+  create table reports (line_id text not null references lines (id) on delete cascade, device_hash text not null, reason text not null, at bigint not null, primary key (line_id, device_hash));
+  alter table lines add column reported boolean not null default false;`,
 ];

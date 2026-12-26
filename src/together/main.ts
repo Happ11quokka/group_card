@@ -15,6 +15,7 @@ import { TextLayer } from '../textLayer';
 import { loadFaceArt } from '../wall/face';
 import { HANDS } from '../wall/ink';
 import { loadArt, loadTexture, Wall } from '../wall/wall';
+import { offerAgree } from './agree';
 import { gather, wanted, wayTo, type Gathered } from './gather';
 import { Lines, type Hanging } from './lines';
 
@@ -100,7 +101,12 @@ async function start() {
 
   const scene = { stage, app: $('app'), camera, wall, panels: PANELS, calm: () => calm.on, changed, here: () => at, approach };
   const reader = new Reader(scene), lines = new Lines(scene, reader, texts, faceArt); let ready = false;
-  reader.onTake = () => { turn++; target = undefined; };
+  reader.onTake = () => { turn++; target = undefined; tell(''); };
+  offerAgree(scene, reader, lines, text => { $('say').textContent = text; }, (id, text) => {
+    lines.remove(id); if (target?.line.id === id) target = undefined; $('say').textContent = ''; counted(); stage.focus({ preventScroll: true }); tell(text); setTimeout(() => { if ($('notice-text').textContent === text) tell(''); }, 8000);
+  });
+  /** How many lines everybody can read here. */
+  function counted() { const read = lines.all.filter(f => !f.line.waiting).length; empty = !lines.all.length; $('count').textContent = read ? `모두의 한 줄 ${read.toLocaleString('ko')}개가 붙어 있어요` : '모두의 한 줄이 이 종이를 채워요'; }
 
   /** Small slips on the wall: the visitor's own lines, and the one somebody came for. */
   function showFlags(far: number) {
@@ -130,8 +136,7 @@ async function start() {
     const { screen, screens, lines: all } = answer as Gathered, { id } = wanted(), text = all.map(l => l.text).join('');
     // one that cannot be loaded is replaced by the next font of its family list
     if (text) await Promise.race([pause(FONTS), Promise.all(HANDS.map(h => document.fonts.load(h.font.replace('#', '20'), text).catch(e => { console.warn('font', e); })))]);
-    lines.show(all); ready = true; empty = !all.length; tell('');
-    const read = all.filter(l => !l.waiting).length; $('count').textContent = read ? `모두의 한 줄 ${read.toLocaleString('ko')}개가 붙어 있어요` : '모두의 한 줄이 이 종이를 채워요';
+    lines.show(all); ready = true; counted(); tell('');
     const link = (n: number, words: string) => Object.assign(document.createElement('a'), { href: wayTo(n), textContent: words });
     $('screens').hidden = screens < 2; $('screens').replaceChildren(...screen > 1 ? [link(screen - 1, '지난 병풍')] : [], Object.assign(document.createElement('span'), { textContent: `${screen}번째 병풍` }), ...screen < screens ? [link(screen + 1, '다음 병풍')] : []);
     const goal = camera.flying && camera.goal; fit(); if (goal) fly(goal, 700);                    // somebody is already on the way to a picture

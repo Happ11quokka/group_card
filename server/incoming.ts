@@ -3,7 +3,7 @@
 import type { Context } from 'hono';
 import { capped, MINDS, PAPERS, tidy, type Mind, type Sticker } from '../src/line';
 import { DRAWN, EMOJI, EMOJI_KIND, MOST } from '../src/pieces';
-import { MOST_KEYS, type NewLine } from '../src/shared/api';
+import { MOST_KEYS, REASONS, type NewLine, type Reason } from '../src/shared/api';
 
 /** undefined: no JSON object */
 export async function jsonOf(c: Context): Promise<Record<string, unknown> | undefined> {
@@ -24,6 +24,7 @@ function sticker(v: unknown): Sticker | undefined {
   return KINDS.has(kind) && within(x, 0, 1) && within(y, 0, 1) && within(size, 0.02, 1) && within(rot, -100, 100) ? { kind, x, y, size, rot } : undefined;
 }
 
+export const reasonOf = (v: unknown): Reason | undefined => REASONS.find(r => r === v);
 const mindOf = (v: unknown): Mind | undefined => MINDS.find(m => m.key === v)?.key;
 
 /** no line is longer than this, so nothing longer can be found in one */
