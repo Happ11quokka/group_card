@@ -284,7 +284,7 @@ export class Scrolls {
     this.closing = true; this.nearGoal = 0; this.drag = undefined; this.around.stage.inert = false; this.layer.classList.remove('settled', 'typing');
     (document.activeElement as HTMLElement | null)?.blur();
     j.paper.least = this.hung(); j.paper.go(j.paper.least, j.paper.speed, 9);
-    if (this.around.calm()) { this.near = 0; j.paper.jump(j.paper.least); }
+    if (this.around.calm()) this.near = 0;
     this.run();
   }
 
@@ -342,12 +342,12 @@ export class Scrolls {
     const d = this.drag, j = this.front(); if (!d || !j || d.id !== e.pointerId) return;
     this.drag = undefined; j.box.classList.remove('held');
     const speed = e.type === 'pointerup' && e.timeStamp - d.t < 70 ? d.v * 1000 : 0;
-    j.paper.letGo(speed); if (this.around.calm()) j.paper.jump(j.paper.target);
+    j.paper.letGo(speed);
     this.run();
   }
 
   /** Rolls on by some pixels, for wheel and keys. */
-  private roll(by: number) { const j = this.front()!; j.paper.go(j.paper.target + by); if (this.around.calm()) j.paper.jump(j.paper.target); this.run(); }
+  private roll(by: number) { const j = this.front()!; j.paper.go(j.paper.target + by); this.run(); }
 
   private key(e: KeyboardEvent) {
     const j = this.front(); if (!j || e.isComposing) return;
@@ -379,7 +379,7 @@ export class Scrolls {
     // it runs on a little and never stops in the middle of a line
     const far = j.paper.out + Math.max(0, p.v) / 5 - 4;
     j.paper.go(j.paper.stops.find(s => s >= far) ?? j.paper.most, clamp(p.v, 0, 2500), 5); j.box.focus({ preventScroll: true });
-    if (this.around.calm()) j.paper.jump(j.paper.target);
+   
     this.around.say(`${TOPICS[p.i].name} 두루마리가 풀렸어요.`); this.run();
   }
 
@@ -482,7 +482,11 @@ export class Scrolls {
     this.back.style.opacity = String(this.near);
   }
 
-  private run() { if (!this.frame) { this.before = performance.now(); this.frame = requestAnimationFrame(t => this.step(t)); } }
+  private run() {
+    const paper = this.front()?.paper;
+    if (paper && !paper.held && this.around.calm()) paper.jump(paper.target);           // no movement wanted: it is there at once
+    if (!this.frame) { this.before = performance.now(); this.frame = requestAnimationFrame(t => this.step(t)); }
+  }
   private step(now: number) {
     this.frame = 0; const j = this.front(); if (!j) return;
     const s = Math.min(0.05, Math.max(0, now - this.before) / 1000); this.before = now;

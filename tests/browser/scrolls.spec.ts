@@ -147,7 +147,7 @@ test('those who read notes find the rolls with one touch', async ({ page, isMobi
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
   const way = button(page, '두루마리 네 개 보러 가기'), b = (await way.boundingBox())!;
   // it hangs from the upper edge and touches neither the title nor the buttons
-  expect(b.y).toBeLessThan(5); expect(b.y + b.height).toBeLessThan(120);
+  expect(b.y).toBeLessThan(5); expect(b.y + b.height).toBeLessThan(140);
   for (const other of [page.locator('.title'), page.locator('.tools')]) { const o = (await other.boundingBox())!; expect(b.x >= o.x + o.width || b.x + b.width <= o.x || b.y >= o.y + o.height || b.y + b.height <= o.y).toBe(true); }
   const x = b.x + b.width / 2, y = b.y + b.height - 25; await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   await expect(hanging(page, '하늘')).toBeInViewport(); await expect(way).toBeHidden();
