@@ -21,6 +21,7 @@ test.describe('with a server of its own', () => {
 
   test('says how long, where, by whom, how to take a line back and how to ask', async ({ page }) => {
     await page.goto('/write/'); await page.getByRole('link', { name: '무엇을 저장하고 어떻게 지우나요?' }).click(); await expect(page).toHaveURL('/privacy/');
+    await page.getByRole('link', { name: '바로 한 줄 쓰기' }).click(); await page.getByRole('link', { name: '개인정보 안내' }).click(); await expect(page).toHaveURL('/privacy/');
     const part = (name: string) => page.getByRole('region', { name });
     await expect(part('언제까지 두나요?')).toContainText('2027년 2월 7일까지 받아요'); await expect(part('언제까지 두나요?')).toContainText(spoken(KEPT_UNTIL));
     await expect(part('누구에게 맡기고, 어디에 저장하나요?')).toContainText(/Railway[^]*어느 나라의 어느 도시/);

@@ -31,6 +31,8 @@ fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; } legend { pad
 .sheet :is(button, textarea, input):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 @media (hover: hover) { .sheet button:not([aria-pressed=true], .main):hover { color: var(--brick); } }
 
+.sheet .closed { padding: 1rem 1.125rem; background: #fffaf0; box-shadow: 0 0 0 2px var(--brick) inset; } .sheet .closed:empty, [data-closed] :is(.care, .count, fieldset, #unkept, .main) { display: none; }
+
 .done { padding: 1.25rem 1.125rem; background: #fffaf0; box-shadow: 0 0 0 2px var(--brick) inset; } .done:focus { outline: none; } .done:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .done blockquote { margin-top: .75rem; font-size: 1.375rem; line-height: 1.45; overflow-wrap: anywhere; }
 
@@ -39,8 +41,16 @@ fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; } legend { pad
 .card:focus { outline: 3px solid var(--ink); }
 .sheet .card .words { margin-top: 0; font-size: 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
 .sheet .card .about { display: flex; flex-wrap: wrap; gap: .25rem .625rem; margin-top: .375rem; font-size: 1.0625rem; color: #5b5055; }
+/* a question takes the whole width, its answers stand below it */
+.sheet .card .row { margin-top: .75rem; } .sheet .card .row p { flex: 1 0 100%; margin: 0; font-size: 1.125rem; } .sheet .card .yes { background: var(--brick); color: #fff6e6; box-shadow: none; }
+#mine-title:focus { outline: none; }
 .mind { color: var(--brick); }
 .status { color: #1c5c40; } .status[data-status=waiting] { color: #7a4a00; } .status[data-status=hidden] { color: var(--brick); }
 
-.sheet .closed { margin-top: 0; } .sheet .closed:not(:empty) { margin-top: 1rem; padding: .75rem 1rem; background: #fffaf0; box-shadow: 0 0 0 2px var(--brick) inset; }
 .sheet .guide { margin-top: .25rem; } .guide a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-size: 1.0625rem; text-underline-offset: 4px; }
+/* looking for lines */
+.find { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; } .find input { flex: 1 1 9rem; width: 100%; min-width: 0; min-height: 3rem; padding: .5rem 1rem; border: 0; border-radius: 0; appearance: none; background: #fffaf0; color: inherit; font: inherit; box-shadow: 0 0 0 2px #2a242899 inset; }
+.find input::placeholder { color: #5b5055; opacity: 1; }
+.sheet .picks label { position: relative; display: grid; place-items: center; min-height: 3rem; margin: 0; padding: .5rem 1.125rem; font-size: 1.125rem; cursor: pointer; box-shadow: 0 0 0 2px #2a242899 inset; }
+.sheet .picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sheet .picks label:has(:checked) { background: var(--ink); color: #fff6e6; } .sheet .picks label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }

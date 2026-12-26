@@ -3,7 +3,7 @@ import { markWords } from '../compose/marks';
 import { capped, tidy, type Mind } from '../line';
 import type { OwnLine } from '../shared/api';
 import { left, wrongWith } from '../shared/check';
-import { newKey, post, Refused } from '../shared/client';
+import { keepUnsent, post, Refused, unsent } from '../shared/client';
 
 const FORM = 'memo';
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -12,27 +12,34 @@ export class Form {
   private form = el<HTMLFormElement>('write'); private text = el<HTMLTextAreaElement>('text'); private marks = el('marks'); private wrong = el('wrong');
   private count = el('count'); private say = el('say'); private go = el<HTMLButtonElement>('go'); private minds = [...this.form.querySelectorAll<HTMLButtonElement>('[data-mind]')];
   private busy = false; private marked = false; private before = '';
-  /** the key belongs to these words: sent again they are still the same line, changed they are another one */
-  private key = { of: '', key: '' };
 
-  constructor(private done: (line: OwnLine) => void) {
+  /** `kept` false: this browser will not know the line any more when the page is closed */
+  constructor(private done: (line: OwnLine, kept: boolean) => void) {
     this.form.addEventListener('submit', e => { e.preventDefault(); void this.send(); });
     this.text.addEventListener('input', () => this.typed());
     this.text.addEventListener('scroll', () => { this.marks.scrollTop = this.text.scrollTop; });
     // a line has no line breaks: Enter means "written", and the next one presses the button. Not the Enter that ends a Korean syllable
     this.text.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); this.go.focus(); } });
-    for (const b of this.minds) b.onclick = () => this.choose(b.ariaPressed === 'true' ? undefined : b.dataset.mind as Mind);
-    this.typed();                                                               // the browser may have put words back in after a reload
+    for (const b of this.minds) b.onclick = () => { this.choose(b.ariaPressed === 'true' ? undefined : b.dataset.mind as Mind); this.keep(); };
+    const { text, mind } = unsent(); if (!this.text.value) this.text.value = text; if (mind) this.choose(mind);           // what was being written when the page went away
+    this.typed();
   }
 
   /** An empty sheet. */
-  clear() { this.text.value = ''; this.choose(undefined); this.show(''); this.typed(); this.text.focus(); }
+  clear() { this.text.value = ''; this.choose(undefined); this.show(''); this.typed(); }
+  focus() { this.text.focus(); }
+  /** No lines are taken now. Words that are there already can still be read and copied. */
+  close() { this.text.readOnly = true; this.form.dataset.closed = ''; if (!this.text.value) this.form.hidden = true; }
+  /** Whether this line is the one that stands here. */
+  holds(line: OwnLine) { return !this.busy && tidy(this.text.value) === line.text && this.mind === line.mind; }
 
   private get mind() { return this.minds.find(b => b.ariaPressed === 'true')?.dataset.mind as Mind | undefined; }
   private choose(mind?: Mind) { for (const b of this.minds) b.ariaPressed = String(b.dataset.mind === mind); }
 
+  private keep() { keepUnsent({ text: this.text.value, mind: this.mind }); this.go.textContent = '붙이기'; }
+
   private typed() {
-    const text = capped(this.text.value, this.before); if (text !== this.text.value) this.text.value = text; this.before = text;
+    const text = capped(this.text.value, this.before); if (text !== this.text.value) this.text.value = text; this.before = text; this.keep();
     const n = left(text, FORM); this.count.textContent = n < 0 ? `${-n}자 넘었어요` : `${n}자 남았어요`; this.count.classList.toggle('over', n < 0);
     if (n === 10 || n === 0 || n === -1) this.say.textContent = this.count.textContent;
     if (this.marked) {                                                          // marks go as soon as their place is mended
@@ -52,14 +59,12 @@ export class Form {
   private async send() {
     if (this.busy) return;
     const text = this.text.value, mind = this.mind, no = wrongWith(text, FORM); if (no) return this.refuse(no.message, no.marks);
-    const of = `${mind ?? ''}\n${tidy(text)}`; if (this.key.of !== of) this.key = { of, key: newKey() };
-    this.busy = true; this.show(''); this.go.ariaDisabled = 'true'; this.go.textContent = '붙이는 중이에요'; this.text.readOnly = true;
+    this.busy = true; this.show(''); this.go.ariaDisabled = 'true'; this.go.textContent = '붙이는 중이에요'; this.text.readOnly = true; let next = '붙이기';
     try {
-      const { line } = await post({ text, mind, paper: 'yellow', form: FORM, stickers: [], key: this.key.key });
-      this.key = { of: '', key: '' }; this.done(line);
+      const { line, kept } = await post({ text, mind, paper: 'yellow', form: FORM, stickers: [] }); keepUnsent({ text: '' }); this.done(line, kept);
     } catch (e) {
       if (!(e instanceof Refused)) throw e;
-      if (e.failure.error === 'text') this.refuse(e.failure.message, e.failure.marks); else this.show(e.message);
-    } finally { this.busy = false; this.go.ariaDisabled = 'false'; this.go.textContent = '붙이기'; this.text.readOnly = false; }
+      if (e.failure.error === 'text') this.refuse(e.failure.message, e.failure.marks); else { this.show(e.message); if (e.failure.error !== 'closed') next = '다시 시도'; }
+    } finally { this.busy = false; this.go.ariaDisabled = 'false'; this.go.textContent = next; this.text.readOnly = false; }
   }
 }

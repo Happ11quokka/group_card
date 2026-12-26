@@ -38,27 +38,50 @@
           <button type="button" data-mind="바람" aria-pressed="false">바람</button>
         </div>
       </fieldset>
+      <p id="unkept" hidden>이 브라우저는 저장을 막아 두었어요. 글은 쓸 수 있지만, 이 페이지를 닫으면 나중에 지울 수 없어요.</p>
       <button class="main" id="go">붙이기</button>
       <p class="unseen" id="say" role="status"></p>
     </form>
-    <section class="done" id="done" role="group" tabindex="-1" aria-labelledby="done-title" aria-describedby="done-next" hidden>
+    <section class="done" id="done" role="group" tabindex="-1" aria-labelledby="done-title" aria-describedby="done-next done-kept" hidden>
       <h2 id="done-title">붙였어요</h2>
       <blockquote id="done-words"></blockquote>
       <p id="done-next">지금은 확인 중이에요. 확인하고 나면 모두에게 보여요.</p>
+      <p id="done-kept"></p>
       <button type="button" class="wide" id="again">한 줄 더 쓰기</button>
     </section>
     <section id="mine" aria-labelledby="mine-title" hidden>
-      <h2 id="mine-title">내가 쓴 한 줄</h2>
+      <h2 id="mine-title" tabindex="-1">내가 쓴 한 줄</h2>
+      <p id="mine-note" role="status"></p>
+      <button type="button" class="wide" id="mine-retry" hidden>내 글 다시 불러오기</button>
       <ul class="cards" id="mine-lines" aria-labelledby="mine-title"></ul>
+      <button type="button" class="wide" id="mine-more" hidden>내 글 더 보기</button>
     </section>
     <section aria-labelledby="lines-title">
       <h2 id="lines-title">모두의 한 줄</h2>
+      <form id="find" role="search" aria-label="글 찾기" novalidate>
+        <label for="find-words">낱말이나 #주제로 찾기</label>
+        <div class="find">
+          <input id="find-words" type="search" name="q" placeholder="예: 주차" maxlength="60" autocomplete="off" enterkeyhint="search">
+          <button id="find-go">찾기</button>
+        </div>
+        <fieldset>
+          <legend class="unseen">어떤 글을 볼까요</legend>
+          <div class="row picks">
+            <label><input type="radio" name="mind" value="" checked>모두</label>
+            <label><input type="radio" name="mind" value="불편">불편</label>
+            <label><input type="radio" name="mind" value="제안">제안</label>
+            <label><input type="radio" name="mind" value="바람">바람</label>
+          </div>
+        </fieldset>
+        <button type="button" class="wide" id="find-reset" hidden>모든 글 보기</button>
+      </form>
       <p id="lines-note" role="status">글을 불러오고 있어요.</p>
       <button type="button" class="wide" id="lines-retry" hidden>다시 불러오기</button>
       <ul class="cards" id="lines" aria-labelledby="lines-title"></ul>
       <button type="button" class="wide" id="lines-more" hidden>더 보기</button>
     </section>
     <nav aria-label="어디로 갈까요">
+      <a class="small" href="/privacy/">개인정보 안내</a>
       <a class="small" href="/">처음으로</a>
     </nav>
     <p class="note">공모전에 내려고 개인이 만든 페이지예요. 민원을 접수하는 곳이 아니에요.</p>

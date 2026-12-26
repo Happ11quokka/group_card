@@ -1,14 +1,14 @@
 // What the server answers: the API below /api/, and the built pages for everything else.
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import type { State } from '../src/shared/api';
+import type { Mine, State } from '../src/shared/api';
 import { wrongWith } from '../src/shared/check';
 import { admin } from './admin';
 import type { Config } from './config';
 import type { Counts } from './counts';
 import type { Db } from './db';
 import { HEADERS } from './headers';
-import { isId, isNumber, jsonOf, newLine } from './incoming';
+import { isId, isNumber, jsonOf, keys, newLine, search } from './incoming';
 import { Nowhere, openLines } from './lines';
 import { pages } from './pages';
 import { mayWrite } from './permit';
@@ -40,11 +40,21 @@ export function api({ db, config, counts }: Parts) {
 
   app.get('/lines', async c => {
     const limit = Number(c.req.query('limit') ?? PAGE); if (!Number.isInteger(limit) || limit < 1) return refuse(c, { error: 'invalid', message: '글을 몇 개씩 볼지 알 수 없어요.' });
-    return c.json(await lines.page(c.req.query('before'), Math.min(limit, LARGEST_PAGE)));
+    const what = search(c.req.query('q'), c.req.query('mind')); if (!what) return refuse(c, { error: 'invalid', message: '이 말로는 찾을 수 없어요. 짧은 낱말로 찾아 주세요.' });
+    return c.json(await lines.page(c.req.query('before'), Math.min(limit, LARGEST_PAGE), what));
   });
   app.get('/lines/:id', async c => {
     const id = c.req.param('id'), key = c.req.header('X-Line-Key'), line = isId(id) ? await lines.one(id, isNumber(key) ? key : undefined) : undefined;
     return line ? c.json(line) : refuse(c, { error: 'missing', message: '이 글은 지금 볼 수 없어요. 지워졌거나 가려졌을 수 있어요.' });
+  });
+  app.delete('/lines/:id', async c => {
+    const id = c.req.param('id'), key = c.req.header('X-Line-Key'), done = isId(id) ? await lines.takeBack(id, isNumber(key) ? key : '') : 'missing';
+    if (done === 'gone') return c.body(null, 204);
+    return refuse(c, done === 'missing' ? { error: 'missing', message: '이미 지워진 글이에요.' } : { error: 'not-allowed', message: '이 글은 쓴 사람만, 글을 쓴 그 브라우저에서 지울 수 있어요.' });
+  });
+  // the keys are secrets, so they come in the body and not in the address
+  app.post('/mine', async c => {
+    const all = keys(await jsonOf(c)); return all ? c.json<Mine>({ lines: await lines.mine(all) }) : refuse(c, { error: 'invalid', message: '내 글을 찾지 못했어요. 페이지를 새로 열어 주세요.' });
   });
   app.post('/lines', async c => {
     const line = newLine(await jsonOf(c)), device = c.req.header('X-Device');
