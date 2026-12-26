@@ -73,6 +73,8 @@ export class Desk {
   /** marks are on the paper and wait to be mended */
   private mending = false;
   readonly pieces: Decorator;
+  /** the notice says that no more pieces fit */
+  private full = false;
   private draft!: Draft; private pen = document.createElement('canvas').getContext('2d')!;
 
   constructor(parent: HTMLElement, private art: FaceArt, private hooks: Hooks) {
@@ -81,7 +83,7 @@ export class Desk {
     parent.append(this.box);
     this.paper = el(this.box, '#own-paper'); this.text = el(this.box, '#line-text'); this.count = el(this.box, '#line-count');
     this.notice = el(this.box, '#desk-notice'); this.seal = el(this.box, '#seal'); this.marks = el(this.box, '#line-marks');
-    this.pieces = new Decorator(this.paper, el(this.paper, '.skins'), art, { words: () => this.words(), changed: () => { this.warn(''); this.stuck(); }, refuse: text => this.warn(text), say: hooks.say, calm: hooks.calm });
+    this.pieces = new Decorator(this.paper, el(this.paper, '.skins'), art, { words: () => this.words(), changed: () => this.stuck(), refuse: text => { this.warn(text); this.full = true; }, say: hooks.say, calm: hooks.calm });
     this.marks.style.fontFamily = this.text.style.fontFamily = HAND.font.replace(/^.*#px /, '');
 
     this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.onclick = () => this.pull(b.dataset.tray as Tray));
@@ -189,6 +191,7 @@ export class Desk {
 
   /** Pieces have changed. */
   private stuck() {
+    if (this.full) { this.full = false; this.warn(''); }
     if (this.pieces.picked && !this.box.classList.contains('decorating')) this.pull('pieces');
     const one = !!this.pieces.picked, acts = el(this.box, '#piece-acts');
     if (!one && acts.contains(document.activeElement)) el(this.box, '.set:not([hidden]) button').focus({ preventScroll: true });

@@ -111,7 +111,7 @@ def yut(im):
     a[..., :3] = a[..., :3] * (1 - k) + np.array([226, 186, 134]) * grain * k
     return Image.fromarray(np.uint8(np.clip(a, 0, 255)))
 
-OPEN = {'kite', 'lock'}                                     # one looks through these; every other gap shows white paper
+OPEN = {'kite', 'lock', 'kettle'}                                     # one looks through these; every other gap shows white paper
 
 def rimmed(im, longest, see_through=False, rim=9):
     """scaled to `longest` px and set on white paper that shows evenly all around"""
