@@ -1,0 +1,10 @@
+node_modules
+dist
+.git
+.claude
+assets-src
+tests
+test-results
+playwright-report
+docs
+tools
