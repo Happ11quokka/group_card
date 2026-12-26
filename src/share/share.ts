@@ -11,7 +11,7 @@ import { NAME, sharePicture } from './picture';
 
 const HTML = `
   <img id="share-image" hidden>
-  <p id="share-photo" hidden>이 이미지에는 내 사진이 들어 있어요. 저장하거나 보낼 때만 기기 밖으로 나가요.</p>
+  <p id="share-photo" hidden>이 이미지에는 내 사진이 들어 있어요. 보낼 때만 기기 밖으로 나가요.</p>
   <p id="share-words" role="status"></p>
   <div class="share-buttons"><button type="button" class="main" id="share-send">보내기</button><button type="button" class="main" id="share-save">저장</button><button type="button" class="plain" id="share-close">닫기</button></div>`;
 

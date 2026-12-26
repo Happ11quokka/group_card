@@ -72,7 +72,7 @@ test('without the model, or without the patience, the original goes up', async (
   await expect(mine(page)).toHaveAccessibleName('바람: 사진 스티커'); expect((await album(page))[0]).toMatchObject({ type: 'image/jpeg' });
 
   // the picture to send has it as well
-  await button(page, '이미지 저장').first().click(); await expect(page.getByRole('img', { name: /사진 스티커가 ‘.+’ 그림의 한 조각/ })).toBeVisible(); await expect(page.getByText('이 이미지에는 내 사진이 들어 있어요. 저장하거나 보낼 때만 기기 밖으로 나가요.')).toBeVisible(); await page.locator('#share-close').click();
+  await button(page, '이미지 저장').first().click(); await expect(page.getByRole('img', { name: /사진 스티커가 ‘.+’ 그림의 한 조각/ })).toBeVisible(); await expect(page.getByText('이 이미지에는 내 사진이 들어 있어요. 보낼 때만 기기 밖으로 나가요.')).toBeVisible(); await page.locator('#share-close').click();
 
   await page.unroute(/\.onnx$/); await page.route(/\.onnx$/, () => { /* never answers */ }); await desk(page); await file(page).setInputFiles(DOG);
   await expect(state(page)).toHaveText('배경 지우는 도구를 받고 있어요.'); await expect(state(page)).toHaveText(/기다리지 않고 원본으로/, { timeout: 12_000 });

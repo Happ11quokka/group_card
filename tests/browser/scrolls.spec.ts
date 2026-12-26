@@ -177,3 +177,11 @@ test('words that wait on a roll stay when others arrive from the desk', async ({
   await page.keyboard.press('Escape'); await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click(); await button(page, /종이$/).click(); await button(page, /^두루마리, 60자까지/).click(); await button(page, /^물/).click();
   await expect(field(page)).toHaveValue(`저도 그래요 ${MINE}`);
 });
+
+test('a roll does not call the visitor’s own line an example', async ({ page, isMobile }) => {
+  await whole(page); await touch(page, isMobile, '땅'); const bar = page.locator('.scroll-word');
+  await expect(bar).toHaveText('당기면 앞의 글이 나와요. 모두 가상의 예시예요'); await expect(open(page)).toHaveAccessibleDescription(/이어 쓴 글이에요\. 모두 가상의 예시예요/);
+  await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await button(page, '바람 낙관 찍고 잇기').click(); await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0);
+  await touch(page, isMobile, '땅'); await expect(bar).toHaveText('내 글 말고는 모두 가상의 예시예요'); await expect(open(page)).toHaveAccessibleDescription(/내 글 말고는 모두 가상의 예시예요/);
+  await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0); await touch(page, isMobile, '물'); await expect(bar).toHaveText('당기면 앞의 글이 나와요. 모두 가상의 예시예요');
+});

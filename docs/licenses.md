@@ -34,11 +34,12 @@
 ## 생성형 AI로 만든 것
 
 Dreamina(글로벌)에서 만들었다. 지시문은 `assets-src/prompts/`, 웹용으로 다듬는 과정은 `assets-src/pack*.py`에 있다. 외부 이미지나 음원은 쓰지 않았다.
+벽의 예시 글과 답글, 두루마리의 이어쓰기 글(`src/data/samples.txt`, `answers.txt`, `scrolls.txt`)도 생성형 AI로 썼다. 모두 지어낸 것이고 실제 민원이 아니다.
 
 | 만든 것 | 모델 |
 |---|---|
 | 밑그림 여섯 장, 스티커, 낙관과 도장, 두루마리 그림 | dreamina_gpt_image_2_6_sunburst |
-| 종이, 비단, 압정, 두루마리 틀 같은 재료 | seedream_5.5 |
+| 종이, 비단, 압정, 엽서의 우표와 띠, 두루마리 틀 같은 재료 | seedream_5.5 |
 | 여섯 폭의 움직임, 문이 열리는 장면 | seedance_2.6_flash |
 | 음악과 효과음 | seedaudio_1.5 |
 

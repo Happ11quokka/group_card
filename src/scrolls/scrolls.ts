@@ -154,7 +154,7 @@ export class Scrolls {
     box.innerHTML = `
       <div class="j-head"></div><div class="j-board"></div>
       <div class="j-sign"><div class="j-picture" role="img" aria-label="${t.alt}" style="--col:${i % 2};--row:${Math.floor(i / 2)}"></div><h2 id="${t.key}-name">${t.name}<small>${t.about}</small></h2></div>
-      <p class="visually-hidden" id="${t.key}-how">두루마리가 풀렸어요. 앞사람들이 이어 쓴 글이에요. 가상의 예시예요. 위아래 화살표로 풀고 감아요. 끝에서 이어 쓸 수 있어요.</p>
+      <p class="visually-hidden" id="${t.key}-how">두루마리가 풀렸어요. 앞사람들이 이어 쓴 글이에요. <span class="j-whose"></span> 위아래 화살표로 풀고 감아요. 끝에서 이어 쓸 수 있어요.</p>
       <div class="j-window"><div class="j-strip">
         <p class="j-first" aria-hidden="true">첫 글</p><ol class="j-thread" aria-label="${t.name} 두루마리에 이어진 글"></ol><div class="j-end"></div>
       </div></div>
@@ -283,7 +283,9 @@ export class Scrolls {
     app.classList.add('unrolled'); this.layer.classList.add('open'); j.box.classList.add('front'); this.rest(j.box, false); j.box.setAttribute('aria-modal', 'true');
     el(this.layer, '.scroll-names').inert = this.wayIn.inert = true;
     if (!j.end.firstElementChild) this.blank(j);
-    this.tell(''); this.word.textContent = '당기면 앞의 글이 나와요. 모두 가상의 예시예요';
+    // whoever has written here knows already how to pull it, and small phones have no room for both
+    const own = ownOf(i, this.around.store.lines).length > 0; el(j.box, '.j-whose').textContent = `${own ? '내 글 말고는 ' : ''}모두 가상의 예시예요.`;
+    this.tell(''); this.word.textContent = own ? '내 글 말고는 모두 가상의 예시예요' : '당기면 앞의 글이 나와요. 모두 가상의 예시예요';
     if (first) { this.around.opening(); this.near = this.nearSpeed = 0; this.swing.still(); }
     this.measure();
   }
