@@ -194,6 +194,7 @@ export class Scrolls {
     text.addEventListener('focus', () => this.typing(true)); text.addEventListener('blur', () => this.typing(false));
     j.end.querySelectorAll<HTMLElement>('[data-mind]').forEach(b => {
       b.classList.toggle('chosen', b.dataset.mind === j.draft.mind);
+      b.onmousedown = e => e.preventDefault();       // the words keep the focus: without it the paper would move away under the hand
       b.onclick = () => this.sign(j, b.dataset.mind as Mind);
     });
     this.fit(j);
@@ -446,6 +447,7 @@ export class Scrolls {
       j.name.style.cssText = `left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px`;
     });
     const names = el(this.layer, '.scroll-names');
+    names.classList.toggle('narrow', c.screen.scrolls[0].w * c.pxPerUnit < 66);
     if (names.hidden === whole) {
       const inside = names.contains(document.activeElement); names.hidden = !whole; if (inside) this.around.stage.focus();
       if (whole && !this.greeted && !this.around.calm()) { this.greeted = true; this.layer.classList.add('greet'); }

@@ -119,6 +119,13 @@ test('choosing the scroll at the desk leads to the same place, with the words al
   await button(page, '한 줄 남기기').click(); await expect(page.getByRole('textbox', { name: '한 줄 쓰기' })).toHaveValue('');
 });
 
+test('a seal can be pressed when there is only little room, as above a phone keyboard', async ({ page, isMobile }) => {
+  await whole(page); await touch(page, isMobile, '하늘');
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 440 });
+  await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await expect(field(page)).toBeInViewport();
+  await button(page, '제안 낙관 찍고 잇기').click(); await expect(lines(page).last()).toContainText(MINE);
+});
+
 test('works with the keyboard alone', async ({ page }) => {
   await whole(page);
   for (let i = 0; i < 24 && !(await hanging(page, '불').evaluate(b => b === document.activeElement)); i++) await page.keyboard.press('Tab');

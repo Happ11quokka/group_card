@@ -76,7 +76,9 @@
 .scroll-names button { position: absolute; border: 0; padding: 0; background: none; color: inherit; font: inherit; }
 .scroll-names button:focus-visible { outline: 4px solid var(--brick); outline-offset: 5px; }
 .scroll-names span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 3px; white-space: nowrap; font-size: clamp(11.5px, .95vw, 15px); }
+/* no room for more than the name; what it is about stands on the scroll */
 .scroll-names b { font-size: 1.24em; }
+.scroll-names.narrow span { font-size: 0; } .scroll-names.narrow b { font-size: 13px; }
 .stage.on-scroll { cursor: grab; }
 .scrolls:not(.open) .peek { --tilt: 1.6deg; }
 .scrolls:not(.open) .jokja { transition: --tilt .35s cubic-bezier(.3, 1.6, .5, 1); }
