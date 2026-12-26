@@ -24,7 +24,7 @@ await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true]].ma
   await page.mouse.move(width / 2, y); await page.mouse.down(); await page.mouse.move(width * 0.72, y * 0.55, { steps: 15 }); await shot('7b-dragging', 350);
   await page.mouse.up(); await shot('7c-moved-to-fit', 900);
   await tap('복주머니'); await shot('7d-other-panel', 2000);
-  await tap('압정 꽂기'); await shot('8-pin', 90); await shot('9-pinned', 2200);
+  await tap('압정 꽂기'); await shot('8-pin', 90); await shot('9-pinned', 2200); await tap('건너뛰기');
   await tap('닫기'); await shot('10-on-wall', 300);
   await tap('그림 보기'); await shot('11-picture', 2800); await tap('병풍 전체'); await shot('11b-whole', 2300);
   await tap('내 한 줄'); await shot('12-own-line', 1300);

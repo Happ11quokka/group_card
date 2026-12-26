@@ -20,9 +20,12 @@ async function write(page: Page, paper = '노랑', words = TEXT) {
   await button(page, paper).click();
   await text(page).fill(words);
 }
+/** Pins the paper and stays in front of it: any movement ends the scene that follows (reveal.spec.ts). */
 async function pin(page: Page) {
   await button(page, '압정 꽂기').click();
   await expect(page.getByText(/^붙였어요\./).first()).toBeVisible();
+  await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true });
+  await expect(button(page, '한 줄 남기기')).toBeVisible();
 }
 /** Centre of the first own line in panel units, from its place in the text layer. */
 async function spot(page: Page) {
@@ -67,7 +70,6 @@ test('one line goes up without a name or a login and is still there after a relo
   await expect(button(page, '제안 낙관. 바꾸기')).toBeVisible();
   await button(page, '벽으로 가져가기').click();
   await paperInHand(page); await pin(page);
-  await button(page, '닫기').click();
   await expect(mine(page)).toHaveAccessibleName(`제안: ${TEXT}`);
   const there = await spot(page), before = await rest(page), place = (await mine(page).boundingBox())!;
 
@@ -86,7 +88,7 @@ test('the paper on the desk looks like the paper on the wall', async ({ page }) 
   const desk = await rest(page), a = (await page.locator('#own-paper').boundingBox())!;
   await button(page, '벽으로 가져가기').click(); await paperInHand(page); await pin(page);
   // close enough that the wall shows papers in their own colour
-  await button(page, '닫기').click(); await button(page, '확대').click();
+  await button(page, '확대').click();
   const wall = await rest(page), b = (await mine(page).boundingBox())!;
   const inner = (r: Box) => ({ x: r.x + r.width * 0.12, y: r.y + r.height * 0.18, width: r.width * 0.76, height: r.height * 0.5 });
   expect(colorGap(shrink(desk, inner(a), 12, 8), shrink(wall, inner(b), 12, 8))).toBeLessThan(0.13);
@@ -130,7 +132,7 @@ test('the writer chooses the panel, and the line stays on it in every arrangemen
   await expect(choice.and(page.locator('[aria-pressed=true]'))).toHaveAccessibleName('까치와 호랑이');     // where one stood
   await button(page, '복주머니').click();
   await expect(live(page)).toContainText('복주머니 그림에도 빨간 종이가 필요해요'); await rest(page);
-  await pin(page); await button(page, '닫기').click();
+  await pin(page);
   const [spot] = await stored(page); expect(spot.panel).toBe('pouch');
   const pouch = page.getByRole('img', { name: /복주머니와/ });
   const place = async () => {
@@ -170,7 +172,7 @@ test('a paper can be dragged across the border to the next panel', async ({ page
 
 test('the pin goes in visibly', async ({ page }) => {
   await open(page); await write(page, '하양'); await button(page, '벽으로 가져가기').click(); await paperInHand(page);
-  const before = await rest(page); await pin(page); await button(page, '닫기').click();
+  const before = await rest(page); await pin(page);
   const after = await rest(page), b = (await mine(page).boundingBox())!;
   // brass at the top edge where there was only paper, and the papers around it have come to rest again
   const head = { x: b.x + b.width * 0.42, y: b.y + b.height * 0.02, width: b.width * 0.16, height: b.height * 0.13 };
@@ -179,7 +181,7 @@ test('the pin goes in visibly', async ({ page }) => {
 
 test('an own line can be taken off, put back and stays off', async ({ page }) => {
   await open(page); await write(page); await button(page, '벽으로 가져가기').click(); await paperInHand(page); await pin(page);
-  await button(page, '떼어 내기').click();
+  await button(page, '내 한 줄').click(); await button(page, '떼어 내기').click();
   await expect(mine(page)).toHaveCount(0);
   await button(page, '다시 붙이기').click();
   await expect(mine(page)).toHaveCount(1);
@@ -233,7 +235,9 @@ test('works from beginning to end with the keyboard alone and says what happens'
   await expect(live(page)).toContainText('이 자리에 잘 어울려요'); await rest(page);
   await to('압정 꽂기'); await page.keyboard.press('Enter');
   await expect(live(page)).toContainText('붙였어요'); await expect(live(page)).toContainText('바람: 기다림이 짧은 새해');
-  await page.keyboard.press('Escape');
+  // the first one ends the waiting, the second one closes the words under the picture
+  await page.keyboard.press('Escape'); await expect(live(page)).toContainText('한 조각이 됐어요');
+  await page.keyboard.press('Escape'); await expect(button(page, '한 줄 남기기')).toBeVisible();
   await expect(mine(page)).toHaveCount(1);
   // the line itself can be reached and removed with the keyboard as well
   await mine(page).focus(); await page.keyboard.press('Enter');
@@ -260,7 +264,8 @@ test('sends nothing anywhere while writing and pinning', async ({ page, baseURL 
 
 test('says so when the browser does not keep anything', async ({ page }) => {
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
-  await open(page); await write(page); await button(page, '벽으로 가져가기').click(); await paperInHand(page); await pin(page);
-  await expect(page.locator('#card-head')).toContainText('지금만 보여요');
+  await open(page); await write(page); await button(page, '벽으로 가져가기').click(); await paperInHand(page);
+  await button(page, '압정 꽂기').click(); await expect(page.locator('#reveal-words')).toContainText('지금만 보여요');
+  await button(page, '건너뛰기').click(); await expect(page.locator('#reveal-words')).toContainText('지금만 보여요');
   await expect(mine(page)).toHaveCount(1);
 });

@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test';
+import { colorGap, readPng, relief, shrink, similarity, type Box } from './pixels';
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const mine = (page: Page) => page.getByRole('list', { name: '내가 붙인 한 줄' }).getByRole('button');
+const live = (page: Page) => page.locator('#say');
+const status = (page: Page) => page.getByRole('status');
+const ring = (page: Page) => page.locator('.ring.drawn');
+const picture = (page: Page, alt = /까치.*호랑이/) => page.getByRole('img', { name: alt });
+const shot = async (page: Page) => readPng(await page.screenshot({ scale: 'css' }));
+
+/** Writes a line, optionally for another panel, and pins it. */
+async function pin(page: Page, panel?: string, open = true) {
+  if (open) await page.goto('/');
+  if (panel) await page.locator('#app[data-panels=ready]').waitFor();
+  await button(page, '한 줄 남기기').click(); await button(page, /^제안/).click();
+  await button(page, '노랑').click(); await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill('등본 한 장이면 다 되는 새해');
+  await expect(button(page, '제안 낙관. 바꾸기')).toBeVisible();
+  await button(page, '벽으로 가져가기').click(); await expect(live(page)).toContainText('자리예요');
+  if (panel) { await button(page, panel).click(); await expect(live(page)).toContainText(`${panel} 그림`); }
+  await button(page, '압정 꽂기').click(); await expect(live(page)).toContainText('붙였어요');
+}
+/** The ring lies around the visitor's own line. */
+async function ringed(page: Page) {
+  await expect(ring(page)).toBeVisible();
+  const r = (await page.locator('.ring').boundingBox())!, b = (await mine(page).last().boundingBox())!;
+  expect(Math.abs(r.x + r.width / 2 - b.x - b.width / 2)).toBeLessThan(3); expect(Math.abs(r.y + r.height / 2 - b.y - b.height / 2)).toBeLessThan(3);
+  expect(r.width).toBeGreaterThan(b.width);
+}
+
+test('the camera moves back to the picture, then the tiger moves as paper and comes to rest where it started', async ({ page }) => {
+  await pin(page);
+  const small = (await picture(page).boundingBox())!.width;
+  await expect(page.getByText('붙였어요.', { exact: true })).toBeVisible();
+  await expect(status(page)).toHaveText('까치와 호랑이 그림 한 폭이 보여요.', { timeout: 15_000 });
+  await ringed(page);
+  await expect(live(page)).toContainText('한 조각이 됐어요');
+  const b = (await picture(page).boundingBox())!; expect(b.width).toBeLessThan(small * 0.7); await ringed(page);
+  await page.waitForTimeout(1700);                                         // the own line has taken on the picture
+  const still = await shot(page);
+  await expect(live(page)).toContainText('눈을 깜빡이고');
+
+  // the eyes and the magpie move, and the paper is still paper there
+  const part = (x: number, y: number, w: number, h: number): Box => ({ x: b.x + b.width * x, y: b.y + b.height * y, width: b.width * w, height: b.height * h });
+  const eyes = part(0.18, 0.33, 0.38, 0.11), bird = part(0.42, 0.12, 0.56, 0.16), paws = part(0.05, 0.84, 0.7, 0.08);
+  const change = (a: typeof still, box: Box) => colorGap(shrink(a, box, 24, 16), shrink(still, box, 24, 16));
+  let most = 0, birdMost = 0, moved = still;
+  while (!await button(page, '닫기').isVisible()) {
+    const now = await shot(page); birdMost = Math.max(birdMost, change(now, bird)); expect(change(now, paws)).toBeLessThan(0.01);
+    if (change(now, eyes) > most) { most = change(now, eyes); moved = now; }
+  }
+  test.info().annotations.push({ type: 'movement', description: `eyes ${most.toFixed(3)}, magpie ${birdMost.toFixed(3)}` });
+  expect(most).toBeGreaterThan(0.05); expect(birdMost).toBeGreaterThan(0.03);
+  expect(relief(moved, eyes)).toBeGreaterThan(relief(still, eyes) * 0.55);
+  // between two passes: the same picture as before the first one
+  const after = await shot(page);
+  expect(change(after, eyes)).toBeLessThan(0.012); expect(change(after, bird)).toBeLessThan(0.012);
+  await ringed(page); await button(page, '닫기').click(); await expect(button(page, '한 줄 남기기')).toBeVisible();
+});
+
+test('any movement or skipping ends the scene at once and gives the wall back', async ({ page }) => {
+  await pin(page); await expect(status(page)).toHaveText('종이들이 그림으로 모이고 있어요.');
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.click(width / 2, height / 2);                            // stops, and does nothing else
+  await expect(button(page, '한 줄 남기기')).toBeVisible(); await expect(button(page, '건너뛰기')).toBeHidden();
+  const a = (await picture(page).boundingBox())!; await page.waitForTimeout(500); expect(await picture(page).boundingBox()).toEqual(a);
+  await expect(status(page)).toHaveText('종이들이 그림으로 모이고 있어요.'); await expect(button(page, '떼어 내기')).toBeHidden();
+  await page.mouse.move(width / 2, height / 2); await page.mouse.down(); await page.mouse.move(width / 2 + 60, height / 2, { steps: 4 }); await page.mouse.up();
+  await expect.poll(async () => (await picture(page).boundingBox())!.x).toBeGreaterThan(a.x + 30);
+
+  // the scene can be seen again, and skipping leads straight to the picture
+  await button(page, '내 한 줄').click(); await button(page, '그림에서 찾기').click(); await button(page, '건너뛰기').click();
+  await expect(status(page)).toHaveText('까치와 호랑이 그림 한 폭이 보여요.', { timeout: 400 });
+  await ringed(page); await button(page, '병풍 전체 보기').click(); await expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두/); await ringed(page);
+});
+
+test('with reduced motion only the result is there, on every panel', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const clips: string[] = []; page.on('request', r => { if (r.url().includes('/motion/')) clips.push(r.url()); });
+  const all: [string, RegExp][] = [['까치와 호랑이', /까치.*호랑이/], ['새해 해돋이', /봉우리/], ['붉은 양', /붉은 양/], ['복주머니', /복주머니/], ['방패연', /방패연/], ['매화와 달항아리', /달항아리/]];
+  for (const [i, [title, alt]] of all.entries()) {
+    await pin(page, i ? title : undefined, !i);
+    await expect(status(page)).toHaveText(`${title} 그림 한 폭이 보여요.`, { timeout: 500 });
+    await expect(live(page)).toContainText(`‘${title}’ 그림의 한 조각이 됐어요`); await expect(picture(page, alt)).toBeInViewport({ ratio: 1 });
+    await ringed(page); await button(page, '닫기').click();
+  }
+  expect(clips).toEqual([]);
+});
+
+test('without the clip the scene is complete with the still picture', async ({ page }) => {
+  await page.route('**/motion/*', r => r.abort());
+  await pin(page); await expect(button(page, '닫기')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('내 한 줄이 ‘까치와 호랑이’ 그림의 한 조각이 됐어요.', { exact: true })).toBeVisible(); await ringed(page);
+  const now = await shot(page), b = (await picture(page).boundingBox())!;
+  const png = await page.evaluate(async () => {
+    const i = new Image(); i.src = '/art/panel-tiger.webp'; await i.decode(); const c = document.createElement('canvas'); c.width = 72; c.height = 128;
+    const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, 72, 128); return c.toDataURL().split(',')[1];
+  });
+  expect(similarity(shrink(now, b, 72, 128), readPng(Buffer.from(png, 'base64')))).toBeGreaterThan(0.9);
+});
