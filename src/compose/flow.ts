@@ -1,7 +1,7 @@
 // Leads from "한 줄 남기기" to a pinned line: desk -> in the hand -> on the wall.
 import './compose.css';
 import { refuse } from '../gate';
-import { newDraft, tidy, type Draft, type Line } from '../line';
+import { lineFrom, newDraft, type Draft, type Line } from '../line';
 import { panelAt } from '../screen';
 import type { LineStore } from '../store';
 import type { OwnNote } from '../wall/ownNote';
@@ -20,15 +20,16 @@ export class WritingFlow {
   readonly mine: Mine;
   private desk: Desk; private carry: Carry; private draft: Draft = newDraft();
   private at = 0; private last?: Pinned; private listeners: ((e: Pinned) => void)[] = [];
+  private toScroll: (topic: number, draft: Draft) => void = () => {};
 
   constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore) {
     this.mine = new Mine(scene, store);
-    this.desk = new Desk(scene.app, { go: () => this.toWall(), close: () => this.end(), calm: scene.calm, say: scene.say });
+    this.desk = new Desk(scene.app, { go: () => this.toWall(), close: () => this.end(), scroll: i => this.leaveFor(i), calm: scene.calm, say: scene.say });
     this.carry = new Carry(scene, {
       back: () => { this.carry.stop(); this.write(); },
       allow: () => !this.stopped(),
       hit: spot => {
-        const line: Line = { ...this.draft, mind: this.draft.mind!, text: tidy(this.draft.text), id: `${this.at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, spot, at: this.at };
+        const line = lineFrom(this.draft, spot, this.at);
         this.last = { line, kept: this.store.add(line) };
       },
       done: note => this.pinned(note),
@@ -38,6 +39,14 @@ export class WritingFlow {
 
   /** Called once a line hangs on the wall and has come to rest. This is where the reveal scene starts. */
   onPinned(listener: (e: Pinned) => void) { this.listeners.push(listener); }
+
+  /** The visitor chose the scroll as a form: what is written so far goes on there. `topic` counts as in TOPICS. */
+  onScroll(listener: (topic: number, draft: Draft) => void) { this.toScroll = listener; }
+
+  private leaveFor(topic: number) {
+    const words = this.draft; this.draft = { ...newDraft(), paper: words.paper };
+    this.desk.close(); this.finish(); this.toScroll(topic, words);
+  }
 
   /** Lays the paper on the desk; whatever was written before is still on it. */
   write() {

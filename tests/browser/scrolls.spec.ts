@@ -1,0 +1,142 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const TOPICS = [['하늘', '온라인', /학/], ['땅', '창구 방문', /기와집/], ['물', '서류·절차', /거북이/], ['불', '안내·용어', /청사초롱/]] as const;
+const MINE = '저도 갈게요. 돗자리는 제가 챙길게요';
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const hanging = (page: Page, topic: string) => button(page, new RegExp(`^${topic} 족자`));
+const open = (page: Page) => page.getByRole('dialog', { name: /하늘|땅|물|불/ });
+const lines = (page: Page) => open(page).getByRole('list').getByRole('listitem');
+const field = (page: Page) => page.getByRole('textbox', { name: '이어 쓰기' });
+const live = (page: Page) => page.locator('#say');
+
+/** From the whole screen; less movement, unless the movement itself is looked at. */
+async function whole(page: Page, calm = true) {
+  if (calm) await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/'); await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
+  await expect(page.getByRole('status')).toHaveText(/^여섯 폭 병풍이 모두 보여요/);
+}
+const middle = async (page: Page, topic: string) => { const b = (await hanging(page, topic).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height * 0.8 }; };
+async function touch(page: Page, isMobile: boolean, topic: string) {
+  const { x, y } = await middle(page, topic); await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await expect(open(page)).toBeVisible();
+}
+/** Lower end of the paper that is out, and the last line that can be read above it. */
+const paper = (page: Page) => open(page).evaluate(box => {
+  const roll = box.querySelector('.j-roll')!.getBoundingClientRect(), end = roll.top;
+  const seen = [...box.querySelectorAll('.j-thread li')].map(li => { const r = li.querySelector('span')!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  return { end, whole: seen.filter(r => r.bottom <= end + 2).length, cut: seen.filter(r => r.top < end - 2 && r.bottom > end + 2).length };
+});
+
+test('four scrolls can be told apart by picture and words, and read to the end', async ({ page, isMobile }) => {
+  await whole(page);
+  for (const [name, about, picture] of TOPICS) {
+    await expect(hanging(page, name)).toHaveAccessibleName(new RegExp(about));
+    await touch(page, isMobile, name);
+    await expect(open(page)).toHaveAccessibleName(new RegExp(`${name}\\s*${about}`));
+    await expect(open(page).getByRole('img', { name: picture })).toBeVisible();
+    expect(await lines(page).count()).toBeGreaterThanOrEqual(8);
+    await page.keyboard.press('End');
+    await expect(field(page)).toBeInViewport();
+    await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0);
+  }
+});
+
+test('the paper follows the pulling hand and comes to rest between two lines', async ({ page, isMobile }) => {
+  await whole(page, false);
+  const place = () => button(page, /^새해 해돋이/).boundingBox();
+  await expect.poll(async () => { const a = await place(); await page.waitForTimeout(150); return JSON.stringify(a) === JSON.stringify(await place()); }).toBe(true);
+  const wall = await place(), from = await middle(page, '땅'), cdp = isMobile ? await page.context().newCDPSession(page) : undefined;
+  const finger = (type: string, y?: number) => cdp!.send('Input.dispatchTouchEvent', { type: type as 'touchMove', touchPoints: y === undefined ? [] : [{ x: from.x, y }] });
+  const to = (y: number) => cdp ? finger('touchMove', y) : page.mouse.move(from.x, y);
+  if (cdp) await finger('touchStart', from.y); else { await page.mouse.move(from.x, from.y); await page.mouse.down(); }
+
+  // the farther down the hand goes, the farther the roll; it stays under the hand
+  const down = Math.min(200, page.viewportSize()!.height - 40 - from.y), ends: number[] = [];
+  for (const part of [0.4, 0.7, 1]) {
+    for (let i = 1; i <= 4; i++) await to(from.y + down * (part - 0.075 * (4 - i)));
+    await page.waitForTimeout(80); ends.push((await paper(page)).end);
+  }
+  expect(ends[1]).toBeGreaterThan(ends[0] + 10); expect(ends[2]).toBeGreaterThan(ends[1] + 5);
+  expect(Math.abs(ends[2] - (from.y + down))).toBeLessThan(75);
+  if (cdp) await finger('touchEnd'); else await page.mouse.up();
+
+  // let go, it goes on by itself and then stops
+  await expect(button(page, '말아 두기')).toBeVisible();
+  await expect.poll(async () => { const a = await paper(page); await page.waitForTimeout(200); return Math.abs((await paper(page)).end - a.end); }).toBeLessThan(0.5);
+  const still = await paper(page);
+  expect(still.whole).toBeGreaterThanOrEqual(1); expect(still.cut).toBe(0);
+  // the wall behind has not moved
+  await page.keyboard.press('Escape'); await expect(open(page)).toHaveCount(0);
+  expect(await place()).toEqual(wall);
+  await expect(hanging(page, '땅')).toBeFocused();
+});
+
+test('a line goes on where the others stopped, stays after a reload and can be taken back', async ({ page, isMobile }) => {
+  await whole(page); await touch(page, isMobile, '땅');
+  const before = await lines(page).count();
+  await button(page, '이어 쓰기').click();
+  await expect(field(page)).toBeFocused(); await expect(field(page)).toBeInViewport();
+  // the gate: nothing written, too much written
+  await button(page, '바람 낙관 찍고 잇기').click();
+  await expect(open(page).getByRole('alert')).toHaveText(/한 줄을 적어 주세요/);
+  await field(page).fill('가'.repeat(63)); await button(page, '바람 낙관 찍고 잇기').click();
+  await expect(open(page).getByRole('alert')).toHaveText(/3자만 줄여 주세요/);
+  expect(await field(page).evaluate((t: HTMLTextAreaElement) => [t.selectionStart, t.selectionEnd])).toEqual([60, 63]);
+  await expect(lines(page)).toHaveCount(before);
+
+  await field(page).fill(MINE); await expect(open(page).getByText('40자 남았어요')).toBeVisible();
+  await button(page, '바람 낙관 찍고 잇기').click();
+  await expect(live(page)).toHaveText(/^이었어요/); await expect(lines(page)).toHaveCount(before + 1);
+  await expect(lines(page).last()).toContainText(MINE); await expect(lines(page).last()).toBeInViewport();
+  await expect(lines(page).last().getByRole('img', { name: '바람' })).toBeVisible();
+
+  // a scroll line is no paper on the wall
+  await whole(page); await expect(page.getByRole('list', { name: '내가 붙인 한 줄' }).getByRole('button')).toHaveCount(0);
+  await touch(page, isMobile, '땅');
+  await expect(lines(page)).toHaveCount(before + 1); await expect(lines(page).last()).toContainText(MINE);
+  await page.keyboard.press('End');
+  await button(page, `내 글 지우기: ${MINE}`).click(); await expect(lines(page)).toHaveCount(before);
+  await button(page, '되돌리기').click(); await expect(lines(page).last()).toContainText(MINE);
+  await button(page, `내 글 지우기: ${MINE}`).click(); await page.reload();
+  await expect(page.locator('#app')).not.toHaveAttribute('aria-busy');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saehae-hanjul:lines')!).lines)).toEqual([]);
+});
+
+test('choosing the scroll at the desk leads to the same place, with the words already written', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await button(page, '한 줄 남기기').click(); await button(page, /^제안/).click();
+  await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill(MINE);
+  await button(page, '모양').click(); await button(page, /^두루마리/).click(); await button(page, /^물/).click();
+  await expect(open(page)).toHaveAccessibleName(/물/); await expect(field(page)).toHaveValue(MINE); await expect(field(page)).toBeInViewport();
+  await button(page, '제안 낙관 찍고 잇기').click(); await expect(lines(page).last()).toContainText(MINE);
+  // the desk is empty again and a note as before
+  await button(page, '말아 두기').click(); await expect(button(page, '한 줄 남기기')).toBeFocused();
+  await button(page, '한 줄 남기기').click(); await expect(page.getByRole('textbox', { name: '한 줄 쓰기' })).toHaveValue('');
+});
+
+test('works with the keyboard alone', async ({ page }) => {
+  await whole(page);
+  for (let i = 0; i < 24 && !(await hanging(page, '불').evaluate(b => b === document.activeElement)); i++) await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(open(page)).toBeFocused(); await expect(live(page)).toHaveText('불 족자가 풀렸어요.');
+  const short = (await paper(page)).whole; await page.keyboard.press('PageDown');
+  await expect.poll(async () => (await paper(page)).whole).toBeGreaterThan(short);
+  // on to the blank end; what is outside the scroll cannot be reached
+  await page.keyboard.press('Tab'); await expect(field(page)).toBeFocused(); await expect(field(page)).toBeInViewport();
+  await page.keyboard.type(MINE); await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab'); await expect(button(page, '제안 낙관 찍고 잇기')).toBeFocused(); await page.keyboard.press('Enter');
+  await expect(lines(page).last()).toContainText(MINE); await expect(button(page, '말아 두기')).toBeFocused();
+  await page.keyboard.press('Enter'); await expect(hanging(page, '불')).toBeFocused();
+});
+
+test('two fingers on a scroll still zoom the wall', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'needs fingers');
+  await whole(page);
+  const p = await middle(page, '하늘'), cdp = await page.context().newCDPSession(page), send = (type: 'touchStart' | 'touchMove' | 'touchEnd', d?: number, one = false) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: d === undefined ? [] : [{ x: p.x, y: p.y, id: 1 }, ...(one ? [] : [{ x: p.x + d, y: p.y - d, id: 2 }])] });
+  await send('touchStart', 0, true); await send('touchStart', 50);
+  for (let i = 1; i <= 10; i++) await send('touchMove', 50 + i * 20);
+  await send('touchEnd');
+  await expect(page.getByRole('status')).not.toHaveText(/^여섯 폭 병풍이 모두/); await expect(open(page)).toHaveCount(0);
+});

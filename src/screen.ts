@@ -97,3 +97,15 @@ export function panelAt(a: Arrangement, at: Point, view: View, fold: number, wid
   });
   return i < 0 ? undefined : i;
 }
+
+/**
+ * Where the free place of a scroll appears on the screen, in CSS pixels. The scrolls hang beside the folding screen (or
+ * under it) and keep that distance to its edge while it unfolds and gets wider.
+ */
+export function scrollPlace(a: Arrangement, i: number, view: View, fold: number, width: number, height: number): Area {
+  const s = a.scrolls[i], k = height / view.h, middle = a.wall.w / 2, x = s.x + s.w / 2;
+  const wider = squeezed(a, 0, 1) - squeezed(a, 0, fold);          // how much further out its edge is than when folded
+  const beside = s.x + s.w < 0.5 + squeezed(a, 0, 1) || s.x > squeezed(a, a.wall.w, 1) - 0.5;
+  const at = beside ? x + Math.sign(x - middle) * wider : middle + (x - middle) * (1 + wider * 2 / a.wall.w);
+  return { x: width / 2 + (at - s.w / 2 - squeezed(a, view.x, fold)) * k, y: height / 2 - (s.y + s.h - view.y) * k, w: s.w * k, h: s.h * k };
+}

@@ -95,3 +95,42 @@ im = Image.open(raw / 'seal-mat-a.png').convert('RGB'); w, h = im.size
 a = np.array(im).astype(np.float32); k = np.clip((a[..., :1] - a[..., 2:] - 60) / 50, 0, 1) * .62       # quieter persimmon, labels lie on it
 im = Image.fromarray(np.uint8(a * (1 - k) + np.array([226, 206, 184]) * k))
 im.crop((w // 10, h // 10, w // 10 + int(h * .88 * 4 / 3), h // 10 + int(h * .88))).resize((1200, 900), Image.LANCZOS).save(art / 'mat.webp', quality=78, method=6)
+
+# ---- hanging scrolls: top fitting, lower roll, silk and the four topic pictures
+def trim(name):
+    """cut out, without the stray label: nothing in these pictures reaches into the corner"""
+    a = np.array(Image.open(raw / f'{name}.png').convert('RGBA')); a[:a.shape[0] // 6, :a.shape[1] // 14, 3] = 0
+    ys, xs = np.where(a[..., 3] > 60); return Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+
+# The cord came out steeper than on real Korean scrolls: only the part between nail and rings is pressed flat.
+im = trim('t12-head-a'); W, H = im.size
+al = np.array(im)[..., 3] > 60; wide = np.array([np.ptp(np.flatnonzero(r)) if r.any() else 0 for r in al])
+nail = next(y for y in range(H) if al[y].sum() < 0.6 * al[:H // 12].sum(1).max() and y > H * .04)       # below the ball of the nail
+ring = int(H * .80)
+cord = im.crop((0, nail, W, ring)).resize((W, round((ring - nail) * .46)), Image.LANCZOS)
+flat = Image.new('RGBA', (W, nail + cord.height + H - ring), (0, 0, 0, 0))
+flat.paste(cord, (0, nail)); flat.paste(im.crop((0, ring, W, H)), (0, nail + cord.height)); flat.alpha_composite(im.crop((0, 0, W, nail)))
+bleed(flat.resize((1000, round(flat.height * 1000 / W)), Image.LANCZOS), 4).save(art / 'scroll-head.webp', quality=88, method=6, exact=True)
+
+# Only the wooden knob of the lower roll: the rolled paper between two of them gets thinner while it is pulled, see src/scrolls.
+im = trim('t12-roll-b'); W, H = im.size; a = np.array(im)[..., 3] > 128; high = a.sum(0); body = np.flatnonzero(high > high.max() * .9)
+k = body[0]; knob = im.crop((0, 0, int(k * .86), H)); knob = knob.crop(knob.getbbox()); knob = knob.resize((round(knob.width * 160 / knob.height), 160), Image.LANCZOS)      # wood only
+bleed(knob, 4).save(art / 'scroll-knob.webp', quality=88, method=6, exact=True)
+
+for name, src, box in (('blue', 't12-silk-blue', 560), ('white', 't12-silk-white', 560)):
+    im = Image.open(raw / f'{src}.png').convert('RGB'); w, h = im.size; im = im.crop((w // 10, h // 10, w - w // 10, h - h // 10)).resize((box, box), Image.LANCZOS)
+    if name == 'white': im = Image.fromarray(np.uint8(np.clip(np.array(im) * np.array([1.07, 1.02, .93]), 0, 255)))        # ivory, not grey
+    im.save(art / f'scroll-silk-{name}.webp', quality=74, method=6)
+# Paper of a scroll: folded over at the middle, so that it repeats downwards without a seam, also while the roll turns.
+im = Image.open(raw / 'tex-wall.png').convert('RGB'); w, h = im.size; im = im.crop((w // 10, h // 10, w - w // 10, h - h // 4)).resize((640, 512), Image.LANCZOS)
+a = np.array(im).astype(np.float32); low = np.array(im.filter(ImageFilter.GaussianBlur(60))).astype(np.float32)
+im = Image.fromarray(np.uint8(np.clip((a - low) * 1.25 + np.array([242, 233, 214]), 0, 255)))                # even light, colour of undyed hanji
+paper = Image.new('RGB', (640, 1024)); paper.paste(im, (0, 0)); paper.paste(im.transpose(Image.FLIP_TOP_BOTTOM), (0, 512))
+paper.save(art / 'scroll-paper.webp', quality=66, method=6)
+T = (640, 500); topics = Image.new('RGB', (T[0] * 2, T[1] * 2))      # order is used by src/data/scrolls.ts
+for i, name in enumerate(['sky-a', 'earth-b', 'water-b', 'fire-b']):
+    im = Image.open(raw / f't12-{name}.png').convert('RGB'); w, h = im.size; th = round(w * T[1] / T[0])
+    a = np.array(im); a[:h // 14, :w // 16] = a[h // 14:h // 14 * 2, :w // 16]                            # label in the corner: plain ground instead
+    im = Image.fromarray(a); th = min(h, th); tw = th * T[0] // T[1]
+    topics.paste(im.crop(((w - tw) // 2, h - th, (w - tw) // 2 + tw, h)).resize(T, Image.LANCZOS), (i % 2 * T[0], i // 2 * T[1]))
+topics.save(art / 'scroll-topics.webp', quality=84, method=6)

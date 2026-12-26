@@ -77,7 +77,7 @@ export class TextLayer {
       this.parts.panels.hidden = !whole; if (inside) this.parts.box.parentElement!.focus();
     }
 
-    const { title } = this.infos[panel], stage = whole ? '여섯 폭 병풍이 모두 보여요. 한 폭을 고르면 가까이 볼 수 있어요.'
+    const { title } = this.infos[panel], stage = whole ? '여섯 폭 병풍이 모두 보여요. 한 폭을 고르면 가까이 볼 수 있어요. 족자 네 개는 당겨서 읽어요.'
       : wide > 0.12 ? '병풍이 펼쳐지고 있어요.' : far >= 0.9 ? `${title} 그림 한 폭이 보여요.`
       : far >= 0.3 ? '종이들이 그림으로 모이고 있어요.' : '한 줄을 읽을 수 있는 거리예요.';
     if (stage !== this.stage) { this.stage = stage; this.parts.status.textContent = stage; }

@@ -84,7 +84,7 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 @media (max-width: 839.9px) {
   .walk { bottom: calc(var(--foot) + 58px); }
-  .hint { bottom: calc(var(--foot) + 70px); font-size: 14.5px; }
+  .hint { bottom: calc(var(--foot) + 60px); font-size: 14px; line-height: 1.3; }
 }
 @media (max-width: 839.9px) {
   /* the bottom belongs to the thumb and the panel names, so the note about the examples is the last line of the title */

@@ -1,6 +1,7 @@
 // The desk: a sheet of paper on a patchwork cloth, three seals and five colours. The visitor writes
 // straight onto the paper; what lies here is what will hang on the wall.
 import { formOf, letters, MINDS, paperOf, PAPERS, tidy, type Draft, type Mind, type PaperKey } from '../line';
+import { TOPICS } from '../data/scrolls';
 import type { Refusal } from '../gate';
 import { AREA, fitText, HAND, PEN, SEAL } from '../wall/face';
 import { el } from './scene';
@@ -12,12 +13,20 @@ const HTML = `
       <div class="tabs">
         <button type="button" data-tray="mind"><i>1</i> 마음</button>
         <button type="button" data-tray="paper"><i>2</i> 종이</button>
+        <button type="button" data-tray="form">모양</button>
       </div>
       <div class="drawer" data-drawer="mind" role="group" aria-label="마음 고르기. 고르면 종이에 낙관이 찍혀요.">
         ${MINDS.map((m, i) => `<button type="button" class="stone" data-mind="${m.key}" aria-pressed="false"><span class="stone-picture" style="--cell:${i}"></span><b>${m.key}</b><small>${m.hint}</small></button>`).join('')}
       </div>
       <div class="drawer" data-drawer="paper" role="group" aria-label="종이색 고르기">
         ${PAPERS.map(p => `<button type="button" class="pad" data-paper="${p.key}" aria-pressed="false" style="--paper:${css(p.color)}"><span class="pile"><i class="skin"></i><i class="skin"></i><i class="skin"></i></span><b>${p.name}</b></button>`).join('')}
+      </div>
+      <div class="drawer" data-drawer="form" role="group" aria-label="모양 고르기">
+        <button type="button" class="form" data-form="memo" aria-pressed="true"><span class="form-memo"><i class="skin"></i></span><b>메모지</b><small>그림 벽에 붙여요</small></button>
+        <button type="button" class="form" data-form="scroll" aria-pressed="false"><span class="form-scroll"></span><b>두루마리</b><small>족자에 이어 써요</small></button>
+      </div>
+      <div class="drawer" data-drawer="scroll" role="group" aria-label="이어 쓸 족자 고르기">
+        ${TOPICS.map((t, i) => `<button type="button" class="topic" data-topic="${i}"><span class="topic-picture" style="--col:${i % 2};--row:${Math.floor(i / 2)}"></span><b>${t.name}</b><small>${t.about}</small></button>`).join('')}
       </div>
     </div>
     <div class="own-paper" id="own-paper">
@@ -35,7 +44,9 @@ const HTML = `
 
 function css(c: number[]) { return `rgb(${c.map(v => Math.round(v * 255)).join(' ')})`; }
 
-interface Hooks { go(): void; close(): void; calm(): boolean; say(text: string): void }
+interface Hooks { go(): void; close(): void; /** on to the end of one of the hanging scrolls */ scroll(topic: number): void; calm(): boolean; say(text: string): void }
+
+type Tray = 'mind' | 'paper' | 'form' | 'scroll';
 
 export class Desk {
   readonly box = document.createElement('section');
@@ -53,9 +64,14 @@ export class Desk {
     this.paper.style.setProperty('--seal-size', `${SEAL.size * 100}%`); this.paper.style.setProperty('--seal-turn', `${SEAL.turn}rad`);
     this.text.style.fontFamily = HAND.font.replace(/^.*#px /, '');
 
-    this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.onclick = () => this.pull(b.dataset.tray as 'mind'));
+    this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.onclick = () => this.pull(b.dataset.tray as Tray));
     this.box.querySelectorAll<HTMLElement>('[data-mind]').forEach(b => b.onclick = e => this.stamp(b.dataset.mind as Mind, b, e.detail === 0));
     this.box.querySelectorAll<HTMLElement>('[data-paper]').forEach(b => b.onclick = () => this.take(b.dataset.paper as PaperKey, b));
+    this.box.querySelectorAll<HTMLElement>('[data-form]').forEach(b => b.onclick = () => {
+      const scroll = b.dataset.form === 'scroll'; this.pull(scroll ? 'scroll' : 'paper');
+      el(this.box, scroll ? '[data-topic]' : `[data-paper='${this.draft.paper}']`).focus({ preventScroll: true });
+    });
+    this.box.querySelectorAll<HTMLElement>('[data-topic]').forEach(b => b.onclick = () => hooks.scroll(Number(b.dataset.topic)));
     this.seal.onclick = () => { this.pull('mind'); el(this.box, `[data-mind='${this.draft.mind ?? MINDS[0].key}']`).focus(); };
     el(this.box, '#desk-go').onclick = () => hooks.go();
     el(this.box, '#desk-close').onclick = () => hooks.close();
@@ -98,8 +114,8 @@ export class Desk {
 
   private warn(text: string) { this.notice.textContent = text; }
 
-  private pull(tray: 'mind' | 'paper') {
-    this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.tray === tray)));
+  private pull(tray: Tray) {
+    this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.tray === tray || (tray === 'scroll' && b.dataset.tray === 'form'))));
     this.box.querySelectorAll<HTMLElement>('[data-drawer]').forEach(d => d.classList.toggle('open', d.dataset.drawer === tray));
   }
 

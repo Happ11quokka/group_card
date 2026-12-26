@@ -5,6 +5,7 @@ import { FIRST, PANELS } from './data/panels';
 import { SAMPLES, WORDS } from './data/samples';
 import { layoutPanel, paintingFromPixels, type Painting } from './layout';
 import { arrange, panelAt } from './screen';
+import { Scrolls } from './scrolls/scrolls';
 import { browserShelf, LineStore } from './store';
 import { TextLayer, type Hung } from './textLayer';
 import { loadFaceArt } from './wall/face';
@@ -89,7 +90,7 @@ async function start() {
     if (!flying) heading = undefined;
     if (wide < 0.4 && heading === undefined) at = camera.panel;        // from further away the last panel stays the current one
     if (far < 0.3 && !moving) { const o = camera.screen.panels[at]; reading[at] = { x: view.x - o.x, y: view.y - o.y }; }
-    wall.render(camera); texts.update(camera, at); flow.mine.update(camera);
+    wall.render(camera); texts.update(camera, at); flow.mine.update(camera); scrolls.update();
     toggle.textContent = far > 0.6 ? '글 읽기' : '그림 보기';
     zoomIn.disabled = view.h <= camera.closestHeight * 1.001; zoomOut.disabled = view.h >= camera.fitHeight * 0.999;
     $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; stage.classList.toggle('whole', whole);
@@ -112,6 +113,7 @@ async function start() {
     fly(close ? { x: o.x + p.x, y: o.y + p.y, h: camera.nearHeight } : camera.panelView(i), 900 + Math.min(walk, 3) * 200 + (camera.wide > 0.4 ? 500 : 0));
   }
 
+  const store = new LineStore(browserShelf()), say = (text: string) => { $('say').textContent = text; };
   const flow = new WritingFlow({
     stage, app: $('app'), camera, wall, art: faceArt, panels: PANELS, calm: () => calm.matches, changed,
     here: () => at, painting: i => up[i]?.painting,
@@ -120,12 +122,15 @@ async function start() {
       const s = up[i]!.sheets[w.sheet], d = Math.hypot(s.x - x, s.y - y);
       return d < best.d ? { d, text: SAMPLES[w.line].text } : best;
     }, { d: Infinity }).text,
-    say: text => { $('say').textContent = text; },
-  }, $('write'), new LineStore(browserShelf()));
+    say,
+  }, $('write'), store);
   flow.onPinned(({ line, kept }) => flow.mine.show(line, undefined, kept ? '붙였어요. 이 한 줄은 이 브라우저에만 저장돼요.' : '붙였어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.'));
 
+  const scrolls = new Scrolls({ stage, app: $('app'), camera, store, calm: () => calm.matches, changed, say });
+  flow.onScroll((topic, draft) => scrolls.show(topic, { draft, from: $('write') }));
+
   attachGestures(stage, camera, () => { heading = undefined; changed(); }, () => calm.matches, p => {
-    if (flow.tapped(p)) return;
+    if (scrolls.tapped(p) || flow.tapped(p)) return;
     // from afar any panel, in front of one panel its neighbours
     const i = camera.far > 0.9 ? panelAt(camera.screen, p, camera.view, camera.fold, camera.width, camera.height) : undefined;
     if (i !== undefined && (i !== at || camera.wide > 0.4)) goTo(i);
