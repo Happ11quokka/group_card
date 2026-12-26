@@ -75,7 +75,7 @@ test('the first look is light, comes from here alone, and brings no code for mod
   const triangles = Number((await page.locator('#scene').getAttribute('data-drawn'))!.split(' ')[1]); if (isMobile) expect(triangles).toBeLessThan(25_000); else expect(triangles).toBeGreaterThan(25_000);
 });
 
-for (const [when, state] of [['on the first day', undefined], ['with many lanterns and full screens', { open: true, until: 9e15, lines: 2100, metoo: 12345, screens: 3, perScreen: 738 }]] as const) test(`nothing covers anything else on any size of window, ${when}`, async ({ page, isMobile }) => {
+for (const [when, state] of [['on the first day', undefined], ['with many lanterns and full screens', { open: true, until: 9e15, lines: 2100, metoo: 12345, filling: 3, screens: [1, 2, 3], full: [1, 2], perScreen: 738 }]] as const) test(`nothing covers anything else on any size of window, ${when}`, async ({ page, isMobile }) => {
   test.skip(isMobile, 'goes through all sizes by itself'); await page.emulateMedia({ reducedMotion: 'reduce' }); if (state) await page.route('**/api/state', r => r.fulfill({ json: state })); await open(page); await expect(page.locator('#deed > *')).toHaveCount(state ? 2 : 1);
   for (const [width, height, letters] of [[280, 640, 1], [320, 568, 1], [360, 640, 1], [390, 844, 1], [667, 375, 1], [844, 390, 1], [820, 1180, 1], [1440, 900, 1], [2560, 1080, 1], [280, 640, 2], [390, 844, 2], [1440, 900, 2]]) {
     await page.setViewportSize({ width, height }); await page.evaluate(n => { document.documentElement.style.fontSize = `${n * 100}%`; }, letters);

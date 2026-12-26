@@ -169,18 +169,18 @@ async function start() {
   /** What came from the server goes up. */
   async function receive(answer: unknown) {
     if (answer instanceof Error || !answer) { if (!(answer instanceof Refused)) console.error(answer); tell(answer instanceof Refused ? answer.message : '글을 불러오지 못했어요.', true); return; }
-    const { screen, screens, lines: all, closed, found } = answer as Gathered, { id } = wanted(), text = all.map(l => l.text).join('');
+    const { screen, standing, lines: all, closed, found } = answer as Gathered, { id } = wanted(), text = all.map(l => l.text).join('');
     if (text) await fonts(text);
     shown = screen; lines.show(all); ready = true; counted(); writing.learn(closed, found);
-    const link = (n: number, words: string) => Object.assign(document.createElement('a'), { href: wayTo(n), textContent: words });
-    $('screens').hidden = screens < 2; $('screens').replaceChildren(...screen > 1 ? [link(screen - 1, '지난 병풍')] : [], Object.assign(document.createElement('span'), { textContent: `${screen}번째 병풍` }), ...screen < screens ? [link(screen + 1, '다음 병풍')] : []);
+    const last = standing.filter(n => n < screen).at(-1), later = standing.find(n => n > screen), link = (n: number, words: string) => Object.assign(document.createElement('a'), { href: wayTo(n), textContent: words });
+    $('screens').hidden = !last && !later && screen === 1; $('screens').replaceChildren(...last ? [link(last, '지난 병풍')] : [], Object.assign(document.createElement('span'), { textContent: `${screen}번째 병풍` }), ...later ? [link(later, '다음 병풍')] : []);
     const goal = camera.flying && camera.goal; fit(); if (goal) fly(goal, 700);                    // somebody is already on the way to a picture
     $('app').dataset.lines = 'ready'; if (id) void visit(id);
   }
   /** A line that was just taken hangs among the others: on this screen, or on the one where the server has found a place. */
   async function join(line: OwnLine) {
     await first; const up = { ...line, mine: true, waiting: line.status === 'waiting' };
-    if (shown !== line.screen) { const there = await gather({ screen: line.screen }).catch(() => undefined); if (there) await receive(there); }
+    if (shown !== line.screen) { const there = await gather({ id: line.id }).catch(() => undefined); if (there) await receive(there); }
     if (shown !== line.screen) return;
     await fonts(line.text, 3000);
     // whoever hung there before is gone, or the server would not have given the place away

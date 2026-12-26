@@ -3,7 +3,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
-import type { Pile } from '../src/shared/api';
+import type { Alike, Pile } from '../src/shared/api';
 import { endOf, KEPT_UNTIL, spoken } from '../src/shared/season';
 import type { Config } from './config';
 import { type Counts, later, placeOf } from './counts';
@@ -40,6 +40,11 @@ export function admin({ config, counts, lines, writing }: { config: Config; coun
   app.post('/lines/:id', async c => {
     const id = c.req.param('id'), to = (await jsonOf(c))?.status; if (to !== 'shown' && to !== 'hidden') return refuse(c, { error: 'invalid', message: '승인하거나 숨길 수만 있어요.' });
     const line = isId(id) ? await lines.decide(id, to) : undefined; return line ? c.json(line) : refuse(c, { error: 'missing', message: '이 글은 이미 지워졌어요.' });
+  });
+
+  app.post('/lines/:id/alike', async c => {
+    const id = c.req.param('id'), hidden = isId(id) ? await lines.hideAlike(id) : undefined;
+    return hidden === undefined ? refuse(c, { error: 'missing', message: '이 글은 이미 지워졌어요.' }) : c.json<Alike>({ hidden });
   });
 
   app.get('/writing', async c => c.json(await writing.now()));

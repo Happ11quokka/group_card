@@ -1,5 +1,5 @@
 // What the pages and the server say to each other. Both sides import this file; it holds types and fixed words only.
-// The table at the end says which of it is there already. What is not may still change with the ticket that builds it.
+// The table at the end names every address.
 import type { Mind, PaperKey, Sticker } from '../line';
 
 /** waiting: only its writer sees it. shown: everybody does. hidden: reported or refused, only its writer is told. */
@@ -10,6 +10,8 @@ export interface PublicLine {
   id: string; text: string; mind?: Mind; paper: PaperKey; form: PublicForm; stickers: Sticker[];
   /** the line this one goes on from, if that one is still shown */
   replyTo?: string;
+  /** what that line says */
+  replyText?: string;
   /** which folding screen, from 1, and which place on it: an index into src/data/slots.json. Every line has both, unless it is hidden */
   screen?: number; slot?: number;
   /** how many devices said "나도요" */
@@ -37,8 +39,13 @@ export interface Taking {
 export interface State extends Taking {
   /** how many lines everybody can read, and how many 나도요 those have together */
   lines: number; metoo: number;
-  /** how many folding screens there are, the last one still filling, and how many places each has */
-  screens: number; perScreen: number;
+  /**
+   * Folding screens, counted from 1, by what everybody can read and never by lines that wait. `filling`: the first one that is not full, which
+   * is the one to show without being asked for another. `screens`: those with at least one line. `full`: those with a line on every place.
+   */
+  filling: number; screens: number[]; full: number[];
+  /** how many places each has */
+  perScreen: number;
 }
 /** what everybody can read on one folding screen, in the order of the places */
 export interface ScreenLines { screen: number; lines: PublicLine[] }
@@ -81,16 +88,17 @@ export type Problem = 'text' | 'closed' | 'too-many' | 'missing' | 'not-allowed'
 export interface Failure { error: Problem; message: string; marks?: { from: number; to: number }[]; /** with `too-many`: seconds until there is room again */ wait?: number }
 
 /** `reports`: newest first, kept after the decision. `reported`: hidden by one of them, and the admin has not decided yet */
-export interface AdminLine extends OwnLine { reported: boolean; reports: { reason: Reason; at: number }[] }
+export interface AdminLine extends OwnLine { reported: boolean; /** how many lines of the same device wait, this one too if it does */ alike: number; reports: { reason: Reason; at: number }[] }
 /** what the admin looks through: the lines of one state, or those that a report has hidden and that are not decided yet */
 export type Pile = Status | 'reported';
 /** newest first, as in `Page`; `waiting` and `reported`: how many of these are not looked at yet, whichever list this is */
 export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number; reported: number }
+/** how many waiting lines of one device were hidden */
+export interface Alike { hidden: number }
 /** `paused`: the switch, also when lines are not taken for another reason. `why`: what is missing before they can be, in plain Korean */
 export interface AdminState extends Taking { paused: boolean; why?: string }
 
 /*
-  There:
   GET    /api/health                                        { ok: true }, or 500 without the database
   GET    /api/state                                         State
   POST   /api/lines                NewLine  X-Device        201 OwnLine, 200 when the key was there already
@@ -106,6 +114,7 @@ export interface AdminState extends Taking { paused: boolean; why?: string }
   POST   /api/admin/logout                                  204
   GET    /api/admin/lines?status&before                     AdminPage of a Pile, the waiting ones without `status`
   POST   /api/admin/lines/:id      { status: 'shown' | 'hidden' }   AdminLine
+  POST   /api/admin/lines/:id/alike                         Alike: hides all waiting lines of the device this line came from
   GET    /api/admin/writing                                 AdminState
   POST   /api/admin/writing        { on?: boolean, lastDay?: '2027-02-07' }   AdminState, at once; `closed` while `why` stands in the way
   Below /api/admin `not-allowed` means: sign in (again), and `closed`: this server has no password for the admin.

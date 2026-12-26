@@ -38,7 +38,7 @@ export function api({ db, config, counts }: Parts) {
   app.get('/health', async c => { await db.query('select 1'); return c.json({ ok: true }); });
 
   app.get('/state', async c => {
-    const { paused, why, ...now } = await writing.now(); return c.json<State>({ ...now, lines: await lines.shown(), metoo: await lines.metoos(), screens: await lines.screens(), perScreen: PER_SCREEN });
+    const { paused, why, ...now } = await writing.now(); return c.json<State>({ ...now, lines: await lines.shown(), metoo: await lines.metoos(), ...await lines.screens(), perScreen: PER_SCREEN });
   });
 
   app.get('/lines', async c => {
@@ -91,7 +91,7 @@ export function api({ db, config, counts }: Parts) {
 
   // a full one has many hundred lines
   app.get('/screens/:screen', compress(), async c => {
-    const screen = Number(c.req.param('screen')); if (!Number.isInteger(screen) || screen < 1 || screen > await lines.screens()) return refuse(c, { error: 'missing', message: '그런 병풍은 아직 없어요.' });
+    const screen = Number(c.req.param('screen')); if (!Number.isInteger(screen) || screen < 1 || screen > await lines.opened()) return refuse(c, { error: 'missing', message: '그런 병풍은 아직 없어요.' });
     return c.json<ScreenLines>({ screen, lines: await lines.screen(screen) });
   });
 

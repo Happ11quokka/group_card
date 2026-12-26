@@ -11,13 +11,13 @@ import type { Village } from './village';
 export interface Presses { /** the screen that is being filled */ yard(): void; full(screen: number): void }
 
 export async function stands(village: Village, press: Presses) {
-  const { sheets } = village, { screen: pictures, lantern } = await openStands(), { screen, finished } = STANDS, yard = foldingScreen(sheets, pictures), lanterns = new Lanterns(sheets, lantern); let full = 0;
+  const { sheets } = village, { screen: pictures, lantern } = await openStands(), { screen, finished } = STANDS, yard = foldingScreen(sheets, pictures), lanterns = new Lanterns(sheets, lantern); let full: number[] = [];        // the newest first
   yard.position.set(screen.x, screen.y, screen.z); lanterns.show(0, true); village.add(yard, { place: 'yard', press: press.yard }); village.add(lanterns.object, { moves: lanterns.moves });
-  const beside = finished.map((_, i) => { const stand = new Group(); village.add(stand, { place: 'gate', press: () => press.full(full - i) }); return stand; });
+  const beside = finished.map((_, i) => { const stand = new Group(); village.add(stand, { place: 'gate', press: () => press.full(full[i]) }); return stand; });
   return {
     /** what the server says; `atOnce`: for the first time, so nothing has just happened */
-    show({ metoo, screens }: State, atOnce: boolean) {
-      lanterns.show(metoo, atOnce); if (screens - 1 !== full) { full = screens - 1; beside.forEach((stand, i) => { stand.clear(); if (full > i) stand.add(...one(full - i, finished[i])); }); } village.refresh();
+    show({ metoo, full: now }: State, atOnce: boolean) {
+      lanterns.show(metoo, atOnce); const all = [...now].reverse(); if (String(all) !== String(full)) { full = all; beside.forEach((stand, i) => { stand.clear(); if (full[i]) stand.add(...one(full[i], finished[i])); }); } village.refresh();
     },
   };
   /** a full one with its number before it, turned a little to the way */

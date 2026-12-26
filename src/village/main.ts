@@ -53,7 +53,7 @@ page.addEventListener('click', e => { if ((e.target as HTMLElement).closest('a[h
 const lit = ({ metoo }: State) => !metoo ? '글에 ‘나도요’를 누르면 초롱이 켜져요' : metoo > MOST ? `‘나도요’ ${number(metoo)}개. 초롱은 ${number(MOST)}개까지 켜져요` : `‘나도요’ ${number(metoo)}개만큼 초롱이 켜졌어요`;
 /** What a screen reader hears of it on arrival. */
 function made(at: PlaceId) {
-  if (!state) return ''; const full = state.screens - 1;
+  if (!state) return ''; const full = state.full.length;
   if (at === 'gate') return full ? ` 대문 옆에 다 채운 병풍 ${number(full)}개가 서 있어요.` : '';
   if (at !== 'yard') return '';
   return ` ${state.lines ? `지금까지 모두의 한 줄 ${number(state.lines)}개가 붙었어요.` : '병풍에는 아직 글이 없어요. 첫 한 줄을 기다려요.'} ${state.metoo ? '' : '청사초롱은 아직 켜지지 않았어요. '}${lit(state)}.`;
@@ -61,10 +61,10 @@ function made(at: PlaceId) {
 const told = (at: PlaceId) => PLACES.find(p => p.id === at)!.told + made(at);
 const full = $<HTMLDialogElement>('full'); $('full-close').onclick = () => full.close(); full.addEventListener('pointerdown', e => { if (e.target === full) full.close(); });
 function know(now: State) {
-  const n = now.screens - 1, before = (state?.screens ?? 1) - 1; state = now; showLanterns();
-  if (n !== before) {                                               // otherwise the buttons stay as they are: somebody may just be pressing one
-    $('full-list').replaceChildren(...Array.from({ length: n }, (_, i) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = toWall(n - i); a.textContent = `${n - i}번째 병풍`; li.append(a); return li; }));
-    offer('gate', enter, ...n ? [{ label: '다 채운 병풍 보기', ...n > 1 ? { run: () => full.showModal() } : { href: toWall(1) } }] : []);
+  const all = [...now.full].reverse(), n = all.length, other = String(now.full) !== String(state?.full ?? []); state = now; showLanterns();
+  if (other) {                                               // otherwise the buttons stay as they are: somebody may just be pressing one
+    $('full-list').replaceChildren(...all.map(screen => { const li = document.createElement('li'), a = document.createElement('a'); a.href = toWall(screen); a.textContent = `${screen}번째 병풍`; li.append(a); return li; }));
+    offer('gate', enter, ...n ? [{ label: '다 채운 병풍 보기', ...n > 1 ? { run: () => full.showModal() } : { href: toWall(all[0]) } }] : []);
   }
   if (status.textContent && !walking) status.textContent = told(here);                         // it came late, or has changed since somebody was told
 }

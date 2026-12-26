@@ -11,7 +11,7 @@ const door = (page: Page) => page.getByRole('region', { name: /한옥 문이 열
 const wall = (page: Page) => page.locator('#app[data-panels=ready][data-lines=ready]').waitFor();
 async function open(page: Page, place = 'yard', still = true) { if (still) await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto(`/village/#${place}`); await page.locator('#village:not([aria-busy])').waitFor(); }
 /** What the server would say; the pages ask it again with every visit. */
-async function given(page: Page, now: Partial<State>) { const state: State = { open: true, until: 9e15, lines: 0, metoo: 0, screens: 1, perScreen: 738, ...now }; await page.unroute('**/api/state'); await page.route('**/api/state', r => r.fulfill({ json: state })); }
+async function given(page: Page, now: Partial<State>) { const state: State = { open: true, until: 9e15, lines: 0, metoo: 0, filling: 1, screens: [1], full: [], perScreen: 738, ...now }; await page.unroute('**/api/state'); await page.route('**/api/state', r => r.fulfill({ json: state })); }
 const metoo = (request: APIRequestContext, id: string) => request.put(`/api/lines/${id}/metoo`, { headers: { 'X-Device': randomUUID(), 'X-Real-IP': somewhere() } });
 /** the folding screen in the picture of the yard: its panel with the tiger */
 const TIGER = (page: Page) => { const { width, height } = page.viewportSize()!; return width > height ? [width * 0.40, height * 0.47] as const : [width * 0.27, height * 0.53] as const; };
@@ -55,19 +55,19 @@ test('before the first 나도요 the yard is as bright as with many, and says ho
 });
 
 test('more 나도요 than lanterns are told as a number, and a screen reader hears of the lanterns and the screens', async ({ page }) => {
-  await given(page, { lines: 1500, metoo: 12_345, screens: 3 }); await open(page, 'gate'); await button(page, '마당').click();
+  await given(page, { lines: 1500, metoo: 12_345, filling: 3, screens: [1, 2, 3], full: [1, 2] }); await open(page, 'gate'); await button(page, '마당').click();
   await expect(slip(page)).toHaveText(`‘나도요’ 12,345개. 초롱은 ${MOST}개까지 켜져요`); await expect(slip(page)).toBeInViewport({ ratio: 1 });
   await expect(said(page)).toContainText('여섯 폭 병풍이 서 있어요'); await expect(said(page)).toContainText('모두의 한 줄 1,500개가 붙었어요'); await expect(said(page)).toContainText(`‘나도요’ 12,345개. 초롱은 ${MOST}개까지 켜져요.`);
   await button(page, '대문').click(); await expect(said(page)).toContainText('대문 옆에 다 채운 병풍 2개가 서 있어요.'); await expect(slip(page)).toBeHidden();
 });
 
 test('a full folding screen stands beside the gate and is read by pressing it or with the keyboard', async ({ page, isMobile }) => {
-  await given(page, { lines: 740, screens: 2 }); await page.route('**/api/screens/1', r => r.fulfill({ json: { screen: 1, lines: [{ id: 'line00000000', text: '첫 병풍의 첫 글', paper: 'yellow', form: 'memo', stickers: [], metoo: 0, at: 1, screen: 1, slot: 0 }] } }));
+  await given(page, { lines: 740, filling: 2, screens: [1, 2], full: [1] }); await page.route('**/api/screens/1', r => r.fulfill({ json: { screen: 1, lines: [{ id: 'line00000000', text: '첫 병풍의 첫 글', paper: 'yellow', form: 'memo', stickers: [], metoo: 0, at: 1, screen: 1, slot: 0 }] } }));
   const there = async () => { await wall(page); await expect(page).toHaveURL('/wall/?screen=1'); await expect(page.locator('#screens')).toContainText('1번째 병풍'); await expect(page.locator('#count')).toContainText('1개가 붙어 있어요'); };
   await open(page, 'gate'); await link(page, '다 채운 병풍 보기').press('Enter'); await there();
   await page.goBack(); await page.locator('#village:not([aria-busy])').waitFor(); await settledShot(page); const { width, height } = page.viewportSize()!; if (isMobile) await page.mouse.click(width * 0.975, height * 0.61); else await page.mouse.click(width * 0.78, height * 0.60); await there();
   // several of them: a list
-  await given(page, { lines: 1500, screens: 4 }); await open(page, 'gate'); await page.reload(); await button(page, '다 채운 병풍 보기').press('Enter'); const list = page.getByRole('dialog', { name: '다 채운 병풍' }); await expect(list.getByRole('link')).toHaveText(['3번째 병풍', '2번째 병풍', '1번째 병풍']);
+  await given(page, { lines: 2300, filling: 4, screens: [1, 2, 3, 4], full: [1, 2, 3] }); await open(page, 'gate'); await page.reload(); await button(page, '다 채운 병풍 보기').press('Enter'); const list = page.getByRole('dialog', { name: '다 채운 병풍' }); await expect(list.getByRole('link')).toHaveText(['3번째 병풍', '2번째 병풍', '1번째 병풍']);
   await page.keyboard.press('Escape'); await expect(list).toBeHidden(); await expect(button(page, '다 채운 병풍 보기')).toBeFocused(); await button(page, '다 채운 병풍 보기').click(); await list.getByRole('link', { name: '1번째 병풍' }).click(); await there();
 });
 
