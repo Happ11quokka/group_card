@@ -2,7 +2,7 @@
 // wall there are only its words. Taken into the hand it is the paper its writer has made, with colour, stickers and seal.
 //
 // Whatever can be done with a line one reads goes into `reader.offers`, as in compose/mine.ts: the ref of the paper is the id of the line,
-// and `at(id)` has the line itself. 나도요 and reports (#23) have their place there. Red threads and the light of a topic ask papers.ts.
+// and `at(id)` has the line itself. 나도요 and reports are there (agree.ts). Red threads and the light of a topic ask papers.ts.
 import { toPanel, toScreen, type Scene } from '../compose/scene';
 import SHEETS from '../data/sheets.json';
 import SLOTS from '../data/slots.json';
@@ -13,6 +13,7 @@ import { drawn, stuckOn } from '../read/drawn';
 import type { Paper, Reader } from '../read/reader';
 import { contains, noteAt } from '../read/touch';
 import type { Point } from '../screen';
+import { agreed } from '../shared/words';
 import { unpack, type Packed, type Slot } from '../slots';
 import type { Hung, TextLayer } from '../textLayer';
 import { planOf, type FaceArt } from '../wall/face';
@@ -45,7 +46,7 @@ export class Lines {
     scene.stage.addEventListener('pointermove', e => { if (!e.buttons && e.pointerType === 'mouse') scene.stage.classList.toggle('on-paper', !!this.under({ x: e.clientX, y: e.clientY })); });
     reader.offers.push(paper => {
       const line = this.at(paper.ref)?.line; if (!line?.mine) return;
-      reader.note([line.waiting && '확인 중이에요. 확인하고 나면 모두에게 보여요.', dressed(line.id)?.some(isPhoto) && '사진은 이 기기에서만 보여요.'].filter(Boolean).join(' '));
+      reader.note([line.waiting && '확인 중이에요. 확인하고 나면 모두에게 보여요.', dressed(line.id)?.some(isPhoto) && '사진은 이 기기에서만 보여요.', !line.waiting && agreed(line.metoo)].filter(Boolean).join(' '));
     });
   }
 
@@ -68,6 +69,12 @@ export class Lines {
     this.hung.forEach((h, panel) => this.texts.tellAbout(panel, new Map(h.written.flatMap(n => {
       const { id, mine, waiting } = h.lines[n.line], about = [mine && '내가 쓴 글', mine && waiting && '지금은 확인 중이에요', this.more.get(id)].filter(Boolean); return about.length ? [[n, about.join('. ')] as const] : [];
     }))));
+  }
+
+  /** Nobody can read this line any more: its paper falls out of the hand, and a blank one hangs in its place. */
+  remove(id: string) {
+    const f = this.at(id); if (!f) return; if (this.reader.ref === id) this.reader.drop();
+    this.scene.wall.takeOff(f.panel, f.note.sheet, f.sheet, false); this.show(this.all.filter(o => o !== f).map(o => o.line));
   }
 
   private found(panel: number, note: Note): Hanging { const h = this.hung[panel]; return { panel, note, sheet: h.sheets[note.sheet], line: h.lines[note.line] }; }

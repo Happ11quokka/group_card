@@ -3,6 +3,7 @@ import type { OwnLine, Status } from '../shared/api';
 import { getMine, own, Refused, takeBack, unanswered } from '../shared/client';
 import { forgetPhotos } from '../together/keepsake';
 import { proposal, proposalNotes, whatItDoes } from '../propose';
+import { countOf } from './agree';
 import { placed } from './card';
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -44,7 +45,7 @@ export class Mine {
   private item(line: OwnLine) {
     const li = placed(line, line.status), words = li.querySelector('.words')!, row = document.createElement('div'), wrong = document.createElement('p'), means = MEANING[line.status];
     if (means) { const p = document.createElement('p'); p.className = 'about'; p.textContent = means; li.insertBefore(p, li.querySelector('.to-picture')); }
-    words.id = `mine-${line.id}`; row.className = 'row'; wrong.className = 'wrong'; wrong.setAttribute('role', 'alert'); const { button: propose, answer } = proposal(line.text, words.id);
+    li.querySelector('.about')!.after(countOf(line)); words.id = `mine-${line.id}`; row.className = 'row'; wrong.className = 'wrong'; wrong.setAttribute('role', 'alert'); const { button: propose, answer } = proposal(line.text, words.id);
     const first = button('지우기', () => {
       const sure = document.createElement('p'), stay = button('그만두기', () => { wrong.textContent = ''; row.replaceChildren(propose, first); first.focus(); }); sure.id = `sure-${line.id}`; sure.textContent = '정말 지울까요? 되돌릴 수 없어요.';
       const yes = button('네, 지울게요', async () => {

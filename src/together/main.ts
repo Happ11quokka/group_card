@@ -19,6 +19,7 @@ import { label, Ties } from '../tie';
 import { loadFaceArt } from '../wall/face';
 import { HANDS } from '../wall/ink';
 import { loadArt, loadTexture, Wall } from '../wall/wall';
+import { offerAgree } from './agree';
 import { around } from './around';
 import { gather, wanted, wayTo, type Gathered } from './gather';
 import { album, stillDressed } from './keepsake';
@@ -115,6 +116,10 @@ async function start() {
   const reader = new Reader(scene), lines = new Lines(scene, reader, texts, faceArt); let ready = false;
   const photos = new Photos(faceArt.pictures, album); void photos.load(stillDressed()).then(() => reader.resized());
   const writing = new Writing(scene, photos, { look: id => ties.papers.look(id), ready: line => join(line), up: (line, from, words) => putUp(line, from, words), tell: text => tell(text) });
+  // first in the row below a paper: the stamp
+  offerAgree(scene, reader, lines, scene.say, (id, text) => {
+    lines.remove(id); if (target?.line.id === id) target = undefined; $('say').textContent = ''; counted(); stage.focus({ preventScroll: true }); tell(text); setTimeout(() => { if ($('notice-text').textContent === text) tell(''); }, 8000);
+  });
   const lamp = new Lamp(scene, litOf(lines), texts, reader, ms => fly(camera.wholeView(), ms, true)), ties = new Ties(scene, tiedOf(camera, lines, () => !writing.closed), reader);
   ties.lit = id => lamp.has(id); ties.onAnswer = id => { lamp.off(); reader.putBack(false); writing.answer(id); };
   lines.onShow = () => { ties.refresh(); lamp.gather(); };
