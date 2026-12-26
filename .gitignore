@@ -1,0 +1,9 @@
+node_modules
+dist
+.DS_Store
+.dreamina
+test-results
+playwright-report
+assets-src/raw
+assets-src/jobs
+assets-src/*.log
