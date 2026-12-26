@@ -55,7 +55,7 @@ export function api({ db, config, counts }: Parts) {
     let fresh = false;
     try {
       const wrong = wrongWith(line.text, line.form); if (wrong) return refuse(c, { error: 'text', message: wrong.message, marks: wrong.marks });
-      if (await lines.repeats(line.text, device)) return refuse(c, { error: 'too-many', message: '이미 붙인 글과 똑같아요. 다른 이야기를 적어 주세요.' });
+      if (await lines.repeats(line, device)) return refuse(c, { error: 'too-many', message: '이미 붙인 글과 똑같아요. 다른 이야기를 적어 주세요.' });
       const added = await lines.add(line, device); fresh = added.fresh; return c.json(added.line, fresh ? 201 : 200);
     } finally { if (!fresh) may.undo(); }
   });

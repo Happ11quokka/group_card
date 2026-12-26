@@ -42,8 +42,8 @@ export function openLines(db: Db, secret: string) {
     /** The line that was already taken with this key. */
     async taken(key: string): Promise<OwnLine | undefined> { const r = await byKey(db, key); return r && forWriter(r); },
 
-    /** The same device has put up the same words already. */
-    async repeats(text: string, device: string) { return (await db.query('select 1 from lines where device_hash = $1 and text = $2 limit 1', [hash('device', device), tidy(text)])).length > 0; },
+    /** The same device has put up the same words already, in another line: the same one may have arrived twice at once. */
+    async repeats({ text, key }: NewLine, device: string) { return (await db.query('select 1 from lines where device_hash = $1 and text = $2 and key_hash <> $3 limit 1', [hash('device', device), tidy(text), hash('key', key)])).length > 0; },
 
     /** Takes a line whose words have passed the checks. Sent again with the same key it is still one line, even when both arrive at once. */
     async add(line: NewLine, device: string): Promise<{ line: OwnLine; fresh: boolean }> {

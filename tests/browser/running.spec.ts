@@ -86,6 +86,8 @@ test('a flood from one place is held back with the time to wait, a whole class b
 test('the same words are not taken again and again', async ({ request }) => {
   const device = randomUUID(), again = (text: string, headers: Record<string, string>) => send(request, { text }, headers), place = somewhere();
   expect((await again('줄이 너무 길어요', { 'X-Device': device })).status()).toBe(201); const no = await again(' 줄이 너무  길어요', { 'X-Device': device }); expect(no.status()).toBe(429); expect((await no.json()).message).toContain('이미 붙인 글과 똑같아요');
+  // the very same line, twice at once, is no repetition
+  const key = randomUUID(), twice = await Promise.all([1, 2, 3, 4].map(() => send(request, { text: '창구가 멀어요', key }, { 'X-Device': device }))); expect(twice.map(a => a.status()).sort()).toEqual([200, 200, 200, 201]);
   expect((await again('줄이 너무 길어요', { 'X-Device': randomUUID() })).status()).toBe(201);                           // two people may think the same
   for (let i = 0; i < 20; i++) expect((await again(`싸게 팔아요${'!'.repeat(i)}`, { 'X-Device': randomUUID(), 'X-Real-IP': place })).status()).toBe(201);
   const over = await again('싸게 팔아요', { 'X-Device': randomUUID(), 'X-Real-IP': place }); expect(over.status()).toBe(429); expect((await over.json()).message).toContain('똑같은 글이 여러 번 왔어요');
