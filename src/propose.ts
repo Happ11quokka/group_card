@@ -17,18 +17,19 @@ export const proposalNotes = (...way: HTMLElement[]) => [
 export const whatItDoes = () => part('p', '', '‘정부에 정식으로 제안하기’를 누르면 글이 복사되고 그곳이 새 창으로 열려요.');
 
 /** At once, while the press still counts as one: after waiting for the newer way some browsers refuse to open a window. */
-function copyNow(text: string) {
-  const box = part('textarea', 'copying'), back = document.activeElement; box.value = text; box.readOnly = true; document.body.append(box); box.select(); box.setSelectionRange(0, text.length);
+function copyNow(text: string, button: HTMLElement) {
+  const box = part('textarea', 'copying'), back = document.activeElement; box.value = text; box.readOnly = true; (button.closest('dialog') ?? document.body).append(box); box.select();          // behind an open dialog nothing can be selected
+  box.setSelectionRange(0, text.length);
   try { return document.execCommand('copy'); } catch { return false; } finally { box.remove(); if (back instanceof HTMLElement) back.focus({ preventScroll: true }); }
 }
-async function copy(text: string) { if (copyNow(text)) return true; try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
+async function copy(text: string, button: HTMLElement) { if (copyNow(text, button)) return true; try { await navigator.clipboard.writeText(text); return true; } catch { return false; } }
 
 /** The button for these words, and what is said below it once it was pressed. `words`: the id of what it belongs to. */
 export function proposal(text: string, words: string) {
   const button = part('button', 'propose', '정부에 정식으로 제안하기'), answer = part('div', 'proposed'), say = part('p', ''), more = part('div', ''); say.setAttribute('role', 'status'); answer.append(say, more);
   button.type = 'button'; button.setAttribute('aria-describedby', words);
   button.onclick = async () => {
-    if (await copy(text)) {
+    if (await copy(text, button)) {
       say.textContent = '글을 복사했어요. 새로 열린 정부혁신 국민제안에 붙여 넣어 주세요.'; more.replaceChildren(outside('안 열렸으면 여기를 눌러 열기', PROPOSALS));      // whether it opened cannot be known
       window.open(PROPOSALS, '_blank', 'noopener,noreferrer'); return;
     }

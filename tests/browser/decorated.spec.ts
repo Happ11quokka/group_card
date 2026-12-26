@@ -25,6 +25,8 @@ const watch = (page: Page) => page.evaluate(() => {
 });
 const places = (page: Page) => page.evaluate(() => (window as unknown as { seen: Set<string> }).seen.size);
 const inner = ({ x, y, width, height }: Box): Box => ({ x: x + width * 0.12, y: y + height * 0.12, width: width * 0.76, height: height * 0.76 });
+/** Pixels that are another colour in one of two pictures of the same view. */
+function differs(a: Picture, b: Picture) { let n = 0; for (let i = 0; i < a.rgb.length; i += 3) if (Math.abs(a.rgb[i] - b.rgb[i]) + Math.abs(a.rgb[i + 1] - b.rgb[i + 1]) + Math.abs(a.rgb[i + 2] - b.rgb[i + 2]) > 0.35) n++; return n; }
 /** Pixels of red thread. */
 function red({ width, height, rgb }: Picture) { let n = 0; for (let i = 0; i < width * height; i++) { const [r, g, b] = rgb.subarray(i * 3); if (r > 0.42 && g < 0.27 && b < 0.27 && r - g > 0.28) n++; } return n; }
 
@@ -184,4 +186,69 @@ test('desk, hand and light fit on small windows and with letters twice as large'
     if (letters === '100%') await expect.soft(button(page, '붙이기'), what).toBeInViewport({ ratio: 1 }); else { await button(page, '붙이기').scrollIntoViewIfNeeded(); await expect.soft(button(page, '붙이기'), what).toBeInViewport({ ratio: 1 }); }
     await button(page, '닫기').evaluate(b => (b as HTMLElement).click()); await notes(page).filter({ hasText: front.text }).getByRole('button').evaluate(b => (b as HTMLElement).click()); await page.locator('.tag').evaluate(b => (b as HTMLElement).click()); await expect(lamp(page)).toBeVisible(); await check(`${what}, light`, '.lamp', false); await button(page, '원래대로').evaluate(b => (b as HTMLElement).click());
   }
+});
+
+test('a decorated line leads on to where the government takes proposals and to the list of all own lines', async ({ page, context, baseURL, request }) => {
+  await context.route(url => url.origin !== new URL(baseURL!).origin, r => r.fulfill({ contentType: 'text/html', body: '<h1>somewhere else</h1>' })); await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL });
+  const PROPOSE = '정부에 정식으로 제안하기', slip = page.getByRole('dialog', { name: PROPOSE }), text = '같은 서류를 두 번 내지 않게'; await still(page); await decorate(page, text); await button(page, '붙이기').click(); await expect(alert(page)).toContainText('붙였어요');
+  const handIn = async () => {
+    await expect(slip).toContainText(text); await expect(slip).toContainText('여기 쓴 글은 자동으로 접수되지 않아요.'); await page.evaluate(() => navigator.clipboard.writeText('something else'));
+    const [opened] = await Promise.all([context.waitForEvent('page'), button(page, PROPOSE).last().click()]); await expect(opened).toHaveURL(/^https:\/\/www\.modu\.go\.kr\//); await opened.close(); expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text); await expect(slip.getByRole('status')).toContainText('글을 복사했어요');
+  };
+  await button(page, PROPOSE).click(); await handIn(); await slip.getByRole('button', { name: '닫기' }).click(); await expect(slip).toBeHidden();
+  // the same with the paper in the hand; Escape closes the slip and leaves the paper there
+  await take(page); await hand(page).getByRole('button', { name: PROPOSE }).click(); await handIn(); await page.keyboard.press('Escape'); await expect(slip).toBeHidden(); await expect(hand(page)).toBeVisible(); await expect(hand(page).getByRole('button', { name: PROPOSE })).toBeFocused();
+  await hand(page).getByRole('link', { name: /^내가 쓴 한 줄/ }).click(); await expect(page).toHaveURL('/write/#mine'); await expect(page.getByRole('heading', { name: '내가 쓴 한 줄' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('list', { name: '내가 쓴 한 줄' }).getByRole('button', { name: '지우기' }).click(); await button(page, '네, 지울게요').click(); await expect(page.getByText('지웠어요.')).toBeVisible();
+  // the line of somebody else is not theirs to hand in
+  await visit(page, await shown(request, '다른 사람의 글')); await take(page); await expect(hand(page).getByRole('button', { name: '신고' })).toBeVisible(); await expect(hand(page).getByRole('button', { name: PROPOSE })).toHaveCount(0);
+});
+
+test('whoever closes the desk without a word does not answer that line any more', async ({ page, request }) => {
+  const front = await shown(request, '도서관이 일찍 닫아요'); await visit(page, front); await take(page); await button(page, '이어 쓰기').click(); await expect(page.locator('#answering')).toContainText('도서관이'); await button(page, '닫기').click(); await expect(desk(page)).toBeHidden();
+  await decorate(page, '버스가 더 자주 오면 좋겠어요'); await expect(desk(page)).toHaveAccessibleName('한 줄 남기기'); await expect(page.locator('#answering')).toBeHidden(); await button(page, '붙이기').click(); await expect(alert(page)).toContainText('붙였어요');
+  await signIn(request); expect((await (await request.get('/api/admin/lines')).json()).lines).toEqual([expect.not.objectContaining({ replyTo: expect.anything() })]);
+  // nor when the page was left with the empty desk open, and words come from the easy page
+  await visit(page, front); await take(page); await button(page, '이어 쓰기').click(); await expect(page.locator('#answering')).toBeVisible(); await decorate(page, '공원에 의자가 있으면 좋겠어요'); await expect(page.locator('#answering')).toBeHidden();
+  // words that are written there still go on from it, also after closing
+  await words(page).fill(''); await button(page, '닫기').click(); await visit(page, front); await take(page); await button(page, '이어 쓰기').click(); await words(page).fill('저도 그래요'); await button(page, '닫기').click(); await page.goto('/wall/#desk'); await page.reload(); await expect(page.locator('#answering')).toContainText('도서관이');
+});
+
+test('coming back to the desk with the button of the browser, the words are the newest ones', async ({ page }) => {
+  // the browser shows the page as it was left; only the event that comes with it is played here
+  const back = (unsent: object | null) => page.evaluate(kept => { if (kept) localStorage.setItem('saehae-public:unsent', JSON.stringify(kept)); else localStorage.removeItem('saehae-public:unsent'); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); }, unsent);
+  await still(page); await decorate(page, '책상에 있던 말'); await ready(page); await back({ text: '쉬운 화면에서 고친 말' }); await expect(words(page)).toHaveValue('쉬운 화면에서 고친 말'); await back(null); await expect(desk(page)).toBeHidden();
+});
+
+for (const moment of [60, 700, 1400]) test(`a window that changes its size ${moment} ms into the flight does not keep the camera from the line`, async ({ page }) => {
+  const { width, height } = page.viewportSize()!; await page.goto('/write/'); await easy(page).fill('자판이 사라져도 도착하는 글'); await link(page, '종이와 스티커로 꾸미기').click(); await ready(page); await page.setViewportSize({ width, height: Math.round(height * 0.6) }); await words(page).focus();
+  await button(page, '붙이기').click(); await expect(page.locator('.held.leaving')).toHaveCount(1); await page.waitForTimeout(moment); await page.setViewportSize({ width, height });
+  await expect(alert(page)).toContainText('붙였어요'); await expect(flag(page)).toBeInViewport({ ratio: 1 }); await expect(page.locator('#status')).toHaveText('한 줄을 읽을 수 있는 거리예요.');
+  await expect.poll(async () => { const b = (await flag(page).boundingBox())!; return Math.hypot(b.x + b.width / 2 - width / 2, b.y + b.height / 2 - height / 2); }).toBeLessThan(height * 0.12);
+});
+
+test('a phone that is turned on the way to a line still arrives there', async ({ page, request }) => {
+  const line = await shown(request, '눕혀도 찾아가는 글'); await page.goto(`/wall/#${line.id}`); await ready(page); await page.waitForTimeout(3200); const { width, height } = page.viewportSize()!; await page.setViewportSize({ width: height, height: width });
+  await expect.poll(async () => { const b = await flag(page).boundingBox(); return b ? Math.hypot(b.x + b.width / 2 - height / 2, b.y + b.height / 2 - width / 2) : 9999; }, { timeout: 8000 }).toBeLessThan(width * 0.15); await expect(page.locator('#status')).toHaveText('한 줄을 읽을 수 있는 거리예요.');
+});
+
+test('emoji of every colour are written in ink', async ({ page, request }) => {
+  // one after the other in the same place, and before them hardly anything
+  const shot = async (text: string) => { const line = await shown(request, text); await visit(page, line); await page.evaluate(() => { document.getElementById('flags')!.style.display = 'none'; }); const picture = await settledShot(page); await decide(request, line.id, 'hidden'); return picture; };
+  const bare = await shot('.'), ink = async (text: string) => differs(await shot(text), bare), red = await ink('❤️❤️❤️'), blue = await ink('💙💙💙'), green = await ink('💚💚💚');
+  expect(red).toBeGreaterThan(1000); expect(blue).toBeGreaterThan(red * 0.7); expect(green).toBeGreaterThan(red * 0.7);
+});
+
+test('when the picture is lost while a paper is read, the page that takes its place is not dark', async ({ page, request }) => {
+  await visit(page, await shown(request, '읽던 글')); await take(page); await page.locator('#wall').evaluate(c => (c as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await expect(page.getByRole('heading', { name: '그림을 그리다 멈췄어요' })).toBeVisible(); for (const what of ['.hand-shade', '.held', '.hand']) await expect(page.locator(what)).toBeHidden();
+});
+
+test('among many threads the one of the line somebody looks at runs from end to end, and only few of the others', async ({ page, request }) => {
+  test.setTimeout(150_000); const all: { id: string }[] = []; await write(request, '기다리는 글'); await signIn(request);
+  for (let i = 0; i < 120; i++) { const { id } = await write(request, `${i}번째로 온 글이에요`, i > 9 && i % 2 ? { replyTo: all[(i * 7) % (i - 8)].id } : {}); await decide(request, id, 'shown'); all.push({ id }); }
+  // the same view without any thread, with that of this line only, and with all of them
+  let left = (_line: { id: string }) => true; await page.route('**/api/screens/1', async r => { const answer = await r.fetch(), body = await answer.json(); for (const l of body.lines) if (!left(l)) delete l.replyTo; await r.fulfill({ json: body }); });
+  const line = all[61], look = async () => { await visit(page, line); return settledShot(page); }; left = () => false; const none = await look(); left = l => l.id === line.id; const own = await look(); left = () => true; const many = await look();
+  const thread = differs(own, none); expect(thread).toBeGreaterThan(150); expect(differs(many, own)).toBeLessThan(thread * 4);
 });

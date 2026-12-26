@@ -55,6 +55,8 @@ export class Writing {
     if (this.on) return; this.match(); if (this.closed) { this.address(); this.around.tell(CLOSED[this.closed]); return; }
     this.address(HASH); this.scene.app.classList.add('writing'); this.scene.stage.inert = true; this.desk.open(this.draft); void this.meet();
   }
+  /** The browser shows this page again just as it was left: the words may be other ones by now, or up. */
+  again() { if (!this.on || this.busy) return; const { text, mind } = this.draft; this.match(); if (this.draft.text === text && this.draft.mind === mind) return; if (this.draft.text) this.desk.open(this.draft); else this.close(); }
   /** A line that goes on from another one. What is already written stays. */
   answer(id: string) { this.match(); this.draft.replyTo = id; this.keep(); this.open(); }
 
@@ -69,7 +71,8 @@ export class Writing {
   private clear() { this.draft = { ...newDraft(), paper: this.draft.paper }; this.drafts.put(DESK); keepUnsent({ text: '' }); }
   /** The words may have changed on the easy page. If they are gone, they went up there, and what was stuck around them belongs to nothing any more. */
   private match() {
-    if (!remembers()) return; const { text, mind } = unsent(); if (this.draft.text && !text) this.draft = { ...newDraft(), paper: this.draft.paper }; Object.assign(this.draft, { text, mind });
+    if (!remembers()) return; const { text, mind } = unsent(); if (!this.draft.text && text) this.draft.replyTo = undefined;          // words from the easy page answer nobody
+    if (this.draft.text && !text) this.draft = { ...newDraft(), paper: this.draft.paper }; Object.assign(this.draft, { text, mind });
   }
   /** After a reload the paper this one goes on from may hang elsewhere, or nowhere. */
   private async meet() {
@@ -80,7 +83,8 @@ export class Writing {
 
   /** So that a reload comes back to the desk. */
   private address(hash = '') { if (hash || Writing.asked) history.replaceState(null, '', `${location.pathname}${location.search}${hash}`); }
-  private close() { this.desk.close(); this.address(); this.scene.app.classList.remove('writing'); this.scene.stage.inert = false; this.scene.stage.focus({ preventScroll: true }); this.scene.changed(); }
+  /** Whoever leaves without a word does not go on from that paper any more, or the thread would hang on something else written days later. */
+  private close() { if (this.draft.replyTo && !tidy(this.draft.text)) { this.draft.replyTo = undefined; this.keep(); } this.desk.close(); this.address(); this.scene.app.classList.remove('writing'); this.scene.stage.inert = false; this.scene.stage.focus({ preventScroll: true }); this.scene.changed(); }
 
   private async send() {
     if (this.busy) return; const no = refuseWords(this.draft); if (no) { this.desk.refuse(no); return; }

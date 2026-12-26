@@ -14,6 +14,7 @@ export interface Composed { hand: number; rows: string[]; px: { w: number; h: nu
 const SCALE = [1, 1.16, 0.8];                 // the three fonts have very different letter sizes
 
 const SIZE = 4096, EM = 48, PAD = 5;
+const COLOURED = /\p{Extended_Pictographic}|\p{RI}|\u20e3/u;
 
 export class InkSheet {
   readonly texture: Texture;
@@ -56,10 +57,17 @@ export class InkSheet {
     if (this.x + w + PAD > SIZE) { this.x = PAD; this.y += this.row + PAD; this.row = 0; }
     if (this.y + h + PAD > H) { console.warn('Ink sheet is full, left out:', c.rows.join(' ')); return undefined; }
     this.width(c.hand);
-    c.rows.forEach((r, i) => this.g.fillText(r, this.x + 2, this.y + line * i + em * 0.84));
+    c.rows.forEach((r, i) => { const x = this.x + 2, y = this.y + line * i + em * 0.84; if (COLOURED.test(r)) this.stencil(r, x, y, em); else this.g.fillText(r, x, y); });
     const block = { u: this.x / SIZE, v: 1 - (this.y + h) / H, du: w / SIZE, dv: h / H };
     this.x += w + PAD; this.row = Math.max(this.row, h);
     return block;
+  }
+
+  /** Emoji bring their own colours, and only red is kept: a blue heart would hardly leave any ink. So the whole row is made white first. */
+  private stencil(row: string, x: number, y: number, em: number) {
+    const c = document.createElement('canvas'), g = c.getContext('2d')!, up = Math.ceil(em * 1.2); c.width = Math.ceil(this.g.measureText(row).width) + 4; c.height = Math.ceil(em * 1.6);
+    g.font = this.g.font; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.fillText(row, x % 1, up + y % 1); g.globalCompositeOperation = 'source-in'; g.fillRect(0, 0, c.width, c.height);
+    this.g.drawImage(c, Math.floor(x), Math.floor(y) - up);
   }
 
   private width(hand: number) {

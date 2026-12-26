@@ -12,6 +12,8 @@ export interface Strand {
   /** how far its middle hangs down and aside */
   sag: number; bow: number;
   seed: number; opacity: number;
+  /** 0: only its stitches at both ends are to be seen */
+  whole: number;
   /** keeps its light while a topic is lit */
   lit: boolean;
   /** the stitches at both ends: from the knot to their last point; none while a hand holds that end */
@@ -60,7 +62,7 @@ export class Threads {
         // a plain knot: wound over itself twice, with one loose end
         { ...small, a: aside(knot, end, 0.05, 0.13), b: aside(knot, end, -0.05, -0.13), thick: KNOT }, { ...small, a: aside(knot, end, 0.07, -0.1), b: aside(knot, end, -0.07, 0.1), thick: KNOT * 0.8 },
         { ...small, a: knot, b: aside(knot, end, -0.24, 0.3), thick: 0.8 }] : [];
-      return [{ ...small, a: s.a, b: s.b, sag: s.sag, bow: s.bow, short: 0, thick: 1 }, ...seam(s.a, s.seamA), ...seam(s.b, s.seamB)];
+      return [...s.whole > 0 ? [{ ...small, a: s.a, b: s.b, sag: s.sag, bow: s.bow, short: 0, thick: 1, opacity: s.opacity * s.whole }] : [], ...seam(s.a, s.seamA), ...seam(s.b, s.seamB)];
     });
     this.grow(bits.length * 2);
     const g = this.mesh.geometry, set = (name: keyof typeof FIELDS, f: (b: Bit, shadow: number) => number[]) => {

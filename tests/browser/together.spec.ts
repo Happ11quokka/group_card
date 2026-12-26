@@ -55,7 +55,7 @@ test('nothing sticks out or lies on anything else, also with letters twice as la
     for (const go of ['#whole', '#toggle', '#toggle']) {
       await page.locator(go).evaluate(b => (b as HTMLElement).click()); await page.waitForTimeout(80);
       const found = await page.evaluate(() => {
-        const all = [...document.querySelectorAll<HTMLElement>('.slip, .foot > *, .tools > *, .walk > *')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => ({ e, r: e.getBoundingClientRect(), name: e.id || e.className }));
+        const all = [...document.querySelectorAll<HTMLElement>('.slip, .slip :is(a, button), .foot > *, .tools > *, .walk > *, .panels span')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => ({ e, r: e.getBoundingClientRect(), name: e.id || e.className }));
         const out = all.filter(({ r }) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).map(o => `${o.name} sticks out`);
         out.push(...all.filter(o => o.e.matches('a, button') && (o.r.height < 44 || o.r.width < 44)).map(o => `${o.name} is small`), ...all.filter(o => o.e.scrollWidth > o.e.clientWidth + 1).map(o => `${o.name} is cut off`));
         all.forEach((a, i) => all.slice(i + 1).forEach(b => { if (!a.e.contains(b.e) && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1) out.push(`${a.name} on ${b.name}`); })); return out;
@@ -63,6 +63,13 @@ test('nothing sticks out or lies on anything else, also with letters twice as la
       expect.soft(found, `${width} x ${height}, letters ${letters}, ${go}`).toEqual([]);
     }
   }
+});
+
+test('says on the wall itself whose it is, that nobody settles complaints here, and what made the pictures', async ({ page }) => {
+  await open(page); const about = page.getByRole('dialog', { name: '작품 안내' }); await button(page, '작품 안내').click();
+  for (const words of ['개인이 만든 공모전 출품작이에요. 민원을 접수하는 곳이 아니에요.', '운영자가 확인한 글만 보여요.', '생성형 AI로 만들었어요.']) await expect(about).toContainText(words);
+  await expect(about.getByRole('link', { name: '글꼴과 라이선스 보기' })).toHaveAttribute('href', '/licenses.html'); await expect(about.getByRole('link', { name: '개인정보 안내' })).toHaveAttribute('href', '/privacy/');
+  await about.getByRole('button', { name: '닫기' }).click(); await expect(about).toBeHidden(); await expect(button(page, '작품 안내')).toBeFocused();
 });
 
 test.describe('with lines', () => {

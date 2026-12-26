@@ -46,7 +46,7 @@ fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; } legend { pad
 /* a question takes the whole width, its answers stand below it */
 .sheet .card .row { margin-top: .75rem; } .sheet .card .row p { flex: 1 0 100%; margin: 0; font-size: 1.125rem; } .sheet .card .yes { background: var(--brick); color: #fff6e6; box-shadow: none; }
 .sheet .card .row p:focus { outline: none; } .sheet .card .report { margin-left: auto; padding-right: .25rem; font-size: 1.0625rem; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; }
-#mine-title:focus { outline: none; }
+#mine-title:focus { outline: none; } #mine { scroll-margin-top: 1rem; }
 .mind { color: var(--brick); }
 .status { color: #1c5c40; } .status[data-status=waiting] { color: #7a4a00; } .status[data-status=hidden] { color: var(--brick); }
 .to-picture { display: inline-grid; place-items: center start; min-height: 2.75rem; color: var(--brick); font-size: 1.0625rem; text-underline-offset: 4px; }
