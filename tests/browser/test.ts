@@ -1,11 +1,12 @@
-// The `test` of all specs here. The only difference to Playwright's own: Chrome is spoken to over a socket instead of a pipe.
+// The `test` of all specs here. It differs from Playwright's own in two things. A script error nobody caught fails the test that is
+// running, whatever it looks at. And Chrome is spoken to over a socket instead of a pipe.
 // Over the pipe Chrome now and then breaks off a long message (a screenshot) after exactly 64 KiB to begin the next one, and the test
 // that is just running dies of "SyntaxError ... in JSON at position 65538". That hit about every third full run.
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test as base, type Browser } from '@playwright/test';
+import { expect, test as base, type Browser } from '@playwright/test';
 
 export * from '@playwright/test';
 
@@ -21,6 +22,10 @@ const SWITCHES = ['--headless', '--remote-debugging-port=0', '--no-startup-windo
   '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'];
 
 export const test = base.extend<object, { browser: Browser }>({
+  page: async ({ page }, use) => {
+    const broken: string[] = []; page.on('pageerror', e => broken.push(e.stack ?? String(e)));
+    await use(page); expect(broken, 'uncaught errors on the page').toEqual([]);
+  },
   browser: [async ({ playwright, launchOptions }, use) => {
     const home = await mkdtemp(join(tmpdir(), 'saehae-chrome-')), chrome = spawn(CHROME, [...SWITCHES, ...launchOptions.args ?? [], `--user-data-dir=${home}`], { stdio: ['ignore', 'ignore', 'pipe'] });
     const address = await new Promise<string>((ok, no) => {

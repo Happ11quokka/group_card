@@ -30,7 +30,7 @@
 
 .metoo.done { padding-right: 18px; }
 /* stamp, answer and back in one row on small phones as well */
-@media (max-width: 419.9px) { .hand-foot { padding-inline: 8px; } .hand-row { gap: 6px; } .hand-row .plain { padding: 0 11px; } .hand-row .metoo { min-width: 0; padding: 0 13px 0 62px; font-size: 19px; } .hand-row .metoo.done { font-size: 15.5px; padding: 0 9px 0 60px; } .metoo-tool { left: 7px; bottom: 7px; width: 51px; height: 68px; } }
+@media (max-width: 419.9px) { .hand-foot { padding-inline: 8px; } .hand-row { gap: 6px; } .hand-row .plain { padding: 0 11px; } .hand-row .metoo { min-width: 0; padding: 0 13px 0 62px; font-size: 19px; } .hand-row .metoo.done { font-size: 15.5px; padding: 0 9px 0 60px; } .metoo-tool { left: 4px; bottom: 8px; width: 48px; height: 64px; } }
 
 .reached { position: absolute; pointer-events: none; outline: 4px solid var(--brick); outline-offset: 3px; box-shadow: 0 0 0 3px #fff6e6; }
 .stage.on-paper:not(.dragging) { cursor: pointer; }

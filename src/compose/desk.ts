@@ -148,7 +148,7 @@ export class Desk {
     // the part of the screen that a phone's keyboard leaves free
     const view = window.visualViewport;
     view?.addEventListener('resize', () => this.room()); view?.addEventListener('scroll', () => this.room());
-    addEventListener('resize', () => this.room()); new ResizeObserver(() => { this.room(); this.write(); }).observe(el(this.box, '.tray'));
+    addEventListener('resize', () => this.room()); new ResizeObserver(() => { if (this.draft && !this.box.hidden) { this.room(); this.write(); } }).observe(el(this.box, '.tray'));
   }
 
   open(draft: Draft) {
