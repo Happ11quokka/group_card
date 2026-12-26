@@ -1,6 +1,8 @@
 // Handwriting: draws lines of text once into one big texture and remembers where each one is.
 // Only coverage is stored (one byte per pixel); the paper shader decides the ink colour.
 import { LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RedFormat, Texture } from 'three';
+import { fill } from './fill';
+import type { Room } from './writing';
 
 /** Place in the texture, 0..1, v upwards. */
 export interface InkBlock { u: number; v: number; du: number; dv: number }
@@ -25,7 +27,8 @@ export class InkSheet {
   private g: CanvasRenderingContext2D;
   private x = PAD; private y = PAD; private row = 0;
 
-  constructor(height = SIZE) {
+  /** `em` = letter size in px; the sheet is always as wide as it can be */
+  constructor(height = SIZE, private em = EM) {
     this.canvas.width = SIZE; this.canvas.height = height;
     this.g = this.canvas.getContext('2d', { alpha: false })!;
     this.g.fillStyle = '#000'; this.g.fillRect(0, 0, SIZE, height);
@@ -39,15 +42,23 @@ export class InkSheet {
 
   /** Breaks a text into rows, `wide` being the preferred width : height, and tells how big it gets. Draws nothing. */
   compose(text: string, hand: number, wide: number): Composed {
-    const em = EM * SCALE[hand], line = em * HANDS[hand].leading, width = this.width(hand);
-    const rows = wrap(text, width, line, wide);
-    const w = Math.ceil(Math.max(...rows.map(width))) + 4, h = Math.ceil(line * rows.length + em * 0.12);
-    return { hand, rows, px: { w, h }, w: w / EM, h: h / EM };
+    return this.block(hand, wrap(text, this.width(hand), this.em * SCALE[hand] * HANDS[hand].leading, wide));
+  }
+
+  /** The same for one certain place: rows and letter size (in panel units) that suit this room best. */
+  fit(text: string, hand: number, room: Room): Composed & { size: number } {
+    const { em } = this, width = this.width(hand), { rows, size } = fill(text, room, { width: s => width(s) / em, leading: SCALE[hand] * HANDS[hand].leading, rim: { w: 5 / em, h: 0.12 * SCALE[hand] + 1 / em } });
+    return { ...this.block(hand, rows), size };
+  }
+
+  private block(hand: number, rows: string[]): Composed {
+    const em = this.em * SCALE[hand], w = Math.ceil(Math.max(...rows.map(this.width(hand)))) + 4, h = Math.ceil(em * HANDS[hand].leading * rows.length + em * 0.12);
+    return { hand, rows, px: { w, h }, w: w / this.em, h: h / this.em };
   }
 
   /** Draws the text. Returns undefined when the sheet is full. */
   write(c: Composed): InkBlock | undefined {
-    const em = EM * SCALE[c.hand], line = em * HANDS[c.hand].leading, { w, h } = c.px, H = this.canvas.height;
+    const em = this.em * SCALE[c.hand], line = em * HANDS[c.hand].leading, { w, h } = c.px, H = this.canvas.height;
     if (this.x + w + PAD > SIZE) { this.x = PAD; this.y += this.row + PAD; this.row = 0; }
     if (this.y + h + PAD > H) { console.warn('Ink sheet is full, left out:', c.rows.join(' ')); return undefined; }
     this.width(c.hand);
@@ -58,8 +69,20 @@ export class InkSheet {
   }
 
   private width(hand: number) {
-    this.g.font = HANDS[hand].font.replace('#', String(EM * SCALE[hand]));
+    this.g.font = HANDS[hand].font.replace('#', String(this.em * SCALE[hand]));
     return (s: string) => this.g.measureText(s).width;
+  }
+}
+
+/** A sheet just high enough for these lines, each in its room, and all of them written on it. Very many get smaller letters rather than none. */
+export function writeInto<T extends { text: string; hand: number; room: Room }>(all: T[]): { ink: InkSheet; written: { of: T; composed: Composed & { size: number }; block: InkBlock }[] } {
+  for (let em = 40; ; em *= 0.85) {
+    const trial = new InkSheet(1, em), sorted = all.map(of => ({ of, composed: trial.fit(of.text, of.hand, of.room) })).sort((a, b) => b.composed.px.h - a.composed.px.h);
+    let x = PAD, y = PAD, row = 0;                                             // the same walk as in `write`
+    for (const { composed: { px: { w, h } } } of sorted) { if (x + w + PAD > SIZE) { x = PAD; y += row + PAD; row = 0; } x += w + PAD; row = Math.max(row, h); }
+    const high = y + row + PAD; trial.texture.dispose(); if (high > SIZE && em > 8) continue;
+    const ink = new InkSheet(Math.min(SIZE, Math.ceil(high / 64) * 64), em);
+    return { ink, written: sorted.flatMap(s => { const block = ink.write(s.composed); return block ? [{ ...s, block }] : []; }) };
   }
 }
 

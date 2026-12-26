@@ -12,8 +12,8 @@ import type { Note } from './wall/wall';
 
 const PX = 100;                                    // CSS px per panel unit before scaling
 
-/** What hangs on one panel. */
-export interface Hung { sheets: Sheet[]; written: Note[]; lines: SampleLine[] }
+/** What hangs on one panel: `line` of a note counts in `lines`. */
+export interface Hung<L extends { text: string } = SampleLine> { sheets: Sheet[]; written: Note[]; lines: L[] }
 
 export interface TextParts { box: HTMLElement; notes: HTMLElement; picture: HTMLElement; status: HTMLElement; panels: HTMLElement }
 
@@ -36,10 +36,10 @@ export class TextLayer {
   private stage = '';
   private at = -1;                                  // panel whose notes are written out
   private late = 0;
-  private hung: (Hung | undefined)[] = [];
+  private hung: (Hung<{ text: string }> | undefined)[] = [];
   private buttons: HTMLButtonElement[];
 
-  constructor(private parts: TextParts, private infos: PanelInfo[], enter: (panel: number) => void) {
+  constructor(private parts: TextParts, private infos: PanelInfo[], enter: (panel: number) => void, private beside = ' 두루마리 네 개는 당겨서 읽어요.') {
     parts.box.style.width = `${PANEL.w * PX}px`; parts.box.style.height = `${PANEL.h * PX}px`;
     this.buttons = infos.map((p, i) => {
       const b = document.createElement('button'), name = document.createElement('span');
@@ -64,7 +64,7 @@ export class TextLayer {
   }
 
   /** Call it when the paper of a panel is up. */
-  show(panel: number, hung: Hung) {
+  show(panel: number, hung: Hung<{ text: string }>) {
     this.hung[panel] = hung;
     if (panel === this.at || this.at < 0) { this.at = panel; this.writeNotes(); }
   }
@@ -150,7 +150,7 @@ export class TextLayer {
     }
 
     const { title } = this.infos[panel], gaps = [...this.absent].sort().map(i => this.infos[i]);
-    const stage = whole ? `${gaps.length ? `병풍이 보여요. ${absent(...gaps)}` : '여섯 폭 병풍이 모두 보여요.'} 한 폭을 고르면 가까이 볼 수 있어요. 두루마리 네 개는 당겨서 읽어요.`
+    const stage = whole ? `${gaps.length ? `병풍이 보여요. ${absent(...gaps)}` : '여섯 폭 병풍이 모두 보여요.'} 한 폭을 고르면 가까이 볼 수 있어요.${this.beside}`
       : wide > 0.12 ? '병풍이 펼쳐지고 있어요.' : this.absent.has(panel) ? absent(this.infos[panel]) : far >= 0.9 ? `${title} 그림 한 폭이 보여요.`
       : far >= 0.3 ? '종이들이 그림으로 모이고 있어요.' : '한 줄을 읽을 수 있는 거리예요.';
     if (stage !== this.stage) { this.stage = stage; this.parts.status.textContent = stage; }

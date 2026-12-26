@@ -10,7 +10,7 @@ export interface PublicLine {
   id: string; text: string; mind?: Mind; paper: PaperKey; form: PublicForm; stickers: Sticker[];
   /** the line this one goes on from, if that one is still shown */
   replyTo?: string;
-  /** which folding screen, from 1, and which place on it: an index into src/data/slots.json. Every line has both from #21 on */
+  /** which folding screen, from 1, and which place on it: an index into src/data/slots.json. Every line has both, unless it is hidden */
   screen?: number; slot?: number;
   /** how many devices said "나도요" */
   metoo: number;
@@ -29,7 +29,11 @@ export interface State {
   from?: number; until: number;
   /** how many lines everybody can read */
   lines: number;
+  /** how many folding screens there are, the last one still filling, and how many places each has */
+  screens: number; perScreen: number;
 }
+/** what everybody can read on one folding screen, in the order of the places */
+export interface ScreenLines { screen: number; lines: PublicLine[] }
 
 export interface NewLine {
   text: string; mind?: Mind; paper: PaperKey; form: PublicForm; stickers: Sticker[]; replyTo?: string;
@@ -74,6 +78,7 @@ export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number 
   POST   /api/lines                NewLine  X-Device        201 OwnLine, 200 when the key was there already
   GET    /api/lines?q&mind&before&limit                     Page
   GET    /api/lines/:id            [X-Line-Key]             PublicLine, or OwnLine with the key
+  GET    /api/screens/:screen                               ScreenLines
   DELETE /api/lines/:id            X-Line-Key               204; `not-allowed` with another key, `missing` when it is gone
   POST   /api/mine                 { keys }                 Mine: the writer's own lines, 50 keys at most
   POST   /api/admin/login          { password }             204, cookie: HttpOnly, SameSite=Strict, Path=/api/admin, Secure in public
@@ -82,8 +87,7 @@ export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number 
   POST   /api/admin/lines/:id      { status: 'shown' | 'hidden' }   AdminLine
   Below /api/admin `not-allowed` means: sign in (again), and `closed`: this server has no password for the admin.
 
-  Agreed, comes with its ticket. State grows along: `screens` and `perScreen` (#21), `metoo` (#23), `closed: 'paused'` and `contact` (#24).
-  GET    /api/screens/:screen                               { screen, lines: PublicLine[] }, the shown lines       #21
+  Agreed, comes with its ticket. State grows along: `metoo` (#23), `closed: 'paused'` and `contact` (#24).
   PUT    /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
   DELETE /api/lines/:id/metoo      X-Device                 { metoo }                                             #23
   POST   /api/lines/:id/report     { reason }  X-Device     204                                                   #23
