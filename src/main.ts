@@ -12,6 +12,7 @@ import { Lamp } from './lamp';
 import { layoutPanel, paintingFromPixels, type Painting } from './layout';
 import { Intro } from './intro';
 import { Motion } from './motion';
+import { litOf, tiedOf } from './read/demo';
 import { Examples } from './read/examples';
 import { Album, Photos } from './photo/photos';
 import { Reader } from './read/reader';
@@ -213,15 +214,15 @@ async function start() {
   flow.onPinned(({ line, kept, note }) => reveal.play(line, kept, note)); flow.mine.onLost = (line, note) => reveal.lost(line, note);
   flow.mine.find = line => reveal.play(line);
   reader.onTake = () => { reveal.close(); lamp.taken(); ties.taken(); sound.play('paper', 0.6); };
-  const lamp = new Lamp(scene, up, flow.mine, examples, texts, reader, ms => { motion.sleep(); fly(camera.wholeView(), ms, true); });
-  const ties = new Ties(scene, store, examples, flow.mine, reader); ties.lit = ref => lamp.has(ref); ties.loose = () => flow.loose; ties.refresh();
+  const lamp = new Lamp(scene, litOf(scene, up, flow.mine, examples), texts, reader, ms => { motion.sleep(); fly(camera.wholeView(), ms, true); });
+  const papers = tiedOf(scene, store, examples, flow.mine), ties = new Ties(scene, papers, reader); ties.lit = ref => lamp.has(ref); ties.loose = () => flow.loose; ties.refresh();
   /** What the page says about the lines on the wall stays true when the visitor's own hang among them. */
   const tellWhose = () => {
     const own = flow.mine.lines.length > 0; $('whose').textContent = own ? '내 글 말고는' : '벽에 붙은 글은';
     $('notes').setAttribute('aria-label', `벽에 붙은 한 줄. ${own ? '내 글 말고는 ' : ''}모두 가상의 예시 글이에요. 화살표로 옆 종이로 가고 엔터로 크게 읽어요.`);
   };
   flow.mine.onChange = () => { ties.refresh(); lamp.gather(); tellWhose(); }; tellWhose();
-  flow.front = ref => { const look = ties.look(ref), at = ties.locate(ref); return look && at && { ...look, ...at }; };
+  flow.front = ref => { const look = papers.look(ref), at = papers.locate(ref); return look && at && { ...look, ...at }; };
   ties.onAnswer = to => { quiet(); flow.answer(to); };
   const quiet = () => { reveal.leave(); lamp.off(); motion.sleep(); motion.prepare(); };
   examples.onStamp = there => { if (there) sound.play('stamp'); };
