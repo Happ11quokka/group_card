@@ -9,7 +9,20 @@
 - Railway 프로젝트 `saehae-hanjul`, 서비스 `web`, 환경 `production`. 다른 Railway 프로젝트와 연결되어 있지 않다.
 - 1단계는 정적 페이지다. `Dockerfile`이 빌드하고 Caddy가 내보낸다. 서버에 저장하는 것은 없다. `village`부터는 Node 서버(`server/`)가 내보낸다.
 
-## 다시 배포하기
+## 테스트 주소
+
+진행 상황을 휴대폰으로 보는 곳이다. 운영과 다른 Railway 프로젝트(`saehae-hanjul-test`)라서 여기서 무엇을 해도 운영 주소는 바뀌지 않는다.
+
+- 주소: https://web-production-16617a05.up.railway.app (검색에 나오지 않음)
+- 서비스 `web`과 `Postgres`를 싱가포르(`asia-southeast1`)에 두었다. 한국에서 가장 가까운 지역이다.
+- 올리기: `tools/deploy-test.sh` (커밋한 것만, 기본은 `village` 브랜치). 다시 올려도 글은 남는다.
+- 되돌리기: Railway 화면에서 `saehae-hanjul-test` → `web` → Deployments → 이전 배포의 메뉴 → Rollback. 또는 `tools/deploy-test.sh <이전 커밋>`.
+- 설정은 Railway의 `web` → Variables에만 있다. `SECRET`과 `DATABASE_URL`은 들어 있다. 아래 셋이 없으면 읽기만 된다.
+  - `ADMIN_PASSWORD`: 제작자가 직접 넣는다. 길게 정한다.
+  - `CONTACT`: 개인정보 안내에 적을 전용 메일 주소.
+  - `STORED_IN`: 글을 두는 지역. 볼륨이 정말 그 지역에 있는지 확인하고 적는다.
+
+## 다시 배포하기 (운영, 1단계의 기록)
 
 ```sh
 npm test && npm run test:browser          # 브라우저 검사는 3분쯤 걸린다. Google Chrome이 설치되어 있어야 한다
