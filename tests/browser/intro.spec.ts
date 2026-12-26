@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const opening = (page: Page) => page.getByRole('region', { name: /한옥 문이 열리고/ });

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { colorGap, readPng, shrink, type Picture } from './pixels';
 
 const button = (page: Page, name: string | RegExp, exact = true) => page.getByRole('button', { name, exact });

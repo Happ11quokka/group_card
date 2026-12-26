@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { colorGap, contrast, readPng, relief, shrink, similarity, type Box, type Picture } from './pixels';
 
 /**

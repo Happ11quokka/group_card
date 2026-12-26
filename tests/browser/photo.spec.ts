@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { colorGap, readPng, shrink } from './pixels';
 
 // Drawn by us (a plush dog in a hanok), saved like a photo from a phone: lying on its side, with place and camera inside.
@@ -37,7 +37,7 @@ test('a photo becomes a sticker, stays on the device and is there again after a 
   const answer = page.waitForResponse(r => new URL(r.url()).pathname === '/'); await desk(page);
   expect((await answer).headers()['content-security-policy']).toContain("connect-src 'self'");          // the policy of the public server is on
   // the notice comes first, the model only with the wish to choose a photo
-  await expect(page.getByText('얼굴이나 개인정보가 없는 사진을 써 주세요. 사진은 기기 밖으로 나가지 않습니다.')).toBeVisible();
+  await expect(page.getByText('얼굴이나 개인정보가 없는 사진을 써 주세요. 사진은 기기 밖으로 나가지 않아요.')).toBeVisible();
   const model = () => asked.filter(r => /\.(onnx|wasm|bin)$/.test(r.url)); expect(model()).toHaveLength(0);
   await file(page).setInputFiles(DOG);
   await expect(button(page, '원본 그대로')).toBeVisible(); await text(page).fill('산책 신청도 한 번에!');        // nobody has to wait
@@ -82,7 +82,7 @@ test('without the model, or without the patience, the original goes up', async (
 test('a photo is a piece on a memo as well, cut out or whole', async ({ page }) => {
   test.setTimeout(90_000);
   await desk(page, /^메모지/); await text(page).fill('우리 집 막내'); await button(page, /꾸미기$/).click(); await button(page, '사진').click();
-  await expect(page.getByText(/사진은 기기 밖으로 나가지 않습니다/)).toBeVisible(); await file(page).setInputFiles(DOG);
+  await expect(page.getByText(/사진은 기기 밖으로 나가지 않아요/)).toBeVisible(); await file(page).setInputFiles(DOG);
   const piece = page.getByRole('application', { name: '종이에 붙인 스티커' }).getByRole('button', { name: /^내 사진/ }); await expect(piece).toHaveCount(1);
   const shape = () => piece.evaluate((b: HTMLElement) => b.offsetWidth / b.offsetHeight);
   await expect(state(page)).toHaveText('배경을 지웠어요.', { timeout: 45_000 }); const cut = await shape();

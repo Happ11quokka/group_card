@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './test';
 import { colorGap, contrast, readPng, shrink, type Box } from './pixels';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -31,8 +31,9 @@ async function pick(page: Page): Promise<{ text: string; box: Box }> {
 }
 /** Where the paper is on the screen once it is held. */
 const paper = async (page: Page) => {
-  const held = page.locator('.hand .held'); let last = '';
-  await expect(async () => { const now = (await held.getAttribute('style'))!, same = now === last; last = now; expect(same).toBe(true); }).toPass({ intervals: [250] });
+  const held = page.locator('.hand .held');
+  // in the hand it has its full size; on the way there it is still drawn smaller
+  await expect.poll(() => held.evaluate(e => { const m = new DOMMatrix(getComputedStyle(e).transform); return Math.min(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)); })).toBeGreaterThan(0.995);
   return (await held.boundingBox())!;
 };
 const said = (l: Locator, text: string) => expect(l).toHaveAccessibleDescription(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));

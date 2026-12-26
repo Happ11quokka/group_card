@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const text = (page: Page) => page.getByRole('textbox', { name: '한 줄 쓰기' });

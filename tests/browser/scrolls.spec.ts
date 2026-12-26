@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 
 const TOPICS = [['하늘', '온라인', /학/], ['땅', '창구 방문', /기와집/], ['물', '서류·절차', /거북이/], ['불', '안내·용어', /청사초롱/]] as const;
 const MINE = '저도 갈게요. 돗자리는 제가 챙길게요';

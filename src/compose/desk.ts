@@ -249,10 +249,13 @@ export class Desk {
 
   // ---- seal
   private stamp(mind: Mind, from: HTMLElement, byKeyboard: boolean) {
-    this.draft.mind = mind; this.warn('');
+    this.draft.mind = mind; this.warn(''); const at = document.activeElement;
     const next = () => {
+      // whoever has gone on to the words or somewhere else in the meantime is not called back
+      const now = document.activeElement, gone = now !== at && this.box.contains(now);
       this.show(); this.pull('paper');
       this.hooks.say(`${mind} 낙관을 찍었어요. 이제 종이를 고르고 한 줄을 적어요.`);
+      if (gone) return;
       // with a mouse one can type right away; on a phone the keyboard would cover the colours
       if (byKeyboard) el(this.box, `[data-paper='${this.draft.paper}']`).focus();
       else if (matchMedia('(hover: hover) and (pointer: fine)').matches) this.text.focus({ preventScroll: true });

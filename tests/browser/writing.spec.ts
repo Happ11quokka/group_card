@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { colorGap, readPng, relief, shrink, type Box } from './pixels';
 
 const TEXT = '등본 한 장이면 다 되는 새해가 오면 좋겠어요';
@@ -61,7 +61,7 @@ test('one line goes up without a name or a login and is still there after a relo
   await open(page);
   await button(page, '한 줄 남기기').click();
   // the only thing to fill in is the line itself
-  await expect(page.locator('input, select, textarea')).toHaveCount(1);
+  await expect(page.locator(':is(input, select, textarea):visible')).toHaveCount(1);
   await expect(page.getByText('40자 남았어요').first()).toBeVisible();
   await button(page, /^제안/).click();
   await button(page, '하양').click();
@@ -196,7 +196,7 @@ test('an own line can be taken off, put back and stays off', async ({ page }) =>
 test('stops a line without mood, without words or with too many letters, and keeps what was written', async ({ page }) => {
   await open(page); await button(page, '한 줄 남기기').click();
   const alert = page.getByRole('alert');
-  await button(page, '벽으로 가져가기').click(); await expect(alert).toHaveText('낙관을 먼저 골라 찍어 주세요.');
+  await button(page, '벽으로 가져가기').click(); await expect(alert).toHaveText('불편, 제안, 바람 가운데 하나를 골라 낙관을 찍어 주세요.');
   await button(page, /^바람/).click(); await expect(button(page, '바람 낙관. 바꾸기')).toBeVisible();
   await button(page, '벽으로 가져가기').click(); await expect(alert).toHaveText('종이에 한 줄을 적어 주세요.');
   await text(page).fill('가'.repeat(43));

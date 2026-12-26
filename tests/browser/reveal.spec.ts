@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { colorGap, readPng, relief, shrink, similarity, type Box } from './pixels';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -103,8 +103,9 @@ test('with reduced motion only the result is there, on every panel', async ({ pa
 });
 
 test('without the clip the scene is complete with the still picture', async ({ page }) => {
-  await page.route('**/motion/*', r => r.abort());
-  await pin(page); await expect(button(page, '닫기')).toBeVisible({ timeout: 20_000 });
+  await page.route('**/motion/*', r => r.abort()); await page.clock.install();
+  await pin(page); await page.clock.runFor(12_000);                        // the whole scene, without sitting through it: the first test does that
+  await expect(button(page, '닫기')).toBeVisible();
   await expect(page.getByText('내 한 줄이 ‘까치와 호랑이’ 그림의 한 조각이 됐어요.', { exact: true })).toBeVisible(); await ringed(page);
   const now = await shot(page), b = (await picture(page).boundingBox())!;
   const png = await page.evaluate(async () => {
@@ -116,32 +117,43 @@ test('without the clip the scene is complete with the still picture', async ({ p
 
 test('on the whole screen the six pictures move one after the other, from one video that comes only when needed', async ({ page }) => {
   const clips: string[] = []; page.on('request', r => { if (r.url().includes('/motion/')) clips.push(r.url()); });
+  // The film is turned by hand here, picture by picture: what is seen at which second of it does not depend on how fast the machine is.
+  // That it runs by itself is seen in the first test.
   await page.addInitScript(() => {
-    const seen = new Set<HTMLMediaElement>(), play = HTMLMediaElement.prototype.play; Object.assign(window, { seen });
-    HTMLMediaElement.prototype.play = function () { seen.add(this); return play.call(this); };
+    const film = new Set<HTMLVideoElement>(); Object.assign(window, { film });
+    HTMLMediaElement.prototype.play = async function () { film.add(this as HTMLVideoElement); };
   });
   await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor(); expect(clips).toEqual([]);
   await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
-  await expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두/); await expect(live(page)).toContainText('차례로 움직여요');
+  await expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두/);
+  const turnTo = async (second: number) => {
+    await page.evaluate(second => new Promise<void>(done => {
+      const [v] = (window as unknown as { film: Set<HTMLVideoElement> }).film; let there = false;
+      v.requestVideoFrameCallback(() => { there = true; }); v.currentTime = second;
+      const look = () => { if (there && !v.seeking) requestAnimationFrame(() => requestAnimationFrame(() => done())); else setTimeout(look, 10); }; look();
+    }), second);
+  };
+  await page.waitForFunction(() => (window as unknown as { film: Set<unknown> }).film.size > 0);
+  await turnTo(0.02); await expect(live(page)).toContainText('차례로 움직여요');
   const names = ['새해 해돋이', '까치와 호랑이', '붉은 양', '복주머니', '방패연', '매화와 달항아리'], all = page.getByRole('group', { name: '병풍 여섯 폭' });
   const measure = () => Promise.all(names.map(async n => (await all.getByRole('button', { name: n }).boundingBox())!));
-  // the pictures are still for the first second, in which the camera arrives
   let boxes = await measure(); for (let last = ''; last !== JSON.stringify(boxes); boxes = await measure()) { last = JSON.stringify(boxes); await page.waitForTimeout(60); }
   const part = (b: Box, y: number, h: number): Box => ({ x: b.x + b.width * 0.08, y: b.y + b.height * y, width: b.width * 0.84, height: b.height * h });
-  const still = await shot(page), before = Date.now(), began: (number | undefined)[] = names.map(() => undefined);
-  while (Date.now() - before < 21_000) {
-    const now = await shot(page), t = Date.now() - before;
+  await page.waitForTimeout(400);                                          // the film has faded in; it shows the still paintings
+  const still = await shot(page), began: (number | undefined)[] = names.map(() => undefined);
+  for (let second = 1; second < 20 && began.includes(undefined); second++) {
+    await turnTo(second); const now = await shot(page);
     boxes.forEach((b, i) => {
       const change = (box: Box, w: number, h: number) => {                 // the strongest change of any spot: a petal is small
         const [a, c] = [shrink(now, box, w, h), shrink(still, box, w, h)]; return Math.max(...Array.from(a.rgb, (v, k) => Math.abs(v - c.rgb[k])));
       };
-      if (change(part(b, 0.06, 0.8), 12, 22) > 0.2) began[i] ??= t;
+      if (change(part(b, 0.06, 0.8), 12, 22) > 0.2) began[i] ??= second;
       // nothing spills over from a neighbour; only the petals really fall past the stripes at the bottom
       if (i < 5) expect(change(part(b, 0.945, 0.02), 6, 1), names[i]).toBeLessThan(0.05);
     });
-    if (began.every(v => v !== undefined)) break;
   }
   test.info().annotations.push({ type: 'movement begins', description: began.join(' ') });
-  expect(began).not.toContain(undefined); expect(began).toEqual([...began].sort((a, b) => a! - b!));
-  expect(clips).toHaveLength(1); expect(await page.evaluate(() => (window as unknown as { seen: Set<unknown> }).seen.size)).toBe(1);
+  // strictly one after the other, by the seconds of the film
+  expect(began).not.toContain(undefined); expect(began).toEqual([...new Set(began)].sort((a, b) => a! - b!));
+  expect(clips).toHaveLength(1); expect(await page.evaluate(() => (window as unknown as { film: Set<unknown> }).film.size)).toBe(1);
 });

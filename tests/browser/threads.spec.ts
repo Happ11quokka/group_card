@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { colorGap, readPng, shrink, type Box, type Picture } from './pixels';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -50,12 +50,15 @@ test('touching a topic lights its papers on all panels, and everything comes bac
   await press(page, isMobile, middle(await example(page, ANSWER)));
   await expect(hand(page)).toHaveAccessibleDescription(`불편: ${ANSWER} #주차`);
   const tag = button(page, '#주차 이야기 모아 보기'); await expect(tag).toHaveText('#주차'); await expect.poll(async () => (await tag.boundingBox())!.height).toBeGreaterThanOrEqual(43); await tag.click();
+  // a sign of life on the wall, and the camera stays here: near by one can look as long as one needs
+  await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true });
   await expect(hand(page)).toBeHidden(); await expect(lamp(page)).toContainText('#주차'); await expect(live(page)).toContainText('#주차 이야기가 적힌 종이만 빛나요. 여섯 폭 모두에 있어요.');
   // near by: these papers are bright, the others dark
-  await page.waitForTimeout(250); const near = readPng(await page.screenshot({ scale: 'css' }));
+  const near = await rest(page);
   expect(brightness(near, front)).toBeGreaterThan(brightness(before, front) * 0.85);
   if (other) expect(brightness(near, other) / brightness(before, other)).toBeLessThan(brightness(near, front) / brightness(before, front) * 0.8);
-  // the camera follows the light to the whole screen; every panel has lights, most of it is dark
+  // left alone, the camera follows the light to the whole screen; every panel has lights, most of it is dark
+  await press(page, isMobile, middle(await example(page, ANSWER))); await tag.click();
   await expect(page.locator('#status')).toContainText('여섯 폭 병풍이 모두 보여요', { timeout: 8000 }); const far = await rest(page);
   for (const name of ['새해 해돋이', '까치와 호랑이', '붉은 양', '복주머니', '방패연', '매화와 달항아리']) {
     const b = (await button(page, `${name} 폭으로 들어가기`).boundingBox())!, cells = shrink(far, b, 40, 70).rgb; let lit = 0, dark = 0;
