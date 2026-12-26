@@ -2,14 +2,11 @@
 // The light starts at the paper one was reading and runs over the wall; the camera follows it to the whole screen.
 import './lamp.css';
 import type { View } from './camera';
-import type { Mine } from './compose/mine';
 import { el, type Scene } from './compose/scene';
-import { KNOWN, type SampleLine } from './data/samples';
-import type { Examples } from './read/examples';
 import type { Paper, Reader } from './read/reader';
 import type { LineRef } from './ref';
-import type { Hung, TextLayer } from './textLayer';
-import { keyOf, topicList } from './topics';
+import type { TextLayer } from './textLayer';
+import { keyOf } from './topics';
 import type { Note } from './wall/wall';
 
 const HTML = `
@@ -23,14 +20,26 @@ const HTML = `
 const TIME = { on: 260, off: 420, run: 2600, stay: 750, back: 2600 };
 const FURTHEST = 74;
 
-interface Stop { panel: number; x: number; y: number; words: string }
+/** where a paper about the topic hangs */
+export interface Stop { panel: number; x: number; y: number; words: string }
+/** The papers there are: those of the demo (read/demo.ts), or the real lines (together/lines.ts). */
+export interface Lit {
+  /** All that is about a topic: notes of every panel, and own papers that hang above them. */
+  about(topic: string): { notes: Set<Note>[]; own: string[]; stops: Stop[] };
+  isOneOf(ref: LineRef, notes: Set<Note>[]): boolean;
+  /** While a topic is lit, only its papers are for taking: true for a sheet that has stepped back. */
+  dim?: (panel: number, note: Note) => boolean;
+  /** `dim` has changed, and these own papers are the ones that shine */
+  relight(own: Set<string>): void;
+}
+type Around = Pick<Scene, 'app' | 'stage' | 'wall' | 'camera' | 'panels' | 'calm' | 'changed' | 'approach' | 'say'>;
 
 export class Lamp {
   readonly box = document.createElement('section');
   private topic?: string; private glowing = false; private clock = 0; private from?: View; private leave = false;
   private notes: Set<Note>[] = []; private own = new Set<string>(); private start?: Stop; private stops: Stop[] = []; private seen = new Set<Stop>(); private last?: Stop;
 
-  constructor(private scene: Scene, private hung: (Hung | undefined)[], private mine: Mine, private examples: Examples, private texts: TextLayer, reader: Reader, private whole: (ms: number) => void) {
+  constructor(private scene: Around, private papers: Lit, private texts: TextLayer, reader: Reader, private whole: (ms: number) => void) {
     this.box.className = 'lamp'; this.box.hidden = true; this.box.innerHTML = HTML; this.box.setAttribute('role', 'group'); this.box.setAttribute('aria-label', '빛나는 주제');
     scene.app.append(this.box);
     el(this.box, '#lamp-off').onclick = () => this.off(true);
@@ -43,7 +52,7 @@ export class Lamp {
   get on() { return this.topic !== undefined; }
   /** true for a paper that is not about the lit topic */
   isDim = (panel: number, note: Note) => !this.notes[panel]?.has(note);
-  has(ref: LineRef) { return this.on && (this.own.has(ref) || this.examples.isOneOf(ref, this.notes)); }
+  has(ref: LineRef) { return this.on && (this.own.has(ref) || this.papers.isOneOf(ref, this.notes)); }
 
   /** Lights a topic, starting at a paper; without one, where the visitor stands. */
   light(topic: string, at?: Pick<Paper, 'panel' | 'x' | 'y'>) {
@@ -68,16 +77,9 @@ export class Lamp {
   /** Looks for all papers about the topic. Call it as well when paper has gone up or come down. */
   gather() {
     const { scene } = this; if (this.topic === undefined) return;
-    const key = keyOf(this.topic), same = (l: SampleLine) => keyOf(l.topic) === key;
-    this.notes = scene.panels.map((_, i) => new Set(this.hung[i]?.written.filter(n => same(this.hung[i]!.lines[n.line]))));
-    const own = this.mine.lines.filter(l => topicList(l.text, KNOWN).some(t => keyOf(t) === key)); this.own = new Set(own.map(l => l.id));
-    this.stops = [
-      ...own.map(l => ({ panel: scene.panels.findIndex(p => p.key === l.spot.panel), x: l.spot.x, y: l.spot.y, words: l.text })),
-      ...this.notes.flatMap((notes, panel) => [...notes].map(n => { const s = this.hung[panel]!.sheets[n.sheet]; return { panel, x: s.x, y: s.y, words: this.hung[panel]!.lines[n.line].text }; })),
-    ];
-    this.seen.clear();
-    this.notes.forEach((notes, i) => scene.wall.light(i, [...notes].map(n => n.sheet))); this.mine.light(this.own);
-    this.texts.light(this.notes, this.topic); this.examples.dim = this.isDim; scene.panels.forEach((_, i) => this.examples.show(i));
+    const { notes, own, stops } = this.papers.about(keyOf(this.topic)); this.notes = notes; this.own = new Set(own); this.stops = stops; this.seen.clear();
+    this.notes.forEach((notes, i) => scene.wall.light(i, [...notes].map(n => n.sheet)));
+    this.texts.light(this.notes, this.topic); this.papers.dim = this.isDim; this.papers.relight(this.own);
   }
 
   /** Light out. `back`: to where one was when it went on, unless one is reading somewhere by now. */
@@ -85,13 +87,13 @@ export class Lamp {
     if (!this.on) return;
     const { scene, from } = this, inside = this.box.contains(document.activeElement);
     this.topic = undefined; this.leave = false; this.box.hidden = true; scene.app.classList.remove('lit');
-    this.examples.dim = undefined; this.texts.light(undefined);
+    this.papers.dim = undefined; this.texts.light(undefined);
     if (scene.calm()) this.dark();
     if (back && from && scene.camera.far > 0.3) scene.camera.flyTo(from, scene.calm() ? 0 : 1500);
     this.from = undefined; if (inside) scene.stage.focus({ preventScroll: true });
     scene.say('모든 종이가 다시 보여요.'); scene.changed();
   }
-  private dark() { this.glowing = false; this.scene.wall.lamp.amount = 0; this.notes = []; this.own.clear(); this.mine.light(this.own); this.scene.panels.forEach((_, i) => { this.scene.wall.light(i, []); this.examples.show(i); }); }
+  private dark() { this.glowing = false; this.scene.wall.lamp.amount = 0; this.notes = []; this.own.clear(); this.scene.panels.forEach((_, i) => this.scene.wall.light(i, [])); this.papers.relight(this.own); }
 
   /** From one lit paper to the closest one that has not been read yet, other words each time. */
   private next() {
@@ -99,7 +101,7 @@ export class Lamp {
     const here = this.last ?? this.start, from = here ? spot(here) : scene.camera.view, away = (s: Stop) => Math.hypot(spot(s).x - from.x, spot(s).y - from.y);
     this.leave = false;
     const pick = () => { const read = new Set([...this.seen].map(s => s.words)); return this.stops.filter(s => !read.has(s.words)).sort((a, b) => away(a) - away(b))[0]; };
-    let to = pick(); if (!to) { this.seen.clear(); to = pick(); } if (!to) return;
+    let to = pick(); if (!to) { this.seen.clear(); if (this.last) this.seen.add(this.last); to = pick() ?? this.last; } if (!to) return;       // round again, not to the one that is there
     this.seen.add(to); this.last = to; scene.approach(to.panel, to, scene.camera.nearHeight, 700 + Math.min(1500, away(to) * 60)); scene.say(`${scene.panels[to.panel].title}: ${to.words}`); scene.changed();
   }
 

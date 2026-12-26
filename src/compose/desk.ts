@@ -21,9 +21,24 @@ const PICTURES: Record<string, string> = {
   photo: `<i><i class="sticker" style="${cellStyle('tiger')}"></i><i class="label"></i></i>`,
 };
 
-const HTML = `
+/** Which desk it is. The one of the public wall has fewer papers, asks for nothing but words, and says first who will read them. */
+export interface Kind {
+  forms: LineForm[];
+  /** the button that ends it */
+  go: string;
+  /** the mood may be left out, and a seal taken off again */
+  free?: boolean;
+  /** what one has to know before writing, as HTML of our own, and what is added to it once a photo is on the paper */
+  care?: string; photos?: string;
+  /** what stands above the choice of a photo */
+  photoNote?: string;
+}
+const DEMO: Kind = { forms: Object.keys(FORMS) as LineForm[], go: '붙일 자리 보기' };
+
+const html = ({ forms, go, free, care, photos = '' }: Kind) => `
   <div class="cloth">
     <h2 id="desk-title" class="visually-hidden">한 줄 남기기</h2>
+    ${care ? `<div class="care"><p>${care}</p><p id="photo-only" role="status" data-text="${photos}"></p></div>` : ''}
     <div class="answering" id="answering" hidden><div class="answering-slip"><i class="skin"></i><b aria-hidden="true">@</b><p id="answering-text"></p></div><button type="button" id="untie">잇지 않기</button><svg aria-hidden="true"></svg></div>
     <div class="own-paper" id="own-paper">
       <div class="skins"><i class="skin"></i></div>
@@ -39,12 +54,12 @@ const HTML = `
         <button type="button" data-tray="paper">종이</button>
         <button type="button" data-tray="pieces">꾸미기</button>
       </div>
-      <div class="drawer" data-drawer="mind" role="group" aria-label="글에 맞는 도장 고르기. 고르면 종이에 찍혀요.">
+      <div class="drawer" data-drawer="mind" role="group" aria-label="글에 맞는 도장 고르기. ${free ? '안 골라도 돼요. ' : ''}고르면 종이에 찍혀요.">
         ${MINDS.map((m, i) => `<button type="button" class="stone" data-mind="${m.key}" aria-pressed="false"><span class="stone-picture" style="--cell:${i}"></span><b>${m.key}</b><small>${m.hint}</small></button>`).join('')}
       </div>
       <div class="drawer" data-drawer="paper">
         <div class="forms" role="group" aria-label="모양 고르기">
-          ${Object.entries(FORMS).map(([key, f]) => `<button type="button" class="form" data-form="${key}" aria-pressed="false" aria-label="${f.name}, ${f.letters}자까지${key === 'scroll' ? '. 앞의 글에 이어 써요' : ''}"><span class="form-picture">${PICTURES[key] ?? PICTURES.memo}</span><b>${f.name}</b><small>${f.letters}자</small></button>`).join('')}
+          ${forms.map(key => [key, FORMS[key]!] as const).map(([key, f]) => `<button type="button" class="form" data-form="${key}" aria-pressed="false" aria-label="${f.name}, ${f.letters}자까지${key === 'scroll' ? '. 앞의 글에 이어 써요' : ''}"><span class="form-picture">${PICTURES[key] ?? PICTURES.memo}</span><b>${f.name}</b><small>${f.letters}자</small></button>`).join('')}
         </div>
         <div class="pads" role="group" aria-label="종이색 고르기">
         ${PAPERS.map(p => `<button type="button" class="pad" data-paper="${p.key}" aria-pressed="false" style="--paper:${css(p.color)}"><span class="pile"><i class="skin"></i><i class="skin"></i><i class="skin"></i></span><b>${p.name}</b></button>`).join('')}
@@ -67,15 +82,15 @@ const HTML = `
         <div class="set photo" data-of="사진" hidden></div>
       </div>
       <div class="drawer" data-drawer="photo" role="group" aria-label="사진 고르기"></div>
-      <div class="drawer" data-drawer="scroll" role="group" aria-label="이어 쓸 두루마리 고르기">
+      ${forms.includes('scroll') ? `<div class="drawer" data-drawer="scroll" role="group" aria-label="이어 쓸 두루마리 고르기">
         <p class="topic-hint" id="topic-hint"></p>
         <div class="topics">${TOPICS.map((t, i) => `<button type="button" class="topic" data-topic="${i}"><span class="topic-picture" style="--col:${i % 2};--row:${Math.floor(i / 2)}"></span><b>${t.name}</b><small>${t.about}</small></button>`).join('')}</div>
-      </div>
+      </div>` : ''}
     </div>
     <p class="notice" id="desk-notice" role="alert"></p>
     <div class="desk-go">
       <button type="button" class="plain" id="desk-close">닫기</button>
-      <button type="button" class="main" id="desk-go">붙일 자리 보기</button>
+      <button type="button" class="main" id="desk-go">${go}</button>
       <div class="topic-row" id="topic-row" role="group" aria-label="많이 쓰는 주제" hidden></div>
     </div>
   </div>`;
@@ -88,7 +103,7 @@ const FINE = '(hover: hover) and (pointer: fine)';
 const LEAST = 170;
 
 type Tray = 'mind' | 'paper' | 'pieces' | 'scroll' | 'photo';
-interface Hooks { go(): void; ask(): Refusal | undefined; close(): void; /** on to the end of one of the hanging scrolls */ scroll(topic: number): void; /** the paper this one goes on from */ front(ref: LineRef): Look | undefined; calm(): boolean; say(text: string): void; /** the seal is down */ sealed(): void; /** something on the paper is different now */ changed(): void }
+interface Hooks { go(): void; ask(): Refusal | undefined; close(): void; /** on to the end of one of the hanging scrolls */ scroll?(topic: number): void; /** the paper this one goes on from */ front(ref: LineRef): Look | undefined; calm(): boolean; say(text: string): void; /** the seal is down */ sealed(): void; /** something on the paper is different now */ changed(): void }
 
 export class Desk {
   readonly box = document.createElement('section');
@@ -103,8 +118,8 @@ export class Desk {
   private full = false;
   private draft!: Draft; private pen = document.createElement('canvas').getContext('2d')!;
 
-  constructor(parent: HTMLElement, private art: FaceArt, photos: Photos, private hooks: Hooks) {
-    this.box.className = 'desk'; this.box.hidden = true; this.box.innerHTML = HTML;
+  constructor(parent: HTMLElement, private art: FaceArt, photos: Photos, private hooks: Hooks, private kind = DEMO) {
+    this.box.className = 'desk'; this.box.hidden = true; this.box.innerHTML = html(kind);
     this.box.tabIndex = -1; this.box.setAttribute('role', 'dialog'); this.box.setAttribute('aria-modal', 'true'); this.box.setAttribute('aria-labelledby', 'desk-title');
     parent.append(this.box);
     this.paper = el(this.box, '#own-paper'); this.text = el(this.box, '#line-text'); this.count = el(this.box, '#line-count');
@@ -113,7 +128,7 @@ export class Desk {
     this.photo = new PhotoTray(photos, {
       place: key => { this.warn(''); if (this.draft.form === 'photo') { this.draft.photo = key; this.show(); this.write(); } else this.pieces.add(PHOTO_KIND + key); },
       swap: (from, to) => this.swap(from, to), say: hooks.say,
-    });
+    }, kind.photoNote);
     el(this.box, '#photo-blank').onclick = () => { this.pull('photo'); el(this.box, '#photo-file').click(); };
     this.marks.style.fontFamily = this.text.style.fontFamily = HAND.font.replace(/^.*#px /, '');
 
@@ -131,7 +146,7 @@ export class Desk {
     // While decorating, a touch beside a piece only lets go of it; the keyboard of a phone would be in the way.
     this.text.addEventListener('mousedown', e => { if (this.pieces.picked) { e.preventDefault(); this.pieces.pick(undefined); } });
     el(this.box, '.cloth').addEventListener('pointerdown', e => { if (!(e.target as Element).closest('button, textarea, .piece')) this.pieces.pick(undefined); });
-    this.box.querySelectorAll<HTMLElement>('[data-topic]').forEach(b => b.onclick = () => hooks.scroll(Number(b.dataset.topic)));
+    this.box.querySelectorAll<HTMLElement>('[data-topic]').forEach(b => b.onclick = () => hooks.scroll?.(Number(b.dataset.topic)));
     this.seal.onclick = () => { this.pull('mind'); el(this.box, `[data-mind='${this.draft.mind ?? MINDS[0].key}']`).focus(); };
     el(this.box, '#desk-go').onclick = () => hooks.go();
     el(this.box, '#desk-close').onclick = () => hooks.close();
@@ -162,7 +177,7 @@ export class Desk {
 
   open(draft: Draft) {
     this.draft = draft; this.photo.begin(draft); this.pieces.use(draft); this.text.value = draft.text; this.box.hidden = false; this.box.classList.remove('leaving');
-    this.showFront(); this.offerTopics(false); this.warn(''); this.mark(); this.room(); this.show(); this.pull(draft.mind ? 'paper' : 'mind'); this.write(); this.tieFront();
+    this.showFront(); this.offerTopics(false); this.warn(''); this.mark(); this.room(); this.show(); this.pull(draft.mind || this.kind.free ? 'paper' : 'mind'); this.wait(false); this.write(); this.tieFront();
     // the paper is what matters: with a mouse one writes at once; on a phone the keyboard would come up over everything else there is to see
     this.asked = false; (matchMedia(FINE).matches ? this.text : this.box).focus({ preventScroll: true }); this.box.scrollTop = 0;
     if (!this.hooks.calm()) el(this.box, '.cloth').animate([{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1)' });
@@ -178,6 +193,14 @@ export class Desk {
     else { this.text.focus(); if (no.from !== undefined) this.text.setSelectionRange(no.from, no.to ?? no.from); }
     if (!this.hooks.calm()) this.paper.animate([0, -7, 6, -4, 2, 0].map(x => ({ transform: `translateX(${x}px) rotate(-1.2deg)` })), 340);
   }
+
+  /** The line is on its way: nothing on the paper changes until it is known what became of it. */
+  wait(on: boolean) { this.box.classList.toggle('sending', on); this.text.readOnly = on; el(this.box, '#desk-go').setAttribute('aria-disabled', String(on)); this.name(on ? '붙이는 중이에요' : this.kind.go); }
+  /** Something that no change of the words can mend. `again`: but another try may. */
+  trouble(message: string, again: boolean) { this.warn(message); this.name(again ? '다시 시도' : this.kind.go); el(this.box, '#desk-go').focus({ preventScroll: true }); }
+  private name(go: string) { const b = el(this.box, '#desk-go'); if (b.textContent !== go) b.textContent = go; }
+  /** Looks again at the paper this one goes on from. */
+  tied() { if (!this.box.hidden) { this.showFront(); this.room(); this.write(); } }
 
   private warn(text: string) { if (this.notice.textContent !== text) { this.notice.textContent = text; this.room(); } }
 
@@ -250,7 +273,8 @@ export class Desk {
     this.photo.use(this.draft, this.pieces.picked?.kind);
     const one = !!this.pieces.picked, acts = el(this.box, '#piece-acts');
     if (!one && acts.contains(document.activeElement)) el(this.box, '.set:not([hidden]) button').focus({ preventScroll: true });
-    el(this.box, '#topic-hint').textContent = this.draft.replyTo ? '두루마리에는 글만 옮겨요. 붉은 실은 이 종이에 남아요.' : this.draft.stickers.length ? '두루마리에는 글만 옮겨요. 스티커는 이 종이에 남아요.' : '두루마리는 여럿이 이어 쓰는 긴 종이예요. 어디에 쓸지 골라 주세요.';
+    const only = this.box.querySelector<HTMLElement>('#photo-only'), photos = this.draft.stickers.some(s => s.kind.startsWith(PHOTO_KIND)) ? only?.dataset.text ?? '' : ''; if (only && only.textContent !== photos) { only.textContent = photos; this.room(); }
+    const hint = this.box.querySelector('#topic-hint'); if (hint) hint.textContent = this.draft.replyTo ? '두루마리에는 글만 옮겨요. 붉은 실은 이 종이에 남아요.' : this.draft.stickers.length ? '두루마리에는 글만 옮겨요. 스티커는 이 종이에 남아요.' : '두루마리는 여럿이 이어 쓰는 긴 종이예요. 어디에 쓸지 골라 주세요.';
     acts.hidden = !one; el(this.box, '#piece-hint').hidden = one;
     this.paper.classList.toggle('stuck', !!this.draft.stickers.length); this.paper.classList.toggle('slipped', needsSlip(this.draft, this.art.pictures));
   }
@@ -260,6 +284,7 @@ export class Desk {
 
   // ---- seal
   private stamp(mind: Mind, from: HTMLElement, byKeyboard: boolean) {
+    if (this.kind.free && this.draft.mind === mind) { this.draft.mind = undefined; this.show(); this.hooks.say(`${mind} 도장을 지웠어요.`); return; }
     this.draft.mind = mind; this.warn(''); const at = document.activeElement;
     const next = () => {
       // whoever has gone on to the words or somewhere else in the meantime is not called back
@@ -319,7 +344,7 @@ export class Desk {
   private typed() {
     const v = capped(this.text.value.replace(/\s*\n\s*/g, ' '), this.draft.text);
     if (v !== this.text.value) this.text.value = v;
-    this.draft.text = v; this.asked = false; this.hooks.changed(); if (this.mending) this.mended(); else { this.warn(''); this.mark(); }
+    this.draft.text = v; this.asked = false; this.name(this.kind.go); this.hooks.changed(); if (this.mending) this.mended(); else { this.warn(''); this.mark(); }
     this.write(); this.offerTopics();
   }
 
@@ -389,7 +414,7 @@ export class Desk {
     this.box.querySelectorAll<HTMLElement>('[data-mind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mind === mind)));
     this.box.querySelectorAll<HTMLElement>('[data-paper]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.paper === paper)));
     this.seal.classList.toggle('printed', !!mind); this.seal.style.setProperty('--cell', String(Math.max(0, MINDS.findIndex(m => m.key === mind))));
-    this.seal.setAttribute('aria-label', mind ? `${mind} 도장. 바꾸기` : '도장 찍을 자리. 고르기');
+    this.seal.setAttribute('aria-label', mind ? `${mind} 도장. 바꾸기` : `도장 찍을 자리. ${this.kind.free ? '안 찍어도 돼요. ' : ''}고르기`);
   }
 
   private room() {
@@ -397,11 +422,11 @@ export class Desk {
     const v = window.visualViewport, h = v?.height ?? innerHeight;
     this.box.style.setProperty('--room', `${h}px`); this.box.style.setProperty('--room-top', `${v?.offsetTop ?? 0}px`);
     // The paper gets what the rest of the cloth leaves: a drawer with more in it than usual, a notice or larger letters make it smaller, but only as far as one can still write on it.
-    const cloth = el(this.box, '.cloth'), { form } = this.draft, least = LEAST / Math.max(tall(form), 0.7), typing = this.box.classList.contains('typing');
+    const cloth = el(this.box, '.cloth'), care = cloth.querySelector<HTMLElement>('.care'), { form } = this.draft, least = LEAST / Math.max(tall(form), 0.7), typing = this.box.classList.contains('typing');
     const wide = (tight: boolean) => {
       this.box.classList.toggle('tight', tight); const s = getComputedStyle(cloth), beside = s.gridTemplateColumns.split(' ').length > 1;
-      if (beside && !tight && ['.tray', '.notice', '.desk-go'].reduce((sum, q) => sum + el(cloth, q).offsetHeight + 12, 20) > h) return 0;       // the other column is too high
-      return (h - (beside ? parseFloat(s.paddingTop) + parseFloat(s.paddingBottom) + (this.draft.replyTo ? 70 : 0) : cloth.offsetHeight - this.paper.offsetHeight)) / tall(form);
+      if (beside && !tight && [...cloth.querySelectorAll<HTMLElement>(':scope > :is(.tray, .notice, .desk-go)')].reduce((sum, e) => sum + e.offsetHeight + 12, 20) > h) return 0;       // the other column is too high
+      return (h - (beside ? parseFloat(s.paddingTop) + parseFloat(s.paddingBottom) + (this.draft.replyTo ? 70 : 0) + (care ? care.offsetHeight + 12 : 0) : cloth.offsetHeight - this.paper.offsetHeight)) / tall(form);
     };
     // too low for all of it: what is not needed for typing goes away meanwhile. On a phone held sideways paper and drawers lie side by side and need less
     let room = wide(false); if (typing && (room < least || h < (innerWidth < 600 ? 560 : 330))) room = wide(true);
@@ -409,7 +434,7 @@ export class Desk {
   }
 
   private keepFocus(e: KeyboardEvent) {
-    const all = [...this.box.querySelectorAll<HTMLElement>('button, textarea, input')].filter(b => b.checkVisibility({ visibilityProperty: true }));
+    const all = [...this.box.querySelectorAll<HTMLElement>('a[href], button, textarea, input')].filter(b => b.checkVisibility({ visibilityProperty: true }));
     const first = all[0], last = all.at(-1)!;
     if (e.shiftKey && (document.activeElement === first || document.activeElement === this.box)) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }

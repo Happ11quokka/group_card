@@ -5,14 +5,14 @@
 .skip { position: fixed; z-index: 9; left: 50%; top: 8px; translate: -50% -200%; padding: .75rem 1.25rem; background: var(--ink); color: #fff6e6; font-size: 1.125rem; }
 .skip:focus { translate: -50% 0; outline: 3px solid #fff6e6; outline-offset: -6px; }
 
-.slip, .walk, .tools button, .notice { background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #3a241826, 0 8px 20px #3a241833; }
-.slip { position: fixed; z-index: 2; left: var(--edge); top: max(8px, env(safe-area-inset-top)); max-width: calc(100vw - 2 * var(--edge)); padding: .5rem 1rem .5rem 1.75rem; line-height: 1.3; pointer-events: none; }
-.slip::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: linear-gradient(#c8321f 0 20%, #f0b429 0 40%, #1f4fa3 0 60%, #2c7a56 0 80%, #ef8fa5 0); }
-.slip h1 { font-size: 1.375rem; letter-spacing: -.02em; }
-.slip p { font-size: 1.0625rem; } .slip p:empty { display: none; }
-.slip nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; font-size: 1.0625rem; pointer-events: auto; }
-.slip nav a { display: grid; place-items: center; min-height: 2.75rem; color: var(--brick); text-underline-offset: 4px; }
-:is(.slip, .instead, .foot) a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+#slip, .walk, .tools button, .foot .notice { background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #3a241826, 0 8px 20px #3a241833; }
+#slip { position: fixed; z-index: 2; left: var(--edge); top: max(8px, env(safe-area-inset-top)); max-width: calc(100vw - 2 * var(--edge)); padding: .5rem 1rem .5rem 1.75rem; line-height: 1.3; pointer-events: none; }
+#slip::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: linear-gradient(#c8321f 0 20%, #f0b429 0 40%, #1f4fa3 0 60%, #2c7a56 0 80%, #ef8fa5 0); }
+#slip h1 { font-size: 1.375rem; letter-spacing: -.02em; }
+#slip p { font-size: 1.0625rem; } #slip p:empty { display: none; }
+#slip nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; font-size: 1.0625rem; pointer-events: auto; }
+#slip nav a { display: grid; place-items: center; min-height: 2.75rem; color: var(--brick); text-underline-offset: 4px; }
+:is(#slip, .instead, .foot) a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 /* like the buttons of the demo, but all in one place */
 .foot { position: fixed; z-index: 2; left: var(--edge); right: max(14px, env(safe-area-inset-right)); bottom: var(--foot); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; pointer-events: none; }
@@ -26,24 +26,24 @@
 .foot .tools #write { flex: 1 0 auto; padding-inline: 1.75rem; background: var(--brick); color: #fff6e6; font-size: 1.3125rem; text-decoration: none; box-shadow: 0 2px 3px #3a241840, 0 6px 14px #3a24183d; }
 .foot .tools #write:hover { filter: brightness(1.06); }
 .foot .tip { pointer-events: none; white-space: normal; font-size: 1.0625rem; margin-right: auto; }
-.notice { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; padding: .5rem 1rem; margin-right: auto; font-size: 1.0625rem; line-height: 1.4; }
-.notice button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--brick); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.notice button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.foot .notice { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; padding: .5rem 1rem; margin-right: auto; font-size: 1.0625rem; line-height: 1.4; }
+.foot .notice button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--brick); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.foot .notice button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 839.9px) {
-  .foot { justify-content: center; } .foot .tip, .notice { margin-inline: auto; } .foot .tools { flex: 1 1 100%; }
+  .foot { justify-content: center; } .foot .tip, .foot .notice { margin-inline: auto; } .foot .tools { flex: 1 1 100%; }
   .foot .tools :is(button, a):not(#in, #out) { padding-inline: .75rem; } .foot .tools #write { flex: 1 1 auto; }
 }
 @media (max-width: 339.9px) { .foot .tools :is(#in, #out) { display: none; }     /* two fingers and the button beside them do the same */
   .foot .walk button, .foot .walk #whole { min-width: 2.75rem; padding-inline: .5rem; } .foot .walk span { min-width: 0; } }
 /* very large letters on a small window: title, buttons and pictures come first, all that is only nice to know goes */
-.tight :is(.slip p, .tip, .walk span, .panels span, #in, #out) { display: none !important; }
-.tight .slip { padding: .25rem .75rem .25rem 22px; } .tight .slip h1 { font-size: 1rem; } .tight .slip nav { font-size: .875rem; }
-.tight .foot .tools :is(#write, #toggle) { font-size: 1rem; } .tight .foot .walk :is(button, #whole) { min-width: 44px; padding-inline: .25rem; font-size: 1rem; }
-.tight .foot :is(.walk, .walk button, .tools a, .tools button) { min-height: 56px; }
-.tight:has(#walk:not([hidden])) .slip { visibility: hidden; }
-@media (max-height: 480px) { .slip { padding-block: .125rem; } .slip h1 { font-size: 1.1875rem; } .slip p { display: none; } }
-#app[aria-busy='true'] .foot, .no3d :is(.slip, .foot, .skip) { visibility: hidden; }
-.reading :is(.slip, .foot) { visibility: hidden; }
+.cramped :is(#slip p, .tip, .walk span, .panels span, #in, #out) { display: none !important; }
+.cramped #slip { padding: .25rem .75rem .25rem 22px; } .cramped #slip h1 { font-size: 1rem; } .cramped #slip nav { font-size: .875rem; }
+.cramped .foot .tools :is(#write, #toggle) { font-size: 1rem; } .cramped .foot .walk :is(button, #whole) { min-width: 44px; padding-inline: .25rem; font-size: 1rem; }
+.cramped .foot :is(.walk, .walk button, .tools a, .tools button) { min-height: 56px; }
+.cramped:has(#walk:not([hidden])) #slip { visibility: hidden; }
+@media (max-height: 480px) { #slip { padding-block: .125rem; } #slip h1 { font-size: 1.1875rem; } #slip p { display: none; } }
+#app[aria-busy='true'] .foot, .no3d :is(#slip, .foot, .skip) { visibility: hidden; }
+:is(.reading, .writing) :is(#slip, .foot), .lit :is(.foot, #flags), .no3d :is(.desk, .lamp, .hand) { visibility: hidden; }
 .panels span { font-size: 1.0625rem; }
 @media (max-width: 839.9px) { .panels span { width: 100%; margin-top: 6px; font-size: .9375rem; line-height: 1.2; white-space: normal; text-align: center; } }
 
@@ -55,6 +55,7 @@
 
 .hand .hand-note, .hand .hand-row button { font-size: 1.0625rem; } .hand .hand-row .metoo { font-size: 1.3125rem; } .hand .hand-row .metoo.done { font-size: 1.0625rem; }
 .hand .hand-row:focus { outline: none; }
+.hand-links:not(:empty) + .hand-row:has(.metoo) { margin-top: 22px; }     /* the stamp stands higher than its button */
 
 .instead { max-width: 40rem; margin-inline: auto; padding: 2.5rem 1.25rem; font-size: 1.125rem; line-height: 1.6; }
 .instead h1 { font-size: 1.625rem; line-height: 1.3; }
@@ -65,3 +66,19 @@
 .instead a { color: inherit; } .instead .go { color: #fff6e6; }
 .pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .75rem; margin-top: 2rem; }
 .pictures img { display: block; width: 100%; height: auto; }
+
+/* what one has to know before writing stands above the paper */
+.care { position: relative; width: 100%; max-width: 440px; padding: .375rem .75rem; background: #fbf3e4e6; font-size: 1.0625rem; line-height: 1.4; text-align: center; text-wrap: balance; }
+.care a { position: relative; color: inherit; text-underline-offset: 3px; white-space: nowrap; } .care a::after { content: ''; position: absolute; inset: -12px -6px; } .care a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.care p:empty { display: none; } #photo-only { color: var(--brick-ink); }
+.tight .care { display: none; }
+.sending :is(.own-paper, .tray, #desk-close) { pointer-events: none; opacity: .8; } #desk-go[aria-disabled='true'] { cursor: default; }
+/* a phone held sideways: above the paper, beside the drawers */
+@media (max-height: 520px) and (min-width: 600px) {
+  #app .cloth { grid-template-rows: auto 1fr auto auto; } #app .cloth:has(.answering:not([hidden])) { grid-template-rows: auto auto 1fr auto auto; }
+  .care { grid-area: 1 / 1; max-width: 330px; } #app .own-paper { grid-area: 2 / 1 / 5 / 2; } #app .tray { grid-area: 1 / 2 / 3 / 3; } #app .desk .notice { grid-area: 3 / 2; } #app .desk-go { grid-area: 4 / 2; }
+  #app .answering:not([hidden]) { grid-area: 2 / 1; max-width: 330px; } #app .answering:not([hidden]) ~ .own-paper { grid-area: 3 / 1 / 6 / 2; }
+  #app .answering:not([hidden]) ~ .tray { grid-area: 1 / 2 / 4 / 3; } #app .desk .answering:not([hidden]) ~ .notice { grid-area: 4 / 2; } #app .answering:not([hidden]) ~ .desk-go { grid-area: 5 / 2; }
+}
+/* no room for the names of the pictures between the pictures and the words about the light */
+@media (max-width: 339.9px) { .lit .panels span { visibility: hidden; } }
