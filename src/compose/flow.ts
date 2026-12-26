@@ -23,7 +23,7 @@ export class WritingFlow {
 
   constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore) {
     this.mine = new Mine(scene, store);
-    this.desk = new Desk(scene.app, { go: () => this.toWall(), close: () => this.end(), calm: scene.calm, say: scene.say });
+    this.desk = new Desk(scene.app, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), calm: scene.calm, say: scene.say });
     this.carry = new Carry(scene, {
       back: () => { this.carry.stop(); this.write(); },
       allow: () => !this.stopped(),
