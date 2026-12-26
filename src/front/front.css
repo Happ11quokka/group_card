@@ -69,9 +69,8 @@ nav a:active { translate: 0 1px; }
 .count { z-index: 1; min-height: 2.125rem; margin-bottom: -1.375rem; padding: .25rem clamp(.625rem, 3.6vw, .875rem) .3125rem; rotate: -1.2deg; font-size: 1.0625rem; line-height: 1.4; text-align: center; background: #f8c14a; box-shadow: 0 1px 1px #2a140a40, 0 3px 5px #2a140a40; }
 .count:empty { visibility: hidden; }
 
-footer { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1.25rem; padding: .75rem max(1rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); font-size: 1rem; text-align: center; text-wrap: balance; filter: drop-shadow(0 -2px 3px #2a140a40); }
+footer { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1.25rem; padding: .75rem max(1rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); font-size: 1.0625rem; text-align: center; text-wrap: balance; filter: drop-shadow(0 -2px 3px #2a140a40); }
 footer::before { content: ''; position: absolute; inset: -5px 0 0; z-index: -1; background: linear-gradient(#fffaf073, #fffaf073), var(--hanji) url('/art/wall.webp') center / cover; clip-path: polygon(0 3px, 13% 1px, 29% 4px, 47% 1px, 66% 3px, 84% 0, 100% 3px, 100% 100%, 0 100%); }
-footer .whose { font-size: 1.0625rem; }
 footer :is(a, button) { display: inline-grid; place-items: center; min-height: 2.75rem; padding: 0 .25rem; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 footer :is(a, button):hover { color: var(--brick); }
 footer :is(a, button):focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }

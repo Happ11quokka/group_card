@@ -57,7 +57,7 @@ test('before the first 나도요 the yard is as bright as with many, and says ho
 test('more 나도요 than lanterns are told as a number, and a screen reader hears of the lanterns and the screens', async ({ page }) => {
   await given(page, { lines: 1500, metoo: 12_345, filling: 3, screens: [1, 2, 3], full: [1, 2] }); await open(page, 'gate'); await button(page, '마당').click();
   await expect(slip(page)).toHaveText(`‘나도요’ 12,345개. 초롱은 ${MOST}개까지 켜져요`); await expect(slip(page)).toBeInViewport({ ratio: 1 });
-  await expect(said(page)).toContainText('여섯 폭 병풍이 서 있어요'); await expect(said(page)).toContainText('모두의 한 줄 1,500개가 붙었어요'); await expect(said(page)).toContainText(`‘나도요’ 12,345개. 초롱은 ${MOST}개까지 켜져요.`);
+  await expect(said(page)).toContainText('모두의 한 줄로 채우는 병풍이 서 있어요'); await expect(said(page)).toContainText('모두의 한 줄 1,500개가 붙었어요'); await expect(said(page)).toContainText(`‘나도요’ 12,345개. 초롱은 ${MOST}개까지 켜져요.`);
   await button(page, '대문').click(); await expect(said(page)).toContainText('대문 옆에 다 채운 병풍 2개가 서 있어요.'); await expect(slip(page)).toBeHidden();
 });
 
