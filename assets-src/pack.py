@@ -2,10 +2,11 @@
 usage: python3 assets-src/pack.py            (needs Pillow and numpy)
 Sheet atlas : 4 x 2 cells of 512 px, each blank paper scaled to fill the middle 80 % of its cell.
 Pin atlas   : 4 x 1 cells of 256 px, each prop scaled to fill the middle 90 % of its cell (contain).
+Stickers    : 6 x 4 cells of 320 px, each cut out with the same white rim; their sizes go to src/data/sticker-sizes.json.
 """
-import subprocess, pathlib
+import json, subprocess, pathlib
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 here = pathlib.Path(__file__).resolve().parent
 common = subprocess.check_output(['git', 'rev-parse', '--git-common-dir'], cwd=here, text=True).strip()
@@ -15,7 +16,7 @@ data = here.parent / 'src' / 'data'
 
 PANELS = {'sunrise': 'p7-sunrise-h', 'tiger': 'p4-tiger-pine-a', 'sheep': 'p7-sheep-a', 'pouch': 'p7-pouch-d', 'kite': 'p7-kite-a', 'maehwa': 'p7-maehwa-m'}
 SHEETS = ['deckle', 'cut', 'fold', 'dogear', 'ruled', 'grid', 'torn', 'stitched']   # order is used by src/wall/looks.ts
-PINS = ['pr-pin-wood', 'pr-pin-brass', 'pr-tape']
+PINS = ['pr-pin-wood', 'pr-pin-brass', 'pr-pin-red-a', 'pr-tape']       # order is used by src/wall/wall.ts
 
 def cutout(path):
     im = Image.open(path).convert('RGBA')
@@ -95,3 +96,50 @@ im = Image.open(raw / 'seal-mat-a.png').convert('RGB'); w, h = im.size
 a = np.array(im).astype(np.float32); k = np.clip((a[..., :1] - a[..., 2:] - 60) / 50, 0, 1) * .62       # quieter persimmon, labels lie on it
 im = Image.fromarray(np.uint8(a * (1 - k) + np.array([226, 206, 184]) * k))
 im.crop((w // 10, h // 10, w // 10 + int(h * .88 * 4 / 3), h // 10 + int(h * .88))).resize((1200, 900), Image.LANCZOS).save(art / 'mat.webp', quality=78, method=6)
+
+# ---- pieces to decorate a paper with, and the print of the postcard
+STICKERS = {'tiger': 'h', 'magpie': 'j', 'sheep': 'h', 'pouch': 'h', 'kite': 'i', 'tteokguk': 'i', 'lantern': 'i', 'yut': 'i',       # order is used by src/pieces.ts
+            'ticket': 'i', 'papers': 'j', 'pass': 'i', 'magnifier': 'h', 'runner': 'i', 'lock': 'i', 'kiosk': 'i', 'turtle': 'h',
+            'hahoe': 'h', 'kettle': 'h', 'goguma': 'h', 'cider': 'j', 'ginseng': 'h', 'bow': 'h', 'heart': 'i', 'jar': 'i'}
+
+def yut(im):
+    """The stick without crosses lies on its back: its flat side is pale wood, not brown."""
+    a = np.array(im).astype(np.float32); r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    k = np.clip((g - b - 8) / 14, 0, 1) * np.clip((185 - r) / 12, 0, 1) * np.clip((r - g - 28) / 20, 0, 1)
+    k = np.array(Image.fromarray(np.uint8(k * 255)).filter(ImageFilter.MedianFilter(9)).filter(ImageFilter.GaussianBlur(1))).astype(np.float32)[..., None] / 255
+    grain = np.clip((r / 143)[..., None], .82, 1.12)
+    a[..., :3] = a[..., :3] * (1 - k) + np.array([226, 186, 134]) * grain * k
+    return Image.fromarray(np.uint8(np.clip(a, 0, 255)))
+
+OPEN = {'kite', 'lock'}                                     # one looks through these; every other gap shows white paper
+
+def rimmed(im, longest, see_through=False, rim=9):
+    """scaled to `longest` px and set on white paper that shows evenly all around"""
+    im = im.copy(); im.thumbnail((longest - 2 * rim,) * 2, Image.LANCZOS)
+    big = Image.new('RGBA', (im.width + 2 * rim, im.height + 2 * rim), (0, 0, 0, 0)); big.paste(im, (rim, rim))
+    a = np.array(big).astype(np.float32) / 255; al = np.where(a[..., 3] < .3, 0, a[..., 3])                 # no haze
+    yy, xx = np.mgrid[-rim:rim + 1, -rim:rim + 1]; spots = np.argwhere(np.hypot(yy, xx) <= rim - .5) - rim
+    solid = np.pad(al > .5, rim); wide = np.zeros_like(solid)
+    for dy, dx in spots: wide |= np.roll(solid, (dy, dx), (0, 1))
+    wide = wide[rim:-rim, rim:-rim]
+    soft = np.array(Image.fromarray(np.uint8(wide * 255)).filter(ImageFilter.GaussianBlur(2.2))) / 255.
+    under = np.clip((soft - .5) * 2.4 + .5, 0, 1)
+    around = Image.fromarray(np.uint8(np.pad(al > .5, 1) * 255)).copy(); ImageDraw.floodfill(around, (0, 0), 128)
+    hole = (np.array(around)[1:-1, 1:-1] == 0)
+    under[hole] = 0 if see_through else 1; out = np.maximum(under, al)
+    rgb = a[..., :3] * al[..., None] + np.array([251, 246, 234]) / 255 * (1 - al[..., None])
+    return Image.fromarray(np.uint8(np.dstack([rgb, out]) * 255))
+
+C = 320; atlas = Image.new('RGBA', (C * 6, C * 4), (251, 246, 234, 0)); sizes = {}
+for i, (key, take) in enumerate(STICKERS.items()):
+    im = cutout(raw / f's9-{key}-{take}.png')
+    if key == 'yut': im = yut(im)
+    im = rimmed(im, C - 8, key in OPEN); sizes[key] = im.size
+    cell = Image.new('RGBA', (C, C), (251, 246, 234, 0)); cell.paste(im, ((C - im.width) // 2, (C - im.height) // 2))
+    atlas.paste(cell, (i % 6 * C, i // 6 * C))
+atlas.save(art / 'stickers.webp', quality=88, method=6, exact=True)
+(data / 'sticker-sizes.json').write_text(json.dumps(sizes) + '\n')
+
+bleed(cutout(raw / 's9-stamp-a.png').resize((220, 220), Image.LANCZOS), 4).save(art / 'stamp.webp', quality=86, method=6)
+im = cutout(raw / 's9-band-a.png').resize((900, 124), Image.LANCZOS); two = Image.new('RGBA', (1800, 124))
+two.paste(im, (0, 0)); two.paste(im.transpose(Image.ROTATE_180), (900, 0)); two.save(art / 'band.webp', quality=84, method=6)

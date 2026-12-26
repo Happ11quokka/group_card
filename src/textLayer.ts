@@ -7,12 +7,14 @@ import type { Camera } from './camera';
 import type { PanelInfo } from './data/panels';
 import type { SampleLine } from './data/samples';
 import { outline } from './screen';
+import type { Stuck } from './wall/sticking';
 import type { Written } from './wall/writing';
+import { DRAWN } from './pieces';
 
 const PX = 100;                                    // CSS px per panel unit before scaling
 
 /** What hangs on one panel. */
-export interface Hung { sheets: Sheet[]; written: Written[]; lines: SampleLine[] }
+export interface Hung { sheets: Sheet[]; written: Written[]; lines: SampleLine[]; stuck: Stuck[] }
 
 export interface TextParts { box: HTMLElement; notes: HTMLElement; picture: HTMLElement; status: HTMLElement; panels: HTMLElement }
 
@@ -47,10 +49,11 @@ export class TextLayer {
   }
 
   private writeNotes() {
-    const { sheets = [], written = [], lines = [] } = this.hung[this.at] ?? {}, seen = new Set<number>();
+    const { sheets = [], written = [], lines = [], stuck = [] } = this.hung[this.at] ?? {}, seen = new Set<number>();
+    const on = new Map(stuck.map(t => [t.sheet, DRAWN[t.cell].name]));
     this.parts.notes.replaceChildren(...written.map(({ sheet, line, size }) => {
       const s = sheets[sheet], li = document.createElement('li');
-      li.textContent = lines[line].text;
+      li.textContent = lines[line].text; if (on.has(sheet)) li.dataset.sticker = on.get(sheet);
       li.style.cssText = `left:${(s.x - s.w / 2) * PX}px;top:${(PANEL.h - s.y - s.h / 2) * PX}px;width:${s.w * PX}px;height:${s.h * PX}px;font-size:${size * PX}px`;
       if (seen.has(line)) li.setAttribute('aria-hidden', 'true');      // repeats are only read once
       seen.add(line);

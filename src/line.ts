@@ -6,7 +6,10 @@ export type Mind = '불편' | '제안' | '바람';
 export type LineForm = 'memo' | 'postcard' | 'photo' | 'scroll';
 export type PaperKey = 'blue' | 'red' | 'yellow' | 'white' | 'black';
 
-/** Centre and size relative to the paper (0..1, y down), turn in radians, clockwise. */
+/**
+ * One piece stuck onto the paper. Centre as parts of the paper's width and height (0..1, y down), size = longer side as part of
+ * the paper's width, turn in radians, clockwise. `kind` is looked up in src/wall/pictures.ts. Later pieces lie on top.
+ */
 export interface Sticker { kind: string; x: number; y: number; size: number; rot: number }
 
 /** Where a line hangs: centre in units of its panel (see PANEL) and turn in radians, counter-clockwise. */
@@ -45,9 +48,10 @@ export const PAPERS: { key: PaperKey; name: string; adjective: string; color: Rg
 ];
 export const paperOf = (key: PaperKey) => PAPERS.find(p => p.key === key)!;
 
-/** Size on the wall in panel units, and how many letters fit. Postcards (120) come with their own ticket. */
-export const FORMS: Partial<Record<LineForm, { w: number; h: number; letters: number }>> = {
-  memo: { w: 1.12, h: 1.12, letters: 40 },
+/** Name, size on the wall in panel units, and how many letters fit. */
+export const FORMS: Partial<Record<LineForm, { name: string; w: number; h: number; letters: number }>> = {
+  memo: { name: '메모지', w: 1.12, h: 1.12, letters: 40 },
+  postcard: { name: '엽서', w: 1.62, h: 1.08, letters: 120 },
 };
 export const formOf = (key: LineForm) => FORMS[key] ?? FORMS.memo!;
 

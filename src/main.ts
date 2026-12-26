@@ -70,7 +70,7 @@ async function start() {
   const hang = async (i: number, [painting, texture]: Awaited<ReturnType<typeof load>>) => {
     wall.setPainting(i, texture);
     const sheets = layoutPanel(painting, PANELS[i].seed); if (i !== FIRST) await pause();
-    const hung = { sheets, written: wall.hang(i, sheets, lines, WORDS, PANELS[i].seed), lines: SAMPLES };
+    const hung = { sheets, ...wall.hang(i, sheets, lines, WORDS, PANELS[i].seed, line => SAMPLES[line].mind), lines: SAMPLES };
     texts.show(i, hung); up[i] = { ...hung, painting };
   };
   await hang(FIRST, first);

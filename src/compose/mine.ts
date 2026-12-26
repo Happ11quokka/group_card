@@ -4,7 +4,7 @@ import type { Camera } from '../camera';
 import { formOf, paperOf, type Line } from '../line';
 import type { Taken } from '../placing';
 import type { LineStore } from '../store';
-import { drawFace } from '../wall/face';
+import { drawFace, planOf } from '../wall/face';
 import { OwnNote } from '../wall/ownNote';
 import { project } from '../screen';
 import { el, toPanel, type Scene } from './scene';
@@ -44,7 +44,7 @@ export class Mine {
   private panelOf(line: Line) { return this.scene.panels.findIndex(p => p.key === line.spot.panel); }
   private hang(line: Line): OwnNote {
     const { wall, art } = this.scene, { x, y, rot } = line.spot;
-    const note = new OwnNote(wall, this.panelOf(line), drawFace(line, art), paperOf(line.paper).color, formOf(line.form), seedOf(line));
+    const note = new OwnNote(wall, this.panelOf(line), drawFace(line, art), paperOf(line.paper).color, formOf(line.form), planOf(line.form).sheet, seedOf(line));
     note.hang(x, y, rot); return note;
   }
 
@@ -65,6 +65,7 @@ export class Mine {
   adopt(line: Line, note: OwnNote) {
     const li = document.createElement('li'), button = document.createElement('button');
     button.type = 'button'; button.textContent = line.text; button.setAttribute('aria-label', `${line.mind}: ${line.text}`);
+    const stuck = line.stickers.map(p => this.scene.art.pictures.of(p.kind)?.name).filter(Boolean); if (stuck.length) button.setAttribute('aria-description', `꾸민 것: ${stuck.join(', ')}`);
     button.onclick = () => this.show(line, button);
     li.append(button); this.list.append(li);
     note.order = 3 + this.notes.size * 0.01;

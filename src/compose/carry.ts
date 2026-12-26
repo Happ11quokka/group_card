@@ -2,7 +2,7 @@
 // can be dragged or moved with the arrow keys, always comes to rest where it suits, and is pinned.
 import { formOf, paperOf, type Draft, type Spot } from '../line';
 import { Places, type Point, type Taken } from '../placing';
-import { drawFace } from '../wall/face';
+import { drawFace, planOf } from '../wall/face';
 import { Guide, OwnNote } from '../wall/ownNote';
 import { nearestPanel } from '../screen';
 import { el, toPanel, toScreen, type Scene } from './scene';
@@ -73,7 +73,7 @@ export class Carry {
     // the panel one is looking at; should its paper not be up yet, the first one that is
     const here = scene.here(); this.stand(scene.painting(here) ? here : scene.panels.findIndex((_, i) => scene.painting(i)));
     this.suggest(toPanel(scene.camera, this.panel, scene.camera.width / 2, scene.camera.height / 2));
-    const note = this.note = new OwnNote(scene.wall, this.panel, drawFace(draft, scene.art), color, form, seed);
+    const note = this.note = new OwnNote(scene.wall, this.panel, drawFace(draft, scene.art), color, form, planOf(draft.form).sheet, seed);
     note.order = 50; note.pin = 0; note.soak = 0; note.lift = 1;
     this.entry = { x: from.left + from.width / 2, y: from.top + from.height / 2, w: from.width, start: -1 };
     this.box.hidden = false; scene.app.classList.add('carrying');
@@ -197,7 +197,7 @@ export class Carry {
 
   /** Follows the paper when it has come close to the edge of the screen. */
   private reveal() {
-    const { camera } = this.scene, p = toScreen(camera, this.panel, this.target.x, this.target.y), half = formOf('memo').w / 2 * camera.pxPerUnit;
+    const { camera } = this.scene, p = toScreen(camera, this.panel, this.target.x, this.target.y), half = this.note!.size.w / 2 * camera.pxPerUnit;
     const bottom = this.box.getBoundingClientRect().top;
     if (p.x < half || p.x > camera.width - half || p.y < half + 20 || p.y > bottom - half) this.scene.approach(this.panel, { x: this.target.x, y: this.target.y - camera.view.h * this.above() }, camera.view.h, 500);
   }
