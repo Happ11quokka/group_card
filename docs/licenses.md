@@ -50,6 +50,7 @@ Dreamina(글로벌)에서 만들었다. 지시문은 `assets-src/prompts/`, 웹�
 |---|---|
 | 밑그림 여섯 장, 스티커, 낙관과 도장, 두루마리 그림 | dreamina_gpt_image_2_6_sunburst |
 | 종이, 비단, 압정, 엽서의 우표와 띠, 두루마리 틀 같은 재료 | seedream_5.5 |
+| 첫 화면의 한옥 대문과 청사초롱 | seedream_5.5 |
 | 여섯 폭의 움직임, 문이 열리는 장면 | seedance_2.6_flash |
 | 음악과 효과음 | seedaudio_1.5 |
 
