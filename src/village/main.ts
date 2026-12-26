@@ -1,7 +1,10 @@
 // The page around the village: the place buttons, what can be done at each place, keys and fingers, and what is said to those who do not see it.
 import { Calm } from '../calm';
 import { changes } from '../changes/list';
+import type { State } from '../shared/api';
+import { getState } from '../shared/client';
 import { PLACES, type PlaceId } from './plan';
+import { MOST } from './strings';
 import type { Village } from './village';
 
 /** Something to do at a place. The page shows a real button for it while the sheep is there: a link with `href`, otherwise it does `run`. */
@@ -13,36 +16,65 @@ let village: Village | undefined;
 /** /village/#yard begins in the yard: for whoever comes back from something that was there */
 let here: PlaceId = PLACES.find(p => `#${p.id}` === location.hash)?.id ?? 'gate';
 
-const deeds: Partial<Record<PlaceId, Deed>> = { gate: { label: '마당으로 들어가기', run: () => village?.go('yard') } };
-/** Gives a place something to do (#29: yard). */
-export function offer(place: PlaceId, deed: Deed | undefined) { deeds[place] = deed; if (place === here) showDeed(); }
+const enter: Deed = { label: '마당으로 들어가기', run: () => village?.go('yard') };
+const deeds: Record<PlaceId, Deed[]> = { gate: [enter], yard: [], study: [] };
+/** Gives a place something to do, the most important first. */
+export function offer(place: PlaceId, ...now: Deed[]) { deeds[place] = now; if (place === here) showDeed(); }
 
 // what has changed, on the wall of the study: read here, not off the wall
 const readings = $<HTMLDialogElement>('readings'); $('examples').append(...changes('h3'));
 $('readings-close').onclick = () => readings.close(); readings.addEventListener('pointerdown', e => { if (e.target === readings) readings.close(); });      // beside the paper
 const read = () => { if (!readings.open) readings.showModal(); };
-/** Once the finger is up again: before that, the dialog would take the end of the press away from the picture. */
-function readAfterPress() { const over = new AbortController(); for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { over.abort(); if (type === 'pointerup') read(); }, { signal: over.signal }); }
-deeds.study = { label: '바뀐 일 읽기', run: read };
-function showDeed(away = false) {
-  const deed = away ? undefined : deeds[here], box = $('deed'); box.hidden = !deed; if (!deed) return;
-  const button = document.createElement(deed.href ? 'a' : 'button'); button.textContent = deed.label;
-  if (button instanceof HTMLAnchorElement) button.href = deed.href!; else { button.type = 'button'; button.addEventListener('click', () => deed.run?.()); }
-  box.replaceChildren(button);
+/** Once the finger is up again: before that, what opens would take the end of the press away from the picture. */
+const afterPress = (then: () => void) => { const over = new AbortController(); for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { over.abort(); if (type === 'pointerup') then(); }, { signal: over.signal }); };
+deeds.study = [{ label: '바뀐 일 읽기', run: read }];
+let walking = false;
+function showDeed() {
+  const now = walking ? [] : deeds[here], box = $('deed'), held = box.contains(document.activeElement); box.hidden = !now.length;
+  box.replaceChildren(...now.map(deed => {
+    const button = document.createElement(deed.href ? 'a' : 'button'); button.textContent = deed.label;
+    if (button instanceof HTMLAnchorElement) button.href = deed.href!; else { button.type = 'button'; button.addEventListener('click', () => deed.run?.()); } return button;
+  }));
+  if (held) box.querySelector<HTMLElement>('a, button')?.focus();
+  $('lanterns').hidden = walking || here !== 'yard' || !state; $('hint').hidden ||= here === 'yard';
 }
+
+// What people have made together: the folding screens and a lantern for every 나도요. All of it is said in words as well.
+let state: State | undefined;
+const number = (n: number) => n.toLocaleString('ko');
+/** `?from=village` opens the doors on the way in, and is gone from the address at once (src/together/main.ts) */
+const toWall = (screen?: number) => `/wall/?${screen ? `screen=${screen}&` : ''}from=village`;
+/** Whoever comes back from there with the button of the browser stands where he was. */
+const leave = (to: string) => { history.replaceState(null, '', `#${here}`); location.assign(to); };
+const lit = ({ metoo }: State) => !metoo ? '글에 ‘나도요’를 누르면 초롱이 켜져요' : metoo > MOST ? `‘나도요’ ${number(metoo)}개. 초롱은 ${number(MOST)}개까지 켜져요` : `‘나도요’ ${number(metoo)}개만큼 초롱이 켜졌어요`;
+/** What a screen reader hears of it on arrival. */
+function made(at: PlaceId) {
+  if (!state) return ''; const full = state.screens - 1;
+  if (at === 'gate') return full ? ` 대문 옆에 다 채운 병풍 ${number(full)}개가 서 있어요.` : '';
+  if (at !== 'yard') return '';
+  return ` ${state.lines ? `지금까지 모두의 한 줄 ${number(state.lines)}개가 붙었어요.` : '병풍에는 아직 글이 없어요. 첫 한 줄을 기다려요.'} ${state.metoo ? '' : '청사초롱은 아직 켜지지 않았어요. '}${lit(state)}.`;
+}
+const full = $<HTMLDialogElement>('full'); $('full-close').onclick = () => full.close(); full.addEventListener('pointerdown', e => { if (e.target === full) full.close(); });
+function know(now: State) {
+  state = now; const n = now.screens - 1; $('lanterns').textContent = lit(now);
+  $('full-list').replaceChildren(...Array.from({ length: n }, (_, i) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = toWall(n - i); a.textContent = `${n - i}번째 병풍`; li.append(a); return li; }));
+  offer('gate', enter, ...n ? [{ label: '다 채운 병풍 보기', ...n > 1 ? { run: () => full.showModal() } : { href: toWall(1) } }] : []); showDeed();
+}
+offer('yard', { label: '함께 쓰는 병풍 보기', href: toWall() });
 
 const buttons = PLACES.map(({ id, name }) => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.addEventListener('click', () => village?.go(id)); $('places').append(b); return b;
 });
-function show(at: PlaceId, away = false) { here = at; buttons.forEach((b, i) => { if (!away && PLACES[i].id === at) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current'); }); showDeed(away); }
+function show(at: PlaceId, away = false) { here = at; walking = away; buttons.forEach((b, i) => { if (!away && PLACES[i].id === at) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current'); }); showDeed(); }
 
 function flat(title: string, text: string, again = false) {
-  readings.close(); village?.close(); village = undefined; page.removeAttribute('aria-busy'); page.classList.add('flat'); $('fallback-title').textContent = title; $('fallback-text').textContent = text; $('fallback').hidden = false;
+  readings.close(); full.close(); village?.close(); village = undefined; page.removeAttribute('aria-busy'); page.classList.add('flat'); $('fallback-title').textContent = title; $('fallback-text').textContent = text; $('fallback').hidden = false;
   $('retry').hidden = !again; $('retry').onclick = () => location.reload();
 }
 const has3d = () => { try { const gl = document.createElement('canvas').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl; } catch { return false; } };
 
 async function open() {
+  const asked = getState().catch(e => { console.warn(e); return undefined; });
   if (!has3d()) return flat('이 기기에서는 마을을 걸을 수 없어요', '걱정하지 마세요. 한 줄 쓰기와 읽기는 쉬운 화면에서 모두 할 수 있어요.');
   const light = Math.min(innerWidth, innerHeight) < 600 || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900);
   try {
@@ -52,12 +84,17 @@ async function open() {
         $('hint').hidden = true; if (to && $('deed').contains(document.activeElement)) buttons[PLACES.findIndex(p => p.id === to)].focus();              // its button goes away
         show(here, true); if (to) status.textContent = `${PLACES.find(p => p.id === to)!.towards} 가고 있어요.`;
       },
-      stands(at, asked) { $('hint').hidden = true; const moved = at !== here; show(at); if (asked || moved) status.textContent = PLACES.find(p => p.id === at)!.told; },
+      stands(at, asked) { $('hint').hidden = true; const moved = at !== here; show(at); if (asked || moved) status.textContent = PLACES.find(p => p.id === at)!.told + made(at); },
       lost: () => flat('마을 그림이 멈췄어요', '다시 열어 보거나, 쉬운 화면에서 한 줄을 쓸 수 있어요.', true),
     });
   } catch (e) { console.error(e); return flat('마을을 열지 못했어요', '인터넷 연결을 확인하고 다시 열어 주세요. 한 줄 쓰기는 쉬운 화면에서도 할 수 있어요.', true); }
   const v = village; v.still = calm.on; calm.onChange(() => { v.still = calm.on; }); new ResizeObserver(() => v.resize()).observe(stage);
-  void import('./examples').then(e => e.examples()).then(sheets => v.add(sheets, { place: 'study', press: readAfterPress })).catch(console.error);        // the button leads to the same words
+  void import('./examples').then(e => e.examples()).then(sheets => v.add(sheets, { place: 'study', press: () => afterPress(read) })).catch(console.error);        // the button leads to the same words
+  const things = await import('./stands').then(s => s.stands(v, { yard: () => afterPress(() => leave(toWall())), full: n => afterPress(() => leave(toWall(n))) })).catch(e => { console.error(e); return undefined; });       // without them the buttons still lead there
+  const learn = (now: State | undefined, first = false) => { if (!now) return; know(now); things?.show(now, first); };
+  void asked.then(now => learn(now, true));
+  // somebody comes back to this page after having read there, and perhaps said 나도요
+  const again = () => { if (document.visibilityState === 'visible') void getState().then(learn, () => {}); }; document.addEventListener('visibilitychange', again); addEventListener('pageshow', e => { if (e.persisted) again(); });
   controls(v); show(here); page.removeAttribute('aria-busy'); if (here === 'gate') v.greet();
 }
 

@@ -110,5 +110,7 @@ export async function openStudy(grain: Texture) {
   const [floor, window, study] = await Promise.all([sheet('floor'), sheet('window'), sheet('study')]);
   return { paper: new MeshBasicMaterial({ map: grain, vertexColors: true, side: DoubleSide }), floor: new MeshBasicMaterial({ map: floor, vertexColors: true }), window: new MeshBasicMaterial({ map: window, vertexColors: true, side: DoubleSide }), things: new MeshBasicMaterial(cut(study)) };
 }
+/** The small folding screen and the lanterns. */
+export const openStands = async () => { const [screen, lantern] = await Promise.all([sheet('screen'), sheet('lantern')]); screen.anisotropy = 8; return { screen, lantern }; };
 export type Sheets = Awaited<ReturnType<typeof openSheets>>;
 export type StudySheets = Awaited<ReturnType<typeof openStudy>>;

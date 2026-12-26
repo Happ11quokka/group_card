@@ -18,17 +18,23 @@ export interface Listener {
   /** the browser has taken the picture away */
   lost(): void;
 }
+export interface Addition {
+  /** it can be pressed: `press` happens if the sheep is at `place`, otherwise it goes there */
+  place?: PlaceId; press?(): void;
+  /** asked before every picture, with the seconds since the last one and how much the sheep walks (0..1); true: it has to be drawn again */
+  moves?(dt: number, going: number, still: boolean): boolean;
+}
 const SPEED = 3.3, STRIDE = 0.62;
 
 export class Village {
   private scene = new Scene(); private camera = new PerspectiveCamera(42, 1, 0.1, 220); private ground = new Ground(FREE, TAKEN); private ray = new Raycaster();
   private at: Point = [0, 0]; private seen: Point = [0, 0]; private way: Point[] = []; private to?: PlaceId; private steering: Point = [0, 0];
   private turn = 0; private steps = 0; private going = 0; private lift = 0; private bow = -1; private frame = 0; private last = 0; private under = false; private furnished?: Promise<void>;
-  private pressable: { thing: Object3D; place: PlaceId; press(): void }[] = [];
+  private pressable: { thing: Object3D; place: PlaceId; press(): void }[] = []; private moving: NonNullable<Addition['moves']>[] = [];
   /** things may not move by themselves: the sheep is there at once */
   still = false;
 
-  private constructor(private canvas: HTMLCanvasElement, private renderer: WebGLRenderer, private sheets: Sheets, private sheep: Figure, private ring: Object3D, private heaven: Object3D, private hear: Listener, private light: boolean) {}
+  private constructor(private canvas: HTMLCanvasElement, private renderer: WebGLRenderer, readonly sheets: Sheets, private sheep: Figure, private ring: Object3D, private heaven: Object3D, private hear: Listener, private light: boolean) {}
 
   static async open(canvas: HTMLCanvasElement, light: boolean, start: PlaceId, hear: Listener) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -68,8 +74,10 @@ export class Village {
   }
   /** A bow for the new year. */
   greet() { if (this.still) return; this.bow = 0; this.wake(); }
-  /** Something more for the village (#29, #30). If it can be pressed, `press` happens once the sheep is at `place`. The places reserved for it are STANDS in plan.ts. */
-  add(thing: Object3D, press?: { place: PlaceId; press(): void }) { this.scene.add(thing); if (press) this.pressable.push({ thing, ...press }); this.renderer.shadowMap.needsUpdate = true; this.wake(); }
+  /** Something more for the village. Where there is room for it says STANDS in plan.ts. */
+  add(thing: Object3D, { place, press, moves }: Addition = {}) { this.scene.add(thing); if (place && press) this.pressable.push({ thing, place, press }); if (moves) this.moving.push(moves); this.refresh(); }
+  /** Something that was added has changed: draws again, with its shadow. */
+  refresh() { this.renderer.shadowMap.needsUpdate = true; this.wake(); }
 
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas; if (!w || !h) return;
@@ -119,9 +127,10 @@ export class Village {
     const turning = this.sheep.show({ turn: this.turn, steps: this.steps, going: this.going, bow, dt, still: this.still }); this.sheep.object.position.set(this.at[0], this.lift, this.at[1]);
     const { eye, at, fov } = viewFrom(this.seen, this.camera.aspect); this.camera.position.set(...eye); this.camera.fov = fov; this.camera.lookAt(new Vector3(...at)); this.camera.updateProjectionMatrix();
     this.heaven.position.set(eye[0], 0, eye[2]); this.heaven.rotation.y = Math.min(0.3, 0.06 + this.camera.aspect * 0.15);         // the sun left of the gate, nearer to it where the window is narrow
+    let more = false; for (const moves of this.moving) if (moves(dt, this.going, this.still)) more = true;
     this.renderer.render(this.scene, this.camera);
     const { calls, triangles } = this.renderer.info.render; Object.assign(this.canvas.dataset, { at: this.at.map(v => v.toFixed(2)).join(' '), drawn: `${calls} ${triangles}` });
-    return this.walking || turning || this.bow >= 0 || this.going > 0 || Math.abs(h - this.lift) > 0.002 || Math.hypot(this.at[0] - this.seen[0], this.at[1] - this.seen[1]) > 0.004;
+    return more || this.walking || turning || this.bow >= 0 || this.going > 0 || Math.abs(h - this.lift) > 0.002 || Math.hypot(this.at[0] - this.seen[0], this.at[1] - this.seen[1]) > 0.004;
   }
   private walking = false;
   private rest() { let d = 0, from = this.at; for (const p of this.way) { d += Math.hypot(p[0] - from[0], p[1] - from[1]); from = p; } return d; }

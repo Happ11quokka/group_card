@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FREE, height, HOUSE, placeAt, PLACES, STANDS, TAKEN, WALLS } from '../../src/village/plan';
+import { along as onRope, HOOKS, hung, MOST, UNLIT } from '../../src/village/strings';
 import { viewFrom } from '../../src/village/view';
 import { Ground, type Point } from '../../src/village/walk';
 
@@ -41,7 +42,27 @@ describe('room for what comes later', () => {
   it('is not walked through: the folding screen, the full ones, the wall for examples', () => {
     const { screen, finished, examples } = STANDS;
     for (const p of spots) { expect(Math.abs(p[0] - screen.x) < screen.width / 2 && Math.abs(p[1] - screen.z) < screen.depth / 2 && p[1] < -11.5, String(p)).toBe(false); for (const f of finished) expect(Math.abs(p[0] - f.x) < f.width / 2 && p[1] < f.z + 0.5 && p[1] > 0, String(p)).toBe(false); }
-    expect(examples.z).toBeLessThan(HOUSE.z); expect(STANDS.lanterns.length).toBeGreaterThanOrEqual(20); for (const [x, y, z] of STANDS.lanterns) { expect(x).toBeGreaterThan(WALLS.left); expect(x).toBeLessThan(WALLS.right); expect(y).toBeGreaterThan(1.5); expect(z).toBeGreaterThan(WALLS.back); }
+    expect(examples.z).toBeLessThan(HOUSE.z);
+  });
+});
+
+describe('the lanterns', () => {
+  it('are lit one for every 나도요, and beside them hang only the few unlit ones of the first day', () => {
+    for (const metoo of [0, 1, 2, UNLIT - 1, UNLIT, UNLIT + 1, 30, 150, MOST]) { const { lit, unlit } = hung(metoo); expect(lit.length).toBe(metoo); expect(unlit.length).toBe(Math.max(0, UNLIT - metoo)); }
+    expect(MOST).toBeGreaterThan(200); expect(hung(MOST + 5000).lit.length).toBe(MOST);
+  });
+  it('stay where they are when more are lit, each at a place of its own', () => {
+    for (const n of [1, 12, 80]) expect(hung(n + 1).lit.slice(0, n)).toEqual(hung(n).lit);
+    HOOKS.forEach(({ at: a }, i) => HOOKS.slice(i + 1).forEach(({ at: b }) => expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), `${a} and ${b}`).toBeGreaterThan(0.36)));
+  });
+  it('hang within the village, above the horns of the sheep, and every rope with them is held at both ends', () => {
+    for (const { at: [x, y, z] } of HOOKS) { if (z < 0) { expect(x).toBeGreaterThan(WALLS.left); expect(x).toBeLessThan(WALLS.right); expect(z).toBeGreaterThan(WALLS.back); } expect(y - 0.95).toBeGreaterThan(1.85); }
+    for (const n of [0, 1, 30, 75, 110, 160, MOST]) {
+      const { ropes, poles } = hung(n), near = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.03, points = (r: typeof ropes[number]) => Array.from({ length: 801 }, (_, i) => onRope(r, i / 800));
+      const built = ([x, , z]: number[]) => Math.abs(x) < 3 && Math.abs(z) < 1.9;             // the gate itself
+      for (const r of ropes) for (const end of [r.from, r.to]) expect(built(end) || poles.some(([x, y, z]) => near([x, Math.min(y, end[1]), z], end)) || ropes.some(o => o !== r && points(o).some(p => near(p, end))), `${n}: ${end}`).toBe(true);
+      for (const [x, , z] of poles) expect(ground.isFree([x, z]), `a pole at ${x}, ${z}`).toBe(false);
+    }
   });
 });
 

@@ -74,9 +74,9 @@ function green(s: Sheaf) {
   }
 }
 
-/** A straw mat, where one plays yut in the new year; the folding screen will stand on its back half. */
+/** A straw mat, where one plays yut in the new year; the folding screen stands on its back half. */
 function mat(s: Sheaf) {
-  const { x, z, width } = STANDS.screen, [l, r, k, f] = [x - width / 2, x + width / 2, z - 0.6, z + 1.1], n = 26;
+  const [l, k, r, f] = STANDS.mat, [x, width] = [(l + r) / 2, r - l], n = 26;
   for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map(q => l + (r - l) * q / n); s.face([[a, 0.05, f], [b, 0.05, f], [b, 0.05, k], [a, 0.05, k]], i % 2 ? 0xd9bd80 : 0xcdae6e, {}, 0.05); }
   s.box(x, 0, k, width + 0.1, 0.075, 0.12, DYE.woodDark, 1); s.box(x, 0, f, width + 0.1, 0.075, 0.12, 0xa8321f, 1); for (const q of [l, r]) s.box(q, 0, (k + f) / 2, 0.12, 0.075, f - k, 0x1f4fa3, 1);
 }

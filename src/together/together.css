@@ -10,8 +10,9 @@
 .slip::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: linear-gradient(#c8321f 0 20%, #f0b429 0 40%, #1f4fa3 0 60%, #2c7a56 0 80%, #ef8fa5 0); }
 .slip h1 { font-size: 1.375rem; letter-spacing: -.02em; }
 .slip p { font-size: 1.0625rem; } .slip p:empty { display: none; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; } .head a { pointer-events: auto; }
 .slip nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; font-size: 1.0625rem; pointer-events: auto; }
-.slip nav a { display: grid; place-items: center; min-height: 2.75rem; color: var(--brick); text-underline-offset: 4px; }
+.slip a { display: grid; place-items: center; min-height: 2.75rem; color: var(--brick); text-underline-offset: 4px; }
 :is(.slip, .instead, .foot) a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 /* like the buttons of the demo, but all in one place */
@@ -46,6 +47,9 @@
 .reading :is(.slip, .foot) { visibility: hidden; }
 .panels span { font-size: 1.0625rem; }
 @media (max-width: 839.9px) { .panels span { width: 100%; margin-top: 6px; font-size: .9375rem; line-height: 1.2; white-space: normal; text-align: center; } }
+
+/* while the doors open (src/intro.ts) */
+.arriving .slip { z-index: 11; } .arriving :is(.foot, .skip, .panels, #flags) { visibility: hidden; }
 
 /* the visitor's own lines, and the one somebody came for */
 .flag { position: absolute; translate: -50% -50%; pointer-events: none; }
