@@ -1,5 +1,6 @@
 /* The easy page, and what it shares with the admin's: a wider sheet, a text box, buttons and cards. */
 @import '../plain.css';
+@import '../propose.css';
 
 body { place-items: start center; }
 .sheet.wide { max-width: 40rem; }
