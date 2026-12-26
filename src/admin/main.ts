@@ -44,10 +44,10 @@ const list = new List<AdminLine>(el('lines'), el<HTMLButtonElement>('more'), asy
 }, item, failed);
 
 // the switch for everybody's writing, and its last day
-const taking = el('taking'), turn = el<HTMLButtonElement>('switch'), season = el<HTMLFormElement>('season'), day = el<HTMLInputElement>('day');
+const taking = el('taking'), turn = el<HTMLButtonElement>('switch'), season = el<HTMLFormElement>('season'), day = el<HTMLInputElement>('day'), choosing = season.closest('details')!;
 let writing: AdminState | undefined;
 function tell(now: AdminState) {
-  const until = spoken(lastDay(now.until)); writing = now; day.value = lastDay(now.until);
+  const until = spoken(lastDay(now.until)); writing = now; el('writing').hidden = false; if (!choosing.open) day.value = lastDay(now.until);           // not into the hand of whoever is choosing
   const words = now.closed === 'after' ? `${until}에 기간이 끝나서 글을 받지 않아요.${now.paused ? ' 글 받기도 멈춰 두었어요.' : ''}` : now.closed === 'before' ? `아직 글을 받기 전이에요.${now.paused ? ' 글 받기도 멈춰 두었어요.' : ''}` : now.why ?? (now.paused ? '글 받기를 멈췄어요. 읽기는 계속 돼요.' : `지금 글을 받고 있어요. ${until}까지 받아요.`);
   if (taking.textContent !== words) taking.textContent = words;
   taking.dataset.open = String(now.open); turn.textContent = now.paused || now.why ? '글 받기 다시 켜기' : '글 받기 멈추기';
@@ -58,7 +58,8 @@ async function change(to: Parameters<typeof setWriting>[0]) {
 }
 const look = () => getWriting().then(tell).catch(failed);
 turn.onclick = () => { if (writing) void change({ on: writing.paused || !!writing.why }); };
-season.onsubmit = async e => { e.preventDefault(); if (await change({ lastDay: day.value })) { season.closest('details')!.open = false; season.closest('details')!.querySelector('summary')!.focus(); } };
+season.onsubmit = async e => { e.preventDefault(); if (await change({ lastDay: day.value })) { choosing.open = false; choosing.querySelector('summary')!.focus(); } };
+choosing.addEventListener('toggle', () => { if (!choosing.open && writing) day.value = lastDay(writing.until); });
 
 function show(status: Status) { now = status; for (const t of tabs) t.ariaPressed = String(t.dataset.list === status); return list.begin(); }
 for (const t of tabs) t.onclick = () => void show(t.dataset.list as Status);

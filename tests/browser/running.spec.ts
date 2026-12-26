@@ -6,7 +6,7 @@ import { expect, test, type APIRequestContext, type Page } from './test';
 
 test.use({ ownServer: {} });
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
-const text = (page: Page) => page.getByRole('textbox', { name: /바꾸고 싶은 점/ }), wrong = (page: Page) => page.getByRole('alert'), taking = (page: Page) => page.getByRole('region', { name: '글 받기' });
+const text = (page: Page) => page.getByRole('textbox', { name: /바꾸고 싶은 점/ }), wrong = (page: Page) => page.getByRole('alert').first(), taking = (page: Page) => page.getByRole('region', { name: '글 받기' });
 const state = async (request: APIRequestContext) => (await request.get('/api/state')).json(), set = (request: APIRequestContext, data: object) => request.post('/api/admin/writing', { data });
 async function enter(page: Page) { await page.goto('/admin/'); await page.getByLabel('관리자 비밀번호').fill(ADMIN_PASSWORD); await button(page, '들어가기').click(); }
 
@@ -58,6 +58,13 @@ test('the switch and the day fit on a small phone, also with large letters', asy
     for (const part of [button(page, '글 받기 멈추기'), page.getByLabel('이 날 밤 12시까지 받아요'), button(page, '이 날로 바꾸기')]) { await part.scrollIntoViewIfNeeded(); await expect(part, `${width} wide, letters ${letters}`).toBeInViewport({ ratio: 0.99 }); }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
+});
+
+test('a slow answer does not change the day somebody is choosing', async ({ page }) => {
+  await enter(page); await expect(taking(page)).toBeVisible(); let answer: () => void = () => {}; const held = new Promise<void>(go => { answer = go; });
+  await page.route('**/api/admin/writing', async r => { if (r.request().method() === 'GET') await held; await r.continue(); });
+  await button(page, '새 글이 있는지 보기').click(); await taking(page).getByText('마지막 날 바꾸기').click(); const day = page.getByLabel('이 날 밤 12시까지 받아요'); await day.fill('2027-03-01');
+  const came = page.waitForResponse('**/api/admin/writing'); answer(); await came; await expect(page.locator('#say')).toContainText('새로 봤어요'); await expect(day).toHaveValue('2027-03-01');
 });
 
 test('nobody else turns writing on or off', async ({ request }) => {
