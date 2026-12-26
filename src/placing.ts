@@ -68,14 +68,14 @@ export class Places {
     return best;
   }
 
-  /** Good places, best first, well apart from each other. Those close to `near` are preferred. */
-  recommend(near: Point, most = 6): Point[] {
+  /** Good places, best first, well apart from each other. Those close to `near` are preferred, the more the stronger the `pull`. */
+  recommend(near: Point, most = 6, pull = 0.07): Point[] {
     const all: (Point & { score: number })[] = [];
     this.each((i, x, y) => {
       if (!this.ok[i]) return;
       // in the middle of its colour rather than at the rim
       const inside = this.share(x, y) + this.around(x, y, this.size.w * 1.5, this.size.h * 1.5);
-      all.push({ x, y, score: inside - Math.hypot(x - near.x, y - near.y) * 0.07 });
+      all.push({ x, y, score: inside - Math.hypot(x - near.x, y - near.y) * pull });
     });
     all.sort((a, b) => b.score - a.score);
     const out: Point[] = [], apart = Math.max(this.size.w, this.size.h) * 1.15;

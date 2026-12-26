@@ -48,7 +48,8 @@
 .tail { white-space: nowrap; }
 .j-thread li[data-hand='0'] { letter-spacing: -.05em; word-spacing: -.08em; }
 .j-thread .j-print { margin-left: .15em; transform: rotate(-3deg); }
-.own button { min-height: 40px; padding: 0 10px 0 0; border: 0; background: none; font: 700 14.5px/1 'Gowun Batang', serif; color: #7a2a1c; text-decoration: underline 1px; text-underline-offset: 4px; cursor: pointer; vertical-align: middle; }
+.own .j-topic { all: unset; cursor: pointer; text-decoration: underline .06em; text-underline-offset: .14em; } .own .j-topic:focus-visible { outline: 3px solid var(--ink); }
+.own button:not(.j-topic) { min-height: 40px; padding: 0 10px 0 0; border: 0; background: none; font: 700 14.5px/1 'Gowun Batang', serif; color: #7a2a1c; text-decoration: underline 1px; text-underline-offset: 4px; cursor: pointer; vertical-align: middle; }
 .fresh .j-print { animation: j-stamp .34s .12s both cubic-bezier(.6, 0, .9, .4); }
 @keyframes j-stamp { from { transform: rotate(6deg) scale(2.1); opacity: 0; } 70% { opacity: 1; } to { transform: rotate(-3deg); } }
 

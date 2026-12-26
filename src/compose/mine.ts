@@ -6,7 +6,8 @@ import type { Taken } from '../placing';
 import type { LineStore } from '../store';
 import type { Reader } from '../read/reader';
 import { MARGIN, tall } from '../pieces';
-import { drawFace, paintFace, planOf } from '../wall/face';
+import type { Tie } from '../wall/ties';
+import { drawFace, paintFace, planOf, tagBoxes } from '../wall/face';
 import { OwnNote } from '../wall/ownNote';
 import { project } from '../screen';
 import { el, toPanel, type Scene } from './scene';
@@ -16,17 +17,20 @@ const HTML = `
   <p class="card-text" id="card-text"></p>
   <div class="card-buttons"><button type="button" class="plain" id="card-act"></button><button type="button" class="main" id="card-close">닫기</button></div>`;
 
+const pen = document.createElement('canvas').getContext('2d')!;
 /** the same paper looks the same after every reload */
 export const seedOf = (line: { at: number }) => (line.at % 9973) / 9973;
 
 export class Mine {
-  private notes = new Map<string, { line: Line; note: OwnNote; button: HTMLButtonElement }>();
+  private notes = new Map<string, { line: Line; note: OwnNote; button: HTMLButtonElement; stuck: string }>();
   private list = document.createElement('ul'); private card = document.createElement('section'); private chip = document.createElement('button');
   private round = -1;
   /** what happens when somebody wants to see where in the painting a line is */
   find?: (line: Line) => void;
   /** makes a picture of a line to keep or send (#14) */
   share?: (line: Line) => void;
+  /** a line hangs there now, or does not any more */
+  onChange?: () => void;
   /** touching a line does nothing while another one is being written */
   asleep = false;
 
@@ -74,6 +78,20 @@ export class Mine {
     return [...this.notes.values()].filter(({ line }) => this.panelOf(line) === panel).map(({ line }) => ({ x: line.spot.x, y: line.spot.y, ...formOf(line.form) }));
   }
 
+  /** Where a thread is tied: right below the head of the pin. */
+  tie(id: string): Tie | undefined {
+    const n = this.notes.get(id); if (!n) return undefined;
+    const { x, y, rot } = n.line.spot, up = formOf(n.line.form).h * 0.43 - 0.045; return { panel: this.panelOf(n.line), x: x - Math.sin(rot) * up, y: y + Math.cos(rot) * up, way: rot };
+  }
+  look(id: string) { const l = this.notes.get(id)?.line; return l && { text: l.text, color: paperOf(l.paper).color, dark: paperOf(l.paper).dark, sheet: planOf(l.form).sheet }; }
+  take(id: string) { const l = this.notes.get(id)?.line; if (l) this.show(l); }
+  /** All lines on the wall, oldest first. */
+  get lines(): Line[] { return [...this.notes.values()].map(n => n.line); }
+  /** Which of them are lit, while a topic is. */
+  light(ids: Set<string>) { for (const [id, n] of this.notes) { n.note.lit = ids.has(id) ? 1 : 0; n.button.parentElement!.toggleAttribute('data-lit', ids.has(id)); } }
+  /** What else there is to say about a line, for screen readers. */
+  tellAbout(id: string, more: string) { const n = this.notes.get(id); if (n) n.button.setAttribute('aria-description', [n.stuck, more].filter(Boolean).join('. ')); }
+
   has(line: Line) { return this.notes.has(line.id); }
   /** 0 = the line keeps its own colour from afar, 1 = it takes on the painting */
   soak(line: Line, v: number) { const n = this.notes.get(line.id); if (n) n.note.soak = v; }
@@ -82,11 +100,11 @@ export class Mine {
   adopt(line: Line, note: OwnNote) {
     const li = document.createElement('li'), button = document.createElement('button');
     button.type = 'button'; button.textContent = line.text; button.setAttribute('aria-label', `${line.mind}: ${line.text}`);
-    const stuck = line.stickers.map(p => this.scene.art.pictures.of(p.kind)?.name).filter(Boolean); if (stuck.length) button.setAttribute('aria-description', `꾸민 것: ${stuck.join(', ')}`);
+    const stuck = line.stickers.map(p => this.scene.art.pictures.of(p.kind)?.name).filter(Boolean); const told = stuck.length ? `꾸민 것: ${stuck.join(', ')}` : ''; if (told) button.setAttribute('aria-description', told);
     button.onclick = () => this.show(line, button);
     li.append(button); this.list.append(li);
     note.order = 3 + this.notes.size * 0.01;
-    this.notes.set(line.id, { line, note, button }); this.chip.hidden = false; this.round = -1;
+    this.notes.set(line.id, { line, note, button, stuck: told }); this.chip.hidden = false; this.round = -1; this.onChange?.();
     this.scene.changed();
   }
 
@@ -101,6 +119,7 @@ export class Mine {
     if (back) approach(panel, { x, y }, Math.min(camera.view.h, camera.nearHeight * 1.3), 900);
     this.reader.take({
       ref: line.id, name: '내가 붙인 한 줄', text: `${line.mind}: ${line.text}`, panel, x, y, rot, w: size.w, h: size.h, color: paper.color, dark: paper.dark, sheet: planOf(line.form).sheet,
+      tags: w => tagBoxes(line, pen).map(b => { const high = Math.max(44, b.h * w); return { topic: b.topic, x: b.x * w - 4, y: (b.y + b.h / 2) * w - high / 2, w: b.w * w + 8, h: high }; }),
       write: (on, w) => {
         const face = paintFace(line, art, Math.round(w * Math.min(3, Math.max(2, devicePixelRatio))));      // larger than the paper, pieces may stick out
         face.style.cssText = `position:absolute;left:${-MARGIN * w}px;top:${-MARGIN * w}px;width:${(1 + 2 * MARGIN) * w}px;height:${(tall(line.form) + 2 * MARGIN) * w}px`; on.append(face);
@@ -127,7 +146,7 @@ export class Mine {
   remove(line: Line) {
     const n = this.notes.get(line.id); if (!n) return;
     this.store.remove(line.id); this.notes.delete(line.id); n.button.parentElement!.remove(); this.chip.hidden = !this.notes.size; this.round = -1;
-    n.note.dispose(); if (this.reader.ref === line.id) this.reader.drop();
+    n.note.dispose(); this.onChange?.(); if (this.reader.ref === line.id) this.reader.drop();
     this.tell('한 줄을 떼어 냈어요. 다시 붙일 수도 있어요.', line, '다시 붙이기', () => {
       this.store.add(line); this.adopt(line, this.hang(line)); this.close(); this.scene.say('제자리에 다시 붙였어요.');
     });

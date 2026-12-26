@@ -28,6 +28,8 @@ export class TextLayer {
   private items: Item[] = [];
   private current?: Item;                           // the one example the Tab key stops at
   private marked: Set<Note>[] = [];
+  private lit?: Set<Note>[]; private topic = '';    // while a topic is lit: its papers on every panel
+  private told: Map<Note, string>[] = [];
   private ring = document.createElement('i');       // shows it; the list itself is invisible
   private stage = '';
   private at = -1;                                  // panel whose notes are written out
@@ -48,7 +50,7 @@ export class TextLayer {
       const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!way || !this.current) return;
       e.preventDefault(); e.stopPropagation();        // these keys choose a paper here; on the wall itself they move the wall
       const { x, y } = this.current;
-      const next = this.items.map(i => ({ i, along: (i.x - x) * way[0] + (i.y - y) * way[1], aside: Math.abs((i.x - x) * way[1]) + Math.abs((i.y - y) * way[0]) }))
+      const next = this.items.filter(i => this.isUp(i)).map(i => ({ i, along: (i.x - x) * way[0] + (i.y - y) * way[1], aside: Math.abs((i.x - x) * way[1]) + Math.abs((i.y - y) * way[0]) }))
         .filter(o => o.along > 0.12 && o.aside < o.along * 2.5).sort((a, b) => a.along + a.aside * 2 - b.along - b.aside * 2)[0]?.i;
       if (next) { this.stopAt(next); next.button.focus({ preventScroll: true }); }
     });
@@ -89,10 +91,12 @@ export class TextLayer {
   }
 
   private label(i: Item) {
-    i.marked = !!this.marked[this.at]?.has(i.note);
-    // repeats are only read out once, unless they are special
-    if (i.again && !i.marked && i !== this.current) i.li.setAttribute('aria-hidden', 'true'); else i.li.removeAttribute('aria-hidden');
-    if (i.marked) i.button.setAttribute('aria-label', `${i.button.textContent} (나도요 도장을 찍은 글)`); else i.button.removeAttribute('aria-label');
+    i.marked = !!this.marked[this.at]?.has(i.note); const told = this.told[this.at]?.get(i.note), lit = !!this.lit?.[this.at]?.has(i.note);
+    i.li.toggleAttribute('data-lit', lit); if (told) i.button.setAttribute('aria-description', told); else i.button.removeAttribute('aria-description');
+    // repeats are only read out once, unless they are special; while a topic is lit only its papers count
+    if (i !== this.current && (!this.isUp(i) || (i.again && !i.marked && !told))) i.li.setAttribute('aria-hidden', 'true'); else i.li.removeAttribute('aria-hidden');
+    const more = [lit && `#${this.topic}`, i.marked && '나도요 도장을 찍은 글'].filter(Boolean);
+    if (more.length) i.button.setAttribute('aria-label', `${i.button.textContent} (${more.join(', ')})`); else i.button.removeAttribute('aria-label');
   }
 
   private stopAt(i: Item) {
@@ -100,6 +104,14 @@ export class TextLayer {
     this.current = i; i.button.tabIndex = 0; this.label(i);
     if (old) { old.button.tabIndex = -1; this.label(old); }
   }
+
+  private isUp(i: Item) { return !this.lit?.[this.at]?.size || this.lit[this.at].has(i.note); }
+
+  /** Only these examples are lit now; undefined: all are as usual. */
+  light(notes: Set<Note>[] | undefined, topic = '') { this.lit = notes; this.topic = topic; this.items.forEach(i => this.label(i)); }
+
+  /** More about some examples of a panel, read out after their text. */
+  tellAbout(panel: number, more: Map<Note, string>) { this.told[panel] = more; if (panel === this.at) this.items.forEach(i => this.label(i)); }
 
   /** These examples of a panel carry the visitor's stamp. */
   mark(panel: number, notes: Set<Note>) {
@@ -121,7 +133,8 @@ export class TextLayer {
     // the Tab key stops at the example in the middle of the screen
     if (!this.parts.notes.contains(document.activeElement) && this.items.length) {
       const o = camera.screen.panels[this.at], away = (i: Item) => Math.hypot(i.x + o.x - camera.view.x, i.y + o.y - camera.view.y);
-      this.stopAt(this.items.reduce((a, b) => away(b) < away(a) ? b : a));
+      const up = this.items.filter(i => this.isUp(i));      // none while the list of another panel is on its way
+      this.stopAt((up.length ? up : this.items).reduce((a, b) => away(b) < away(a) ? b : a));
     }
     if (!this.ring.hidden && this.current) {
       const s = this.hung[this.at]!.sheets[this.current.note.sheet], k = camera.pxPerUnit, at = project(camera.screen, this.at, s, camera.view, fold, camera.width, camera.height);

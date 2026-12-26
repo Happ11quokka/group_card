@@ -8,6 +8,10 @@ export type LineRef = string;
 
 /** Same words, same key. Spaces and punctuation do not count, so small corrections of an example keep its stamps. */
 export function wordsKey(text: string): string {
+  let key = keys.get(text); if (key === undefined) keys.set(text, key = keyOf(text)); return key;
+}
+const keys = new Map<string, string>();         // the same few hundred texts are asked for again and again
+function keyOf(text: string): string {
   let a = 0x811c9dc5, b = 0x9e3779b9;
   for (const c of text.normalize('NFC').replace(/[^\p{L}\p{N}]/gu, '')) {
     const n = c.codePointAt(0)!; a = Math.imul(a ^ n, 0x01000193); b = Math.imul(b ^ n, 0x85ebca6b) ^ (b >>> 13);

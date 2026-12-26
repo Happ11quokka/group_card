@@ -1,16 +1,16 @@
 // Wall: draws the paper with three.js. Give it sheets and lines, tell it where the camera is.
 import {
   CustomBlending, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MirroredRepeatWrapping,
-  NoColorSpace, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, Vector4, WebGLRenderer, WebGLRenderTarget,
+  NoColorSpace, type Object3D, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { luminance, PANEL, rng, type Sheet } from '../layout';
 import type { Camera } from '../camera';
 import { InkSheet, type Composed, type InkBlock } from './ink';
 import type { Mind } from '../line';
 import { chooseStickers, setAside, type Stuck } from './sticking';
-import { findRooms, isCovered, letterSize, shareLines, type Written } from './writing';
+import { findRooms, isCovered, letterSize, shareLines, type Seat, type Written } from './writing';
 import { BORDER, FOV, PITCH, pose, squeezed, TALL, type Arrangement } from '../screen';
-import { boardFragment, boardVertex, paperFragment, paperVertex, wallFragment, wallVertex } from './shaders';
+import { boardFragment, boardVertex, glowFragment, glowVertex, paperFragment, paperVertex, wallFragment, wallVertex } from './shaders';
 
 /** cells of public/art/sheets.webp, see assets-src/pack.py */
 const PAPER = { deckle: 0, cut: 1, fold: 2, dogear: 3, ruled: 4, grid: 5, torn: 6, stitched: 7 };
@@ -41,12 +41,12 @@ export const PAINT = {
  * Sheets as one instanced draw, for the group of a panel. `own` = the visitor's own paper, see OWN in the shader.
  * Sheets count from the lower left corner of the painting, the group from its middle.
  */
-export function paperMesh(attributes: Record<string, Float32Array>, count: number, uniforms: Uniforms, own = false): Mesh<InstancedBufferGeometry, ShaderMaterial> {
+export function paperMesh(attributes: Record<string, Float32Array>, count: number, uniforms: Uniforms, own = false, lit = false): Mesh<InstancedBufferGeometry, ShaderMaterial> {
   const g = new InstancedBufferGeometry(), quad = new PlaneGeometry(1, 1);
   g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
   for (const [name, data] of Object.entries(attributes)) g.setAttribute(name, new InstancedBufferAttribute(data, 4));
   g.instanceCount = count;
-  const mesh = new Mesh(g, new ShaderMaterial({ uniforms, vertexShader: paperVertex, fragmentShader: paperFragment, defines: own ? { OWN: '' } : {}, ...PAINT }));
+  const mesh = new Mesh(g, new ShaderMaterial({ uniforms, vertexShader: paperVertex, fragmentShader: paperFragment, defines: own ? { OWN: '' } : lit ? { LIT: '' } : {}, ...PAINT }));
   mesh.position.set(-PANEL.w / 2, -PANEL.h / 2, 0); mesh.frustumCulled = false;
   return mesh;
 }
@@ -55,7 +55,7 @@ export function paperMesh(attributes: Record<string, Float32Array>, count: numbe
 export interface Note extends Written { words: { w: number; h: number }; paper: number; hand: number; stuck?: Stuck }
 const handOf = (line: number) => [0, 0, 1, 1, 2][line % 5];
 
-interface PanelMesh { group: Group; uniforms: Uniforms; sheets?: Mesh<InstancedBufferGeometry> }
+interface PanelMesh { group: Group; uniforms: Uniforms; sheets?: Mesh<InstancedBufferGeometry, ShaderMaterial>; /** the lit ones once more, and their light */ lit?: Mesh<InstancedBufferGeometry, ShaderMaterial>[]; litSheets?: number[] }
 interface Letters { ink: InkSheet; lines: Composed[][]; words: Composed[]; blocks: Map<Composed, InkBlock | undefined> }
 
 export class Wall {
@@ -67,6 +67,8 @@ export class Wall {
   readonly panels: PanelMesh[];
   /** While a paper is carried to `panel`, the others are darker by `amount`. */
   spot = { panel: 0, amount: 0 };
+  /** A topic is lit: from this spot of the wall (flat coordinates) the light has come as far as `reach`; all other paper is darker by `amount`. */
+  lamp = { x: 0, y: 0, reach: 0, amount: 0 };
   private letters?: Letters;
   private rows = [new Vector4(), new Vector4()];
   private room = new Vector4(0, 0, 1, 1);
@@ -77,7 +79,7 @@ export class Wall {
     this.shared = {
       uSheets: { value: art.sheets }, uPins: { value: art.pins }, uWall: { value: art.wall }, uSilk: { value: art.silk }, uStickers: { value: art.stickers },
       uFar: { value: 0 }, uFold: { value: 0 }, uPanel: { value: new Vector2(PANEL.w, PANEL.h) }, uBorder: { value: BORDER },
-      uRows: { value: this.rows }, uRoom: { value: this.room },
+      uRows: { value: this.rows }, uRoom: { value: this.room }, uNight: { value: 0 },
     };
     const back = new Mesh(new PlaneGeometry(400, 400), new ShaderMaterial({
       uniforms: this.shared, vertexShader: wallVertex, fragmentShader: wallFragment, depthTest: false, depthWrite: false,
@@ -88,7 +90,7 @@ export class Wall {
     this.panels = screen.panels.map(() => {
       const group = new Group(), uniforms: Uniforms = {
         ...this.shared, uPainting: { value: null }, uCrop: { value: new Vector4(0, 0, 1, 1) }, uMotion: { value: null }, uMotionCrop: { value: new Vector4(0, 0, 1, 1) }, uAlive: { value: 0 }, uLight: { value: new Vector2(1, 1) },
-        uKnock: { value: new Vector4(0, 0, 9, 0) },
+        uKnock: { value: new Vector4(0, 0, 9, 0) }, uLamp: { value: new Vector4(0, 0, 0, 0) },
       };
       const board = new Mesh(plane, new ShaderMaterial({ uniforms, vertexShader: boardVertex, fragmentShader: boardFragment, ...PAINT }));
       board.renderOrder = 1; group.add(board); group.visible = false; this.scene.add(group);
@@ -135,10 +137,10 @@ export class Wall {
   }
 
   /** Puts up the sheets of a panel, in the given order. Returns which line went where. Every panel gets the same lines and words. */
-  hang(panel: number, sheets: Sheet[], lines: string[], words: string[], seed: number, mind: (line: number) => Mind): Note[] {
+  hang(panel: number, sheets: Sheet[], lines: string[], words: string[], seed: number, mind: (line: number) => Mind, seats: (Seat | undefined)[] = [], common = lines.length): Note[] {
     const { ink, lines: composed, words: tiny, blocks } = this.letters ??= this.write(lines, words), { group, uniforms } = this.panels[panel];
     const random = rng(seed), { rooms, spots } = setAside(sheets, findRooms(sheets), seed);
-    const written = shareLines(sheets, rooms, composed, seed), stuck = chooseStickers(sheets, spots, written, mind, seed), noteOn = new Map(written.map(w => [w.sheet, w]));
+    const written = shareLines(sheets, rooms, composed, seed, seats, common), stuck = chooseStickers(sheets, spots, written, mind, seed), noteOn = new Map(written.map(w => [w.sheet, w]));
 
     const n = sheets.length, at = (size: number) => new Float32Array(n * size);
     const papers: number[] = [], place = at(4), form = at(4), tint = at(4), inkUv = at(4), inkBox = at(4), pin = at(4), sticker = at(4).fill(-1);
@@ -179,7 +181,25 @@ export class Wall {
   takeOff(panel: number, sheet: number, s: Sheet, off: boolean) {
     const place = this.panels[panel].sheets?.geometry.getAttribute('iPlace'); if (!place) return;
     place.setZ(sheet, off ? 0 : s.w); place.setW(sheet, off ? 0 : s.h); place.needsUpdate = true;
+    const { lit, litSheets } = this.panels[panel], i = litSheets?.indexOf(sheet) ?? -1; if (i < 0) return;
+    for (const m of lit!) { const p = m.geometry.getAttribute('iPlace'); p.setZ(i, off ? 0 : s.w); p.setW(i, off ? 0 : s.h); p.needsUpdate = true; }
   }
+
+  /** Lights these sheets of a panel: they are drawn once more above all others, and shine on what is around them. Without any it is dark again. */
+  light(panel: number, sheets: number[]) {
+    const p = this.panels[panel], { group, uniforms, sheets: all } = p; p.lit?.forEach(m => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }); p.lit = p.litSheets = undefined;
+    if (!all || !sheets.length) return;
+    const names = ['iPlace', 'iForm', 'iTint', 'iInk', 'iInkBox', 'iPin', 'iStick'];
+    const some = Object.fromEntries(names.map(n => { const from = all.geometry.getAttribute(n).array; return [n, new Float32Array(sheets.flatMap(i => [...from.slice(i * 4, i * 4 + 4)]))]; }));
+    const papers = paperMesh(some, sheets.length, all.material.uniforms, false, true); papers.renderOrder = 2.4;       // below the prints
+    const glow = new Mesh(papers.geometry.clone(), new ShaderMaterial({ uniforms, vertexShader: glowVertex, fragmentShader: glowFragment, ...PAINT }));
+    glow.position.copy(papers.position); glow.frustumCulled = false; glow.renderOrder = 2.3;
+    p.lit = [glow, papers]; p.litSheets = sheets; group.add(glow, papers);
+  }
+
+  /** Something that belongs to the whole wall, not to one panel. */
+  add(o: Object3D) { this.scene.add(o); this.across.push(o); }
+  private across: Object3D[] = [];
 
   resize(width: number, height: number) {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -190,7 +210,7 @@ export class Wall {
   /** `far` 0..1 from reading distance to one panel, `wide` 0..1 from there to the whole screen, `fold` 0..1 from flat to a zigzag */
   render({ view, far, wide, fold }: Pick<Camera, 'view' | 'far' | 'wide' | 'fold'>) {
     const a = this.screen, seen = view.h * this.camera.aspect, middle = squeezed(a, view.x, fold), squeeze = squeezed(a, 1, fold) - squeezed(a, 0, fold);
-    this.shared.uFar.value = far; this.shared.uFold.value = fold;
+    this.shared.uFar.value = far; this.shared.uFold.value = fold; this.shared.uNight.value = this.lamp.amount * Math.min(1, this.lamp.reach / 30);
     this.room.set(a.wall.w / 2, a.wall.h / 2, a.wall.w / 2, Math.max(a.wall.h / 2, 12));
     this.rows.forEach((r, i) => i * a.columns < a.panels.length
       ? r.set(a.wall.w / 2, a.panels[i * a.columns].y + PANEL.h / 2, a.wall.w / 2 * squeeze, TALL / 2) : r.set(0, 0, 0, 0));
@@ -204,21 +224,23 @@ export class Wall {
       const aside = smooth(Math.max(Math.abs(p.x - middle) / PITCH, Math.abs(p.y - view.y) / TALL) * 1.6 - 0.4);
       const dim = (1 - 0.5 * aside * smooth(far * 2.5 - 1.5) * (1 - smooth(wide * 3))) * (i === this.spot.panel ? 1 : 1 - 0.55 * this.spot.amount);
       (uniforms.uLight.value as Vector2).set(left * dim, right * dim);
+      const { lamp } = this; (uniforms.uLamp.value as Vector4).set(lamp.x - a.panels[i].x, lamp.y - a.panels[i].y, lamp.reach, lamp.amount);
     });
     this.camera.position.set(middle, view.y, view.h / 2 / Math.tan(FOV * Math.PI / 360));
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** One panel in its silk border as it hangs there now, seen from afar, `width` pixels wide. Off screen; the wall has to be rendered again afterwards. */
+  /** One panel in its silk border as it hangs there now, but without the threads that run across the wall, seen from afar, `width` pixels wide. Off screen; the wall has to be rendered again afterwards. */
   picture(panel: number, width: number): HTMLCanvasElement {
     const w = Math.round(width), h = Math.round(width * TALL / PITCH), target = new WebGLRenderTarget(w, h, { depthBuffer: false }), pixels = new Uint8Array(w * h * 4);
-    const { aspect } = this.camera, { amount } = this.spot, alive = this.panels[panel].uniforms.uAlive, moved = alive.value, { x, y } = pose(this.screen, panel, 0);
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.spot.amount = 0; alive.value = 0;       // the still painting, not the middle of a blink
+    const { aspect } = this.camera, { amount } = this.spot, light = this.lamp.amount, alive = this.panels[panel].uniforms.uAlive, moved = alive.value, { x, y } = pose(this.screen, panel, 0);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.spot.amount = this.lamp.amount = 0; alive.value = 0;       // the still painting, not the middle of a blink
+    const shown = this.across.filter(o => o.visible); shown.forEach(o => { o.visible = false; });
     this.renderer.setRenderTarget(target);
     this.render({ view: { x, y, h: TALL }, far: 1, wide: 0, fold: 0 });
     this.renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
     this.renderer.setRenderTarget(null); target.dispose();
-    this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); this.spot.amount = amount; alive.value = moved;
+    this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); this.spot.amount = amount; this.lamp.amount = light; alive.value = moved; shown.forEach(o => { o.visible = true; });
     const c = document.createElement('canvas'), image = new ImageData(w, h); c.width = w; c.height = h;
     for (let row = 0; row < h; row++) image.data.set(pixels.subarray((h - 1 - row) * w * 4, (h - row) * w * 4), row * w * 4);
     c.getContext('2d')!.putImageData(image, 0, 0); return c;

@@ -3,6 +3,7 @@
 import { toPanel, toScreen, type Scene } from '../compose/scene';
 import { luminance, type Sheet } from '../layout';
 import { closest, exampleRef, readExample, type LineRef } from '../ref';
+import type { Point } from '../screen';
 import type { StampStore } from '../store';
 import type { Hung, TextLayer } from '../textLayer';
 import { cellStyle, DRAWN } from '../pieces';
@@ -10,7 +11,8 @@ import type { Stuck } from '../wall/sticking';
 import { HANDS, wrap } from '../wall/ink';
 import { INK, isDark, printPlace, type Prints } from '../wall/prints';
 import type { Note } from '../wall/wall';
-import type { Paper, Reader } from './reader';
+import { tiePlace, type Tie } from '../wall/ties';
+import type { Paper, Reader, Tag } from './reader';
 
 /** An example as it hangs. */
 interface Found { panel: number; note: Note; sheet: Sheet }
@@ -48,11 +50,35 @@ export class Examples {
     const i = closest(ref, h.written.map(n => ({ text: h.lines[n.line].text, x: h.sheets[n.sheet].x, y: h.sheets[n.sheet].y })));
     return i === undefined ? undefined : { panel, note: h.written[i], sheet: h.sheets[h.written[i].sheet] };
   }
-  /** Where the example hangs that a ref points at (for #13; own lines: Mine.locate). */
+  /** The same example always gives the same ref; undefined: it does not hang here (any more). */
+  settle(ref: LineRef): LineRef | undefined { const f = this.find(ref); return f && this.ref(f); }
+  /** The example that hangs in one of the kept places, see data/answers.ts. */
+  seated(panel: string, seat: number): LineRef | undefined {
+    const i = this.scene.panels.findIndex(p => p.key === panel), note = this.hung[i]?.written.find(n => n.seat === seat);
+    return note && this.ref({ panel: i, note, sheet: this.hung[i]!.sheets[note.sheet] });
+  }
+  /** Where a thread is sewn on that leads to this spot of the wall (flat coordinates). */
+  tie(ref: LineRef, to: Point): Tie | undefined {
+    const f = this.find(ref); if (!f) return undefined;
+    const o = this.scene.camera.screen.panels[f.panel]; return { panel: f.panel, ...tiePlace(this.hung[f.panel]!.sheets, f.note, { x: to.x - o.x - f.sheet.x, y: to.y - o.y - f.sheet.y }) };
+  }
+  isOneOf(ref: LineRef, notes: Set<Note>[]) { const f = this.find(ref); return !!f && !!notes[f.panel]?.has(f.note); }
+  /** What else there is to say about some examples, for screen readers: the threads they are tied to. */
+  tellAbout(more: Map<LineRef, string>) {
+    const all = this.scene.panels.map(() => new Map<Note, string>()); more.forEach((text, ref) => { const f = this.find(ref); if (f) all[f.panel].set(f.note, text); });
+    all.forEach((m, i) => this.texts.tellAbout(i, m));
+  }
+  look(ref: LineRef) { const f = this.find(ref); return f && { text: this.line(f).text, color: f.sheet.color, dark: isDark(f.sheet), sheet: f.note.paper }; }
+  take(ref: LineRef) { const f = this.find(ref); if (f) this.open(f.panel, f.note); }
+
+  /** Where the example hangs that a ref points at (own lines: Mine.locate). */
   locate(ref: LineRef): Place | undefined {
     const f = this.find(ref); if (!f) return undefined;
     const { x, y, w, h, rot } = f.sheet; return { panel: f.panel, x, y, w, h, rot };
   }
+
+  /** While a topic is lit, only its papers are for taking: true for a sheet that has stepped back. */
+  dim?: (panel: number, note: Note) => boolean;
 
   /** The example under a point of the screen. Fingers are not exact: words close by count when there is only a scrap. */
   private under(at: { x: number; y: number }): Found | undefined {
@@ -63,14 +89,17 @@ export class Examples {
       const dx = p.x - s.x, dy = p.y - s.y, c = Math.cos(s.rot), q = Math.sin(s.rot);
       return Math.hypot(Math.max(0, Math.abs(dx * c + dy * q - b.x) - b.w / 2), Math.max(0, Math.abs(dy * c - dx * q - b.y) - b.h / 2));
     };
-    const top = h.sheets.findLastIndex(s => !away(s, { x: 0, y: 0, w: s.w, h: s.h })); if (top < 0) return undefined;
-    const notes = h.written.map(note => ({ panel, note, sheet: h.sheets[note.sheet] })), hit = notes.find(n => n.note.sheet === top);
+    const notes = h.written.map(note => ({ panel, note, sheet: h.sheets[note.sheet] })), inside = (s: Sheet) => !away(s, { x: 0, y: 0, w: s.w, h: s.h });
+    // papers that are lit lie on top of all others
+    if (this.dim) { const lit = notes.filter(n => inside(n.sheet) && !this.dim!(panel, n.note)).sort((a, b) => b.note.sheet - a.note.sheet)[0]; if (lit) return lit; }
+    const top = h.sheets.findLastIndex(inside); if (top < 0) return undefined;
+    const hit = notes.find(n => n.note.sheet === top);
     return hit ?? notes.map(n => ({ n, d: away(n.sheet, n.note.room) })).filter(o => o.d < near).sort((a, b) => a.d - b.d)[0]?.n;
   }
 
   /** A short touch on the wall. True if it took a paper or put one back. */
   tapped(at: { x: number; y: number }): boolean {
-    const f = this.under(at), had = this.reader.ref;
+    const f = this.under(at), had = this.reader.ref; if (f && this.dim?.(f.panel, f.note) && !had) return false;
     if (f && this.ref(f) !== had) this.open(f.panel, f.note); else this.reader.putBack();
     return !!f || !!had;
   }
@@ -88,15 +117,16 @@ export class Examples {
     // chosen from the list, for example by a screen reader: the wall comes along
     if (back && !this.seen(panel, sheet)) this.scene.approach(panel, { x, y }, this.scene.camera.nearHeight, 700);
     this.reader.take({
-      ref: this.ref(f), name: '가상의 예시 글', text: `${line.mind}: ${line.text}${this.stamped(this.ref(f)).length ? '. 나도요 도장을 찍은 글이에요.' : ''}`,
+      ref: this.ref(f), name: '가상의 예시 글', text: `${line.mind}: ${line.text}${line.topic ? ` #${line.topic}` : ''}${this.stamped(this.ref(f)).length ? '. 나도요 도장을 찍은 글이에요.' : ''}`,
       panel, x, y, w, h, rot, color: sheet.color, dark: isDark(sheet), sheet: note.paper,
-      write: (on, w, h) => { this.write(on, w, h, line.text, note.hand, sheet); if (note.stuck) this.stick(on, w, h, note.stuck); }, off: gone => { this.scene.wall.takeOff(panel, note.sheet, sheet, gone); this.gone[panel] = gone ? note : undefined; this.show(panel); },
+      tags: (w, h) => line.topic ? [this.tag(w, h, line.topic, note.hand)] : [],
+      write: (on, w, h) => { this.write(on, w, h, line, note.hand, sheet); if (note.stuck) this.stick(on, w, h, note.stuck, line.topic ? this.tag(w, h, line.topic, note.hand).w : 0); }, off: gone => { this.scene.wall.takeOff(panel, note.sheet, sheet, gone); this.gone[panel] = gone ? note : undefined; this.show(panel); },
     }, back);
   }
 
   /** The same words in the same hand as on the wall, but with the whole paper to themselves. */
-  private write(on: HTMLElement, w: number, h: number, text: string, hand: number, s: Sheet) {
-    const { font, leading } = HANDS[hand], foot = Math.min(w, h) * 0.34, room = { w: w * 0.82, h: h * 0.86 - foot };
+  private write(on: HTMLElement, w: number, h: number, { text, topic }: { text: string; topic: string }, hand: number, s: Sheet) {
+    const { font, leading } = HANDS[hand], foot = Math.max(Math.min(w, h) * 0.34, topic ? h - this.tag(w, h, topic, hand).y : 0), room = { w: w * 0.82, h: h * 0.86 - foot };
     pen.font = font.replace('#', '100');
     const measure = (t: string) => pen.measureText(t).width, rows = wrap(text, measure, 100 * leading, room.w / room.h);
     const size = Math.min(room.w / Math.max(...rows.map(measure)), room.h / (rows.length * 100 * leading), 0.72) * 100;
@@ -108,9 +138,15 @@ export class Examples {
     on.style.color = isDark(s) ? COLOR.light : blue ? COLOR.blue : COLOR.dark; on.append(p, mark);
   }
 
+  /** The topic stands in the same hand between the words and the label. */
+  private tag(w: number, h: number, topic: string, hand: number): Tag {
+    const s = Math.min(w, h), size = Math.min(34, Math.max(21, s * 0.078)) * [1, 1.12, 0.8][hand], font = HANDS[hand].font.replace('#px', `${size}px/1`), high = Math.max(44, size * 1.5);
+    pen.font = font; return { topic, font, x: w * 0.09 - 6, y: h - s * 0.085 - 29 - high, w: Math.ceil(pen.measureText(`#${topic}`).width) + 16, h: high };
+  }
+
   /** Its sticker: between the label and the place of the stamp, or at the upper corner of a narrow paper. */
-  private stick(on: HTMLElement, w: number, h: number, stuck: Stuck) {
-    const s = Math.min(w, h), from = w * 0.09 + 112, to = w * 0.94 - s * 0.35, gap = to - from, below = gap > 58, size = below ? Math.min(gap + 8, s * 0.3) : s * 0.22;
+  private stick(on: HTMLElement, w: number, h: number, stuck: Stuck, beside: number) {
+    const s = Math.min(w, h), from = w * 0.09 + Math.max(112, beside), to = w * 0.94 - s * 0.35, gap = to - from, below = gap > 58, size = below ? Math.min(gap + 8, s * 0.3) : s * 0.22;
     const i = document.createElement('i'); i.className = 'sticker held-sticker'; i.style.cssText = `${cellStyle(DRAWN[stuck.cell].kind)};width:${size}px;rotate:${-stuck.turn}rad;`
       + (below ? `left:${(from + to - size) / 2}px;top:${h - size * 1.04}px` : `left:${w * 0.97 - size / 2}px;top:${-size / 2}px`);
     on.append(i);
@@ -173,7 +209,7 @@ export class Examples {
   show(panel: number) {
     const h = this.hung[panel]; if (!h) return;
     const key = this.scene.panels[panel].key, notes = new Set(this.store.stamps.filter(s => readExample(s.to)?.panel === key).flatMap(s => this.find(s.to)?.note ?? []));
-    this.prints.show(panel, [...notes].filter(n => this.gone[panel] !== n).map(note => ({ print: printPlace(h.sheets, note), sheet: h.sheets[note.sheet] })));
+    this.prints.show(panel, [...notes].filter(n => this.gone[panel] !== n).map(note => ({ print: { ...printPlace(h.sheets, note), lit: !!this.dim && !this.dim(panel, note) }, sheet: h.sheets[note.sheet] })));
     this.texts.mark(panel, notes); this.scene.changed();
   }
 }
