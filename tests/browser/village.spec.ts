@@ -95,3 +95,41 @@ test('when the picture is taken away, the page says so and leads on', async ({ p
   await open(page); await page.locator('#scene').evaluate(c => (c as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.getByRole('heading', { name: '마을 그림이 멈췄어요' })).toBeVisible(); await expect(page.getByRole('button', { name: '다시 열기' })).toBeVisible(); await page.getByRole('link', { name: '쉬운 화면으로 가기' }).click(); await expect(page).toHaveURL('/write/');
 });
+
+test('a finger that begins on something only leads the sheep; a short press opens it', async ({ page }) => {
+  await page.route('**/api/state', r => r.fulfill({ json: { open: true, until: 9e15, lines: 900, metoo: 0, filling: 2, screens: [1, 2], full: [1], perScreen: 738 } }));
+  const { width, height } = page.viewportSize()!, wide = width > height, dialog = page.getByRole('dialog');
+  // the folding screen fills the middle of the yard, the sheets the wall of the study, a full screen stands beside the gate
+  const things: [string, number, number][] = [['yard', wide ? 0.4 : 0.27, wide ? 0.47 : 0.53], ['study', wide ? 0.566 : 0.61, wide ? 0.428 : 0.498], ['gate', wide ? 0.78 : 0.975, wide ? 0.6 : 0.61]];
+  for (const [place, x, y] of things) {
+    await page.goto('about:blank'); await open(page, `/village/#${place}`); await page.waitForTimeout(1200); const before = await at(page);
+    await page.mouse.move(width * x, height * y); await page.mouse.down(); await page.waitForTimeout(80); expect(far(before, await at(page)), `${place}: nothing yet`).toBeLessThan(0.05);
+    for (let i = 1; i <= 6; i++) { await page.mouse.move(width * (x + (x > 0.5 ? -0.04 : 0.04) * i), height * (y + 0.03 * i)); await page.waitForTimeout(100); } await page.mouse.up(); await page.waitForTimeout(300);
+    await expect(page).toHaveURL(/\/village\//); await expect(dialog).toHaveCount(0); expect(far(before, await at(page)), `${place}: it has followed`).toBeGreaterThan(0.2);
+  }
+  await page.goto('about:blank'); await open(page, '/village/#study'); await page.waitForTimeout(600); await page.mouse.click(width * things[1][1], height * things[1][2]); await expect(dialog).toBeVisible();
+});
+
+test('a press on the sky, the lanterns or a wall sends nobody anywhere', async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  for (const [place, y] of [['gate', 0.12], ['gate', 0.2], ['gate', 0.3], ['yard', 0.05], ['yard', 0.12]] as const) for (const x of [0.15, 0.5, 0.75]) {
+    if (place === 'gate' && x > 0.7 && width > height && y > 0.12) continue;                          // there the house can be seen, and a press on it leads there
+    await page.goto('about:blank'); await open(page, `/village/#${place}`); await page.waitForTimeout(150); const before = await at(page); await page.evaluate(([x, y]) => { const s = document.getElementById('stage')!; for (const type of ['pointerdown', 'pointerup']) s.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, isPrimary: true, pointerId: 1, bubbles: true })); }, [width * x, height * y]).catch(() => {});
+    await page.waitForTimeout(500); expect.soft(far(before, await at(page)), `${place}, ${x} ${y}`).toBeLessThan(0.05);
+  }
+});
+
+test('an arrow key that is let go at once leaves the village as it was', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'no keyboard'); await open(page, '/village/#yard'); await page.waitForTimeout(500);
+  for (let i = 0; i < 5; i++) { await page.evaluate(() => { for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { key: 'ArrowLeft', cancelable: true })); }); await page.waitForTimeout(120); await expect(button(page, '마당')).toHaveAttribute('aria-current', 'location'); await expect(page.locator('#deed')).toBeVisible(); }
+});
+
+test('after the picture is lost the arrow keys scroll the page that takes its place', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'no keyboard'); await page.setViewportSize({ width: 640, height: 300 }); await open(page); await page.locator('#scene').evaluate(c => (c as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  const title = page.getByRole('heading', { name: '마을 그림이 멈췄어요' }); await expect(title).toBeVisible(); await title.click(); for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown'); await expect.poll(() => page.locator('#village').evaluate(v => v.scrollTop)).toBeGreaterThan(60);
+});
+
+test('whoever leaves for any page and comes back stands where he was', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); await button(page, '사랑방').click(); await arrive(page, '사랑방'); await page.getByRole('link', { name: '바로 한 줄 쓰기' }).click(); await expect(page).toHaveURL('/write/');
+  await page.goBack(); await page.locator('#village:not([aria-busy])').waitFor(); await arrive(page, '사랑방'); expect(far(await at(page), PLACES[2].spot)).toBeLessThan(0.05);
+});

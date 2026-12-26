@@ -3,7 +3,7 @@ import { DirectionalLight, Fog, HemisphereLight, PCFShadowMap, PerspectiveCamera
 import { study } from './house';
 import { bring, bringSheep, MODELS } from './models';
 import { openSheets, openStudy, type Sheets } from './paper';
-import { FREE, height, HOUSE, placeAt, PLACES, TAKEN, type PlaceId } from './plan';
+import { FREE, height, HOUSE, placeAt, PLACES, TAKEN, WALLS, type PlaceId } from './plan';
 import type { Figure } from './sheep';
 import { viewFrom } from './view';
 import { Ground, type Point } from './walk';
@@ -25,6 +25,8 @@ export interface Addition {
   moves?(dt: number, going: number, still: boolean): boolean;
 }
 const SPEED = 3.3, STRIDE = 0.62;
+/** half the width of the gate; beside it stands the wall */
+const GATE = 2.6;
 
 export class Village {
   private scene = new Scene(); private camera = new PerspectiveCamera(42, 1, 0.1, 220); private ground = new Ground(FREE, TAKEN); private ray = new Raycaster();
@@ -64,14 +66,18 @@ export class Village {
     const was = this.steering; this.steering = [x, z]; if (!x && !z) { if (this.still && (was[0] || was[1])) this.stop(); return; }
     this.furnish(); this.way = []; this.to = undefined; this.ring.visible = false; this.bow = -1;
     if (this.still) { this.turn = Math.atan2(x, z); this.at = this.ground.step(this.at, x * 0.5, z * 0.5); this.draw(0); return; }
-    if (!was[0] && !was[1]) this.hear.leaves(); this.wake();
+    // `walking` at once: a key may be let go before the first picture, and then that one has to end it
+    if (!was[0] && !was[1]) this.hear.leaves(); this.walking = true; this.wake();
   }
   /** What is under this spot of the canvas (0..1 from the upper left corner). A thing at the place where the sheep is does what it does; a place or the ground is gone to. */
   press(x: number, y: number, drag = false) {
-    this.ray.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), this.camera);
-    if (!drag) for (const { thing, place, press } of this.pressable) if (this.ray.intersectObject(thing, true).length) { if (placeAt(this.at) === place && !this.way.length) press(); else this.go(place); return; }
-    this.go(this.spotUnder(drag));
+    const found = drag ? undefined : this.thingAt(x, y); if (found) { if (placeAt(this.at) === found.place && !this.way.length) found.press(); else this.go(found.place); return; }
+    this.aim(x, y); const spot = this.spotUnder(drag); if (spot) this.go(spot);
   }
+  /** Something that can be pressed is under this spot. */
+  holds(x: number, y: number) { return !!this.thingAt(x, y); }
+  private aim(x: number, y: number) { this.ray.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), this.camera); }
+  private thingAt(x: number, y: number) { this.aim(x, y); return this.pressable.find(({ thing }) => this.ray.intersectObject(thing, true).length); }
   /** A bow for the new year. */
   greet() { if (this.still) return; this.bow = 0; this.wake(); }
   /** Something more for the village. Where there is room for it says STANDS in plan.ts. */
@@ -88,13 +94,16 @@ export class Village {
   /** what is in the study is fetched when the sheep sets out for the first time */
   private furnish() { this.furnished ??= openStudy(this.sheets.grain).then(s => { const room = study(s); room.position.set(HOUSE.x, 0, HOUSE.z); this.scene.add(room); this.wake(); }).catch(() => { this.furnished = undefined; }); }
 
-  private spotUnder(drag: boolean): PlaceId | Point {
+  /** undefined: the sky, or what stands behind the walls. A finger that leads the sheep still means that way. */
+  private spotUnder(drag: boolean): PlaceId | Point | undefined {
     const { origin: o, direction: d } = this.ray.ray, on = (y: number): Point | undefined => { const t = (y - o.y) / d.y; return t > 0 && t < 60 ? [o.x + d.x * t, o.z + d.z * t] : undefined; };
     // the front of the house: the open room or the walls beside it
     const front = HOUSE.z + HOUSE.half[1], t = (front - o.z) / d.z, x = o.x + d.x * t - HOUSE.x, y = o.y + d.y * t;
     if (t > 0 && y > HOUSE.floor && y < 5.8 && Math.abs(x) < HOUSE.half[0] + 0.8 && (this.at[1] < 0 || y > 2.2)) { const floor = on(HOUSE.floor); return Math.abs(x) < HOUSE.study && !drag && y < 3.2 ? floor && placeAt(floor) === 'study' && floor[1] > HOUSE.z - 2 ? floor : 'study' : drag ? [HOUSE.x + x, front] : 'study'; }
     for (const level of [HOUSE.floor, 0.62, 0.4, 0.2, 0.14]) { const p = on(level); if (p && Math.abs(height(p) - level) < 0.01) return p; }
-    return on(0) ?? [o.x + d.x * 30, o.z + d.z * 30];
+    const p = on(0); if (drag) return p ?? [o.x + d.x * 30, o.z + d.z * 30];
+    // through the wall beside the gate or over the one at the back there is no ground to be seen
+    const wall = -o.z / d.z, beside = o.z > 0 && wall > 0 && Math.abs(o.x + d.x * wall) > GATE && o.y + d.y * wall > 0; return p && !beside && (p[1] > 0 || p[1] > WALLS.back && p[0] > WALLS.left && p[0] < WALLS.right) ? p : undefined;
   }
 
   private stop() {

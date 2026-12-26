@@ -7,7 +7,8 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 const mine = (page: Page) => page.getByRole('list', { name: '내가 쓴 한 줄' }).getByRole('listitem'), done = (page: Page) => page.getByRole('group', { name: '붙였어요' });
 /** No test knocks at the government's door. */
 const stayHere = (context: BrowserContext) => context.route(/\.go\.kr\//, r => r.fulfill({ contentType: 'text/html', body: '<title>there</title>' }));
-async function put(page: Page, words: string) { await page.goto('/write/'); await page.getByRole('textbox', { name: /바꾸고 싶은 점/ }).fill(words); await button(page, '붙이기').click(); await expect(done(page)).toContainText(words); }
+/** and a moment later: what comes to lie under 붙이기 does not answer the second half of a double tap */
+async function put(page: Page, words: string) { await page.goto('/write/'); await page.getByRole('textbox', { name: /바꾸고 싶은 점/ }).fill(words); await button(page, '붙이기').click(); await expect(done(page)).toContainText(words); await page.waitForTimeout(700); }
 const words = (page: Page) => page.locator('.elsewhere, .change, .checked').evaluateAll(all => all.map(e => e.textContent));
 
 test('every example has its source, its day and a link, and is not claimed for this page', async ({ page }) => {

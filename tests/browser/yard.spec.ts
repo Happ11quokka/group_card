@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { State } from '../../src/shared/api';
 import { MOST } from '../../src/village/strings';
 import { shown, somewhere, write } from './lines';
-import { settledShot, type Picture } from './pixels';
+import { readPng, settledShot, type Picture } from './pixels';
 import { expect, test, type APIRequestContext, type Page } from './test';
 
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true }), button = (page: Page, name: string) => page.getByRole('button', { name, exact: true }), said = (page: Page) => page.locator('#status');
@@ -73,6 +73,15 @@ test('a full folding screen stands beside the gate and is read by pressing it or
 
 test('when the server does not answer, the yard and the way to the wall are there all the same', async ({ page }) => {
   await page.route('**/api/state', r => r.abort()); await open(page); await expect(slip(page)).toBeHidden(); await expect(link(page, '함께 쓰는 병풍 보기')).toBeInViewport({ ratio: 1 }); await button(page, '마당').click(); await expect(said(page)).toHaveText(/사랑방이 있어요\.$/);
+});
+
+test('when the first answer does not come, the lanterns of the second one all burn at once', async ({ page }) => {
+  await given(page, { lines: 5, metoo: 239 }); await open(page, 'yard', false); const all = burning(await settledShot(page));
+  await page.unroute('**/api/state'); await page.route('**/api/state', r => r.abort()); await page.goto('about:blank'); await open(page, 'yard', false); await expect(slip(page)).toBeHidden(); await given(page, { lines: 5, metoo: 239 });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await expect(slip(page)).toHaveText('‘나도요’ 239개만큼 초롱이 켜졌어요'); await page.waitForTimeout(600); expect(burning(readPng(await page.screenshot({ scale: 'css' })))).toBeGreaterThan(all * 0.9);
+  // very many new ones do not take a minute either
+  await given(page, { lines: 5, metoo: 1 }); await page.goto('about:blank'); await open(page, 'yard', false); await expect(slip(page)).toContainText('1개만큼'); await given(page, { lines: 5, metoo: 239 }); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await expect(slip(page)).toContainText('239개');
+  await expect.poll(async () => burning(readPng(await page.screenshot({ scale: 'css' }))), { timeout: 5000 }).toBeGreaterThan(all * 0.9);
 });
 
 test.describe('with real lines', () => {

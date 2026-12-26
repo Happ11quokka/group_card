@@ -1,6 +1,7 @@
 // The slip about this work: whose it is, what is invented or real, where the visitor's lines stay, what was made with generative AI, and the
 // switch that keeps the pictures still. One press opens it, so the first screen has nothing more on it.
 import './about.css';
+import { beside } from './beside';
 import type { Calm } from './calm';
 import { el } from './compose/scene';
 
@@ -37,7 +38,7 @@ export class About {
     check.onchange = () => calm.turn(check.checked);
     el(box, '#about-close').onclick = () => box.close();
     // a touch beside the slip closes it as well; Escape is meant for the slip alone, not for a paper in the hand behind it
-    box.onclick = e => { if (e.target === box) box.close(); };
+    box.onclick = e => { if (beside(box, e)) box.close(); };
     box.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
   }
 }

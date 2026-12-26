@@ -152,7 +152,7 @@ export class Desk {
     el(this.box, '#desk-close').onclick = () => hooks.close();
     // While one types in a low window the drawers are away. If these buttons took the focus already now, the drawers would come back and push them away from under the finger.
     el(this.box, '.desk-go').addEventListener('mousedown', e => { if (this.box.classList.contains('tight')) e.preventDefault(); });
-    this.box.addEventListener('pointerdown', e => { if (e.target === this.box) hooks.close(); });      // the wall behind the cloth
+    this.box.addEventListener('pointerdown', e => { if (e.target === this.box && e.clientX < this.box.clientWidth) hooks.close(); });      // the wall behind the cloth, not the scrollbar beside it
     this.box.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); if (this.pieces.picked) this.letGo(); else hooks.close(); }
       if (e.key === 'Tab') this.keepFocus(e);
