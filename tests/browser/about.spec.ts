@@ -3,6 +3,8 @@ import { expect, test } from './test';
 test('says what is invented, where lines stay and what is made with AI, and leads to the licences', async ({ page, context }) => {
   await page.goto('/'); const open = page.getByRole('button', { name: /가상의 예시예요.*안내/ }); await open.click();
   const slip = page.getByRole('dialog', { name: '작품 안내' }); await expect(slip).toBeInViewport({ ratio: 1 });
+  // on a small phone as well all of it is there at once
+  await page.setViewportSize({ width: 360, height: 640 }); await expect(slip.getByRole('button', { name: '닫기' })).toBeInViewport({ ratio: 1 }); expect(await slip.evaluate(d => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(1);
   for (const words of [/지어낸 예시/, /이 브라우저에만 저장돼요/, /민원으로 접수되지도 않아요/, /‘떼어 내기’.*두루마리.*‘지우기’/, /그림.*영상.*압정.*두루마리.*효과음.*예시 글.*생성형 AI로 만들었어요/]) await expect(slip).toContainText(words);
   const [list] = await Promise.all([context.waitForEvent('page'), slip.getByRole('link', { name: /라이선스/ }).click()]);
   for (const name of ['고운바탕', '나눔손글씨 펜', '개구', 'three.js', 'es-hangul', 'korcen', 'ONNX Runtime Web', 'U-2-Net']) await expect(list.getByRole('heading', { name })).toBeVisible();
