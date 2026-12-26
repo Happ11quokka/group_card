@@ -123,3 +123,51 @@ test('says before anybody writes that no lines are taken now', async ({ page, se
   await expect(all(page)).toHaveCount(1); await mine(page).getByRole('button', { name: '지우기' }).click(); await button(page, '네, 지울게요').click(); await expect(mine(page)).toHaveCount(0);            // still possible
   expect((await send(request, { text: '몰래 쓴 글' })).status()).toBe(409);
 });
+
+test('what became of a line while its answer was lost is said as it is', async ({ page, request }) => {
+  for (const [status, says] of [['shown', '이제 모두에게 보여요.'], ['hidden', '지금은 가려져 있어요. 나에게만 보여요.']] as const) {
+    await page.goto('/write/'); await loseAnswer(page); await text(page).fill(`${status} 한 줄`); await go(page).click(); await expect(button(page, '다시 시도')).toBeVisible();
+    await signIn(request); await decide(request, (await (await request.get('/api/admin/lines')).json()).lines[0].id, status);
+    await page.reload(); await expect(done(page)).toContainText(`${status} 한 줄`); await expect(done(page)).toContainText(says); await expect(done(page)).not.toContainText('확인 중'); await page.unroute('**/api/lines');
+  }
+});
+
+test('when no lines are taken any more, nobody is led to an empty box', async ({ page, request }) => {
+  await page.goto('/write/'); await loseAnswer(page); await text(page).fill('멈추기 직전에 보낸 한 줄'); await go(page).click(); await expect(button(page, '다시 시도')).toBeVisible();
+  await signIn(request); await request.post('/api/admin/writing', { data: { on: false } }); await page.reload(); await expect(done(page)).toContainText('멈추기 직전에 보낸 한 줄'); await expect(page.getByText('잠시 멈췄어요')).toBeVisible(); await expect(button(page, '한 줄 더 쓰기')).toBeHidden(); await expect(text(page)).toBeHidden();
+});
+
+test('coming back with the button of the browser, the words are those from the desk', async ({ page }) => {
+  // the browser shows the page just as it was left; here only the event that comes with it is played, the tests run without that cache
+  const back = (unsent: object | null) => page.evaluate(kept => { if (kept) localStorage.setItem('saehae-public:unsent', JSON.stringify(kept)); else localStorage.removeItem('saehae-public:unsent'); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); }, unsent), kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('saehae-public:unsent') ?? 'null'));
+  await page.goto('/write/'); await text(page).fill('첫 번째 글'); await back({ text: '책상에서 고친 더 좋은 글', mind: '바람' }); await expect(text(page)).toHaveValue('책상에서 고친 더 좋은 글'); await expect(button(page, /^바람$/)).toHaveAttribute('aria-pressed', 'true');
+  await button(page, /^제안$/).click(); expect(await kept()).toEqual({ text: '책상에서 고친 더 좋은 글', mind: '제안' });
+  // it went up there: nothing is left to send a second time
+  await back(null); await expect(text(page)).toHaveValue(''); expect(await kept()).toBeNull(); await expect(button(page, /^제안$/)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a part of the list that does not come is asked for again where it is missing', async ({ page, request, context }) => {
+  for (let i = 1; i <= 23; i++) await shown(request, `${i}번째 한 줄`); await page.goto('/write/'); await expect(all(page)).toHaveCount(20); const more = button(page, /^더 보기$/), said = page.getByRole('alert').filter({ hasText: '서버와 연결하지 못했어요' });
+  await more.scrollIntoViewIfNeeded(); await context.setOffline(true); await more.click(); await expect(said).toBeInViewport({ ratio: 1 }); await expect(button(page, /^다시 불러오기$/)).toBeHidden(); await expect(all(page)).toHaveCount(20);
+  await context.setOffline(false); await more.click(); await expect(all(page)).toHaveCount(23); await expect(said).toHaveCount(0);
+});
+
+test('the second half of a slow double tap on the button presses nothing', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'for fingers'); await page.setViewportSize({ width: 360, height: 640 }); await page.goto('/write/'); await text(page).fill('두 번 누르는 한 줄'); const opened: string[] = []; page.context().on('page', p => opened.push(p.url()));
+  await go(page).evaluate(b => b.scrollIntoView({ block: 'end' })); const b = (await go(page).boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.touchscreen.tap(x, y); await expect(done(page)).toBeVisible(); const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('a, button')?.textContent ?? '', [x, y]); expect(under, 'something to press has come to lie there').not.toBe('');
+  await page.touchscreen.tap(x, y); await page.waitForTimeout(400); expect(opened).toEqual([]); await expect(page).toHaveURL('/write/'); await expect(done(page)).toContainText('두 번 누르는 한 줄'); await expect(done(page)).not.toContainText('글을 복사했어요');
+  await page.waitForTimeout(500); await button(page, '한 줄 더 쓰기').tap(); await expect(text(page)).toBeVisible();
+});
+
+test('what is said about a line is mended as soon as the server can be asked again', async ({ page, request }) => {
+  await page.goto('/write/'); await put(page, '확인을 기다리는 한 줄'); await expect(done(page)).toContainText('지금은 확인 중이에요'); await signIn(request); const id = (await (await request.get('/api/admin/lines')).json()).lines[0].id;
+  /** the page is looked at again, and the server does not answer */
+  const failing = async () => { await page.route('**/api/mine', r => r.abort()); await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))); await expect(page.getByText('내가 쓴 글을 불러오지 못했어요.')).toBeVisible(); await page.unroute('**/api/mine'); };
+  await decide(request, id, 'shown'); await failing(); await expect(done(page)).toContainText('지금은 확인 중이에요'); await button(page, '내 글 다시 불러오기').click(); await expect(done(page)).toContainText('이제 모두에게 보여요.');
+  await decide(request, id, 'hidden'); await failing(); await page.evaluate(() => dispatchEvent(new Event('online'))); await expect(done(page)).toContainText('지금은 가려져 있어요.');
+  // taken back in another window, while this one could not ask
+  await decide(request, id, 'shown'); await page.getByRole('button', { name: '찾기' }).click(); await expect(all(page)).toHaveCount(1); await failing();
+  const other = await page.context().newPage(); await other.goto(page.url()); await mine(other).getByRole('button', { name: '지우기' }).click(); await button(other, '네, 지울게요').click(); await expect(other.getByText('지웠어요.')).toBeVisible(); await other.close();
+  await button(page, '내 글 다시 불러오기').click(); await expect(done(page)).toBeHidden(); await expect(text(page)).toHaveValue(''); await expect(all(page)).toHaveCount(0); await expect(mine(page)).toHaveCount(0);
+});

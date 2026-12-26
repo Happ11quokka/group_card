@@ -32,14 +32,16 @@ export interface Lit {
   /** `dim` has changed, and these own papers are the ones that shine */
   relight(own: Set<string>): void;
 }
+/** How a page flies whose window may change its size on the way: `here` tells where one is, in a way that `fly` can work out for any window. */
+export interface Way { here(): () => View; fly(to: () => View, ms: number): void }
 type Around = Pick<Scene, 'app' | 'stage' | 'wall' | 'camera' | 'panels' | 'calm' | 'changed' | 'approach' | 'say'>;
 
 export class Lamp {
   readonly box = document.createElement('section');
-  private topic?: string; private glowing = false; private clock = 0; private from?: View; private leave = false;
+  private topic?: string; private glowing = false; private clock = 0; private from?: () => View; private leave = false;
   private notes: Set<Note>[] = []; private own = new Set<string>(); private start?: Stop; private stops: Stop[] = []; private seen = new Set<Stop>(); private last?: Stop;
 
-  constructor(private scene: Around, private papers: Lit, private texts: TextLayer, reader: Reader, private whole: (ms: number) => void) {
+  constructor(private scene: Around, private papers: Lit, private texts: TextLayer, reader: Reader, private whole: (ms: number) => void, private way?: Way) {
     this.box.className = 'lamp'; this.box.hidden = true; this.box.innerHTML = HTML; this.box.setAttribute('role', 'group'); this.box.setAttribute('aria-label', '빛나는 주제');
     scene.app.append(this.box);
     el(this.box, '#lamp-off').onclick = () => this.off(true);
@@ -57,7 +59,7 @@ export class Lamp {
   /** Lights a topic, starting at a paper; without one, where the visitor stands. */
   light(topic: string, at?: Pick<Paper, 'panel' | 'x' | 'y'>) {
     const { scene } = this, { camera } = scene, o = at && camera.screen.panels[at.panel];
-    if (!this.on) this.from = camera.goal;
+    if (!this.on) { const { goal } = camera; this.from = this.way?.here() ?? (() => goal); }
     this.topic = topic; this.glowing = true; this.clock = 0;
     Object.assign(scene.wall.lamp, { x: o ? o.x + at.x : camera.view.x, y: o ? o.y + at.y : camera.view.y, reach: 0 });
     this.gather();
@@ -89,7 +91,7 @@ export class Lamp {
     this.topic = undefined; this.leave = false; this.box.hidden = true; scene.app.classList.remove('lit');
     this.papers.dim = undefined; this.texts.light(undefined);
     if (scene.calm()) this.dark();
-    if (back && from && scene.camera.far > 0.3) scene.camera.flyTo(from, scene.calm() ? 0 : 1500);
+    if (back && from && scene.camera.far > 0.3) { if (this.way) this.way.fly(from, 1500); else scene.camera.flyTo(from(), scene.calm() ? 0 : 1500); }
     this.from = undefined; if (inside) scene.stage.focus({ preventScroll: true });
     scene.say('모든 종이가 다시 보여요.'); scene.changed();
   }

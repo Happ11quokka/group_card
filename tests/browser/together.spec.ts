@@ -36,9 +36,9 @@ test('a full wall: every sheet that is given out holds 40 letters that can be re
   // as in the worst case: no spaces, in turns with ordinary words
   const long = '가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허고노도로모보소오조초코토', words = '이십 분을 기다려 전화했는데 다른 부서라고 해서 또 걸었어요 정말로요 네';
   const lines = SLOTS.map((_, slot) => ({ id: `line${String(slot).padStart(8, '0')}`, text: slot % 2 ? long : words, paper: 'yellow', form: 'memo', stickers: [], metoo: 0, at: slot, screen: 1, slot }));
-  await page.route('**/api/state', r => r.fulfill({ json: { open: true, until: 9e15, lines: lines.length, screens: 1, perScreen: lines.length } })); await page.route('**/api/screens/1', r => r.fulfill({ json: { screen: 1, lines } }));
+  await page.route('**/api/state', r => r.fulfill({ json: { open: true, until: 9e15, lines: lines.length, metoo: 0, filling: 2, screens: [1], full: [1], perScreen: lines.length } })); await page.route('**/api/screens/1', r => r.fulfill({ json: { screen: 1, lines } }));
   const said: string[] = []; page.on('console', m => said.push(m.text())); expect([...long].length).toBe(40);
-  await open(page); await button(page, '새해 해돋이 그림으로 가기').press('Enter'); let sum = 0;
+  await open(page, '/wall/?screen=1'); await button(page, '새해 해돋이 그림으로 가기').press('Enter'); let sum = 0;
   for (const [i, title] of TITLES.entries()) {
     if (i) await button(page, /^다음 그림,/).click(); await expect(page.getByRole('list', { name: new RegExp(`^${title} 그림에 붙은 한 줄 \\d`) })).toHaveCount(1); const here = SLOTS.filter(s => s[0] === i).length; await expect(notes(page)).toHaveCount(here); sum += here;
     // 100 px for a unit of the wall
@@ -55,7 +55,7 @@ test('nothing sticks out or lies on anything else, also with letters twice as la
     for (const go of ['#whole', '#toggle', '#toggle']) {
       await page.locator(go).evaluate(b => (b as HTMLElement).click()); await page.waitForTimeout(80);
       const found = await page.evaluate(() => {
-        const all = [...document.querySelectorAll<HTMLElement>('.slip, .foot > *, .tools > *, .walk > *')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => ({ e, r: e.getBoundingClientRect(), name: e.id || e.className }));
+        const all = [...document.querySelectorAll<HTMLElement>('.slip, .slip :is(a, button), .foot > *, .tools > *, .walk > *, .panels span')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => ({ e, r: e.getBoundingClientRect(), name: e.id || e.className }));
         const out = all.filter(({ r }) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).map(o => `${o.name} sticks out`);
         out.push(...all.filter(o => o.e.matches('a, button') && (o.r.height < 44 || o.r.width < 44)).map(o => `${o.name} is small`), ...all.filter(o => o.e.scrollWidth > o.e.clientWidth + 1).map(o => `${o.name} is cut off`));
         all.forEach((a, i) => all.slice(i + 1).forEach(b => { if (!a.e.contains(b.e) && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1) out.push(`${a.name} on ${b.name}`); })); return out;
@@ -63,6 +63,13 @@ test('nothing sticks out or lies on anything else, also with letters twice as la
       expect.soft(found, `${width} x ${height}, letters ${letters}, ${go}`).toEqual([]);
     }
   }
+});
+
+test('says on the wall itself whose it is, that nobody settles complaints here, and what made the pictures', async ({ page }) => {
+  await open(page); const about = page.getByRole('dialog', { name: '작품 안내' }); await button(page, '작품 안내').click();
+  for (const words of ['개인이 만든 공모전 출품작이에요. 민원을 접수하는 곳이 아니에요.', '운영자가 확인한 글만 보여요. 확인 중인 내 글은 나에게만 보여요.', '생성형 AI로 만들었어요.']) await expect(about).toContainText(words);
+  await expect(about.getByRole('link', { name: '글꼴과 라이선스 보기' })).toHaveAttribute('href', '/licenses.html'); await expect(about.getByRole('link', { name: '개인정보 안내' })).toHaveAttribute('href', '/privacy/');
+  await about.getByRole('button', { name: '닫기' }).click(); await expect(about).toBeHidden(); await expect(button(page, '작품 안내')).toBeFocused();
 });
 
 test.describe('with lines', () => {
@@ -118,18 +125,36 @@ test.describe('with lines', () => {
     await hidden(a); const [, e] = await Promise.all([decide(request, a.id, 'shown'), write(request, '같은 때 온 글')]); expect(new Set([e.slot, (await one(a)).slot])).toEqual(new Set([42, 43]));
   });
 
-  test('when a folding screen is full the next one opens, and the one before can still be seen', async ({ page, request, isMobile }) => {
-    test.skip(isMobile, 'nothing here depends on the window'); test.setTimeout(180_000);
-    const first = await shown(request, '첫 번째 병풍의 첫 글'); for (let n = 1; n < SLOTS.length; n += 40) await Promise.all(Array.from({ length: Math.min(40, SLOTS.length - n) }, (_, i) => write(request, `${n + i + 1}번째 글`)));
-    const state = async () => (await request.get('/api/state')).json(); expect(await state()).toMatchObject({ lines: 1, screens: 2, perScreen: SLOTS.length });
-    const next = await shown(request, '두 번째 병풍의 첫 글'); expect(next).toMatchObject({ screen: 2, slot: 0 });
-    await open(page); await expect(page.getByText('2번째 병풍')).toBeInViewport({ ratio: 1 }); await expect(page.getByText('모두의 한 줄 1개가 붙어 있어요')).toBeVisible(); await expect(link(page, '다음 병풍')).toHaveCount(0);
-    await button(page, `${TITLES[SLOTS[0][0]]} 그림으로 가기`).press('Enter'); await expect(notes(page)).toHaveText(['두 번째 병풍의 첫 글']);
-    await link(page, '지난 병풍').click(); await expect(page).toHaveURL('/wall/?screen=1'); await ready(page); await expect(page.getByText('1번째 병풍')).toBeVisible();
-    await button(page, `${TITLES[SLOTS[0][0]]} 그림으로 가기`).press('Enter'); await expect(notes(page)).toHaveText(['첫 번째 병풍의 첫 글']); await expect(link(page, '다음 병풍')).toBeVisible();
-    await page.goto(`/wall/#${next.id}`); await ready(page); await expect(page.getByText('2번째 병풍')).toBeVisible(); await expect(flag(page)).toBeInViewport({ ratio: 1 });          // an address without a number finds its screen
-    // a place on the first one is given back: the next line takes it, and the second one stays
-    await decide(request, first.id, 'hidden'); expect((await state()).screens).toBe(2); expect(await write(request, '빈자리로')).toMatchObject({ screen: 1, slot: 0 });
+  test('a folding screen is full when everybody can read a line on every place; lines that wait keep their places and change nothing for others', async ({ page, request, browser, baseURL, isMobile }) => {
+    test.skip(isMobile, 'nothing here depends on the window'); test.setTimeout(240_000);
+    const many = async (n: number, work: (i: number) => Promise<unknown>) => { for (let i = 0; i < n; i += 40) await Promise.all(Array.from({ length: Math.min(40, n - i) }, (_, k) => work(i + k))); };
+    const state = async () => { const { lines, filling, screens, full } = await (await request.get('/api/state')).json(); return { lines, filling, screens, full }; }, about = (words: string) => page.getByText(words, { exact: true });
+    /** what hangs on the picture of this place, on the screen that is open */
+    const hangs = async (p: Page, slot: number, texts: string[]) => { await button(p, `${TITLES[SLOTS[slot][0]]} 그림으로 가기`).press('Enter'); await expect(notes(p)).toHaveText(texts); };
+    const first = await shown(request, '첫 번째 병풍의 첫 글'), rest: { id: string }[] = []; await many(SLOTS.length - 1, async i => { rest.push(await write(request, `${i + 2}번째 글`)); });
+    expect(await state()).toEqual({ lines: 1, filling: 1, screens: [1], full: [] });
+
+    // every place is given out, so the next lines hang on the second screen: whoever wrote one is led there, and nobody else
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/write/'); await page.getByRole('textbox', { name: /바꾸고 싶은 점/ }).fill('두 번째 병풍에서 기다려요'); await button(page, '붙이기').click(); await link(page, '그림에서 내 한 줄 보기').click();
+    await expect(page).toHaveURL(/\/wall\/\?screen=2#/); await ready(page); await expect(about('2번째 병풍')).toBeVisible(); await expect(flag(page)).toHaveText('내 한 줄, 확인 중'); await expect(link(page, '지난 병풍')).toBeVisible(); const own = page.url();
+    const other = await browser.newContext({ baseURL }), reader = await other.newPage();
+    for (const path of ['/wall/', '/wall/?screen=2']) { await open(reader, path); await expect(reader.locator('#count')).toHaveText('모두의 한 줄 1개가 붙어 있어요'); await expect(reader.locator('#screens')).toBeHidden(); await hangs(reader, 0, ['첫 번째 병풍의 첫 글']); }
+    await reader.goto('/village/#gate'); await reader.locator('#village:not([aria-busy])').waitFor(); await expect(reader.getByText('바로 한 줄 쓰기')).toBeVisible(); await expect(reader.getByText('다 채운 병풍 보기')).toHaveCount(0);
+
+    // something to read on both: the first one is still being filled, and each leads to the other
+    const next = await shown(request, '두 번째 병풍의 글'); expect(next).toMatchObject({ screen: 2, slot: 1 }); expect(await state()).toEqual({ lines: 2, filling: 1, screens: [1, 2], full: [] });
+    await open(reader); await expect(reader.locator('#screens')).toHaveText('1번째 병풍다음 병풍'); await hangs(reader, 0, ['첫 번째 병풍의 첫 글']); await link(reader, '다음 병풍').click(); await expect(reader).toHaveURL('/wall/?screen=2'); await ready(reader); await expect(reader.locator('#screens')).toHaveText('지난 병풍2번째 병풍'); await hangs(reader, 1, ['두 번째 병풍의 글']);
+    await open(reader, `/wall/#${next.id}`); await expect(reader.locator('#screens')).toContainText('2번째 병풍'); await expect(flag(reader)).toBeInViewport({ ratio: 1 });          // an address without a number finds its screen
+
+    // all approved: full, and the second one is the one to come to
+    await many(rest.length, i => decide(request, rest[i].id, 'shown')); expect(await state()).toEqual({ lines: SLOTS.length + 1, filling: 2, screens: [1, 2], full: [1] });
+    await open(reader); await expect(reader.locator('#screens')).toHaveText('지난 병풍2번째 병풍'); await link(reader, '지난 병풍').click(); await expect(reader).toHaveURL('/wall/?screen=1'); await ready(reader); await expect(reader.locator('#screens')).toHaveText('1번째 병풍다음 병풍');
+    await reader.goto('/village/#gate'); await link(reader, '다 채운 병풍 보기').click(); await expect(reader).toHaveURL('/wall/?screen=1');
+
+    // a place on the first one is given back: that one is being filled again, and the next line goes there
+    await decide(request, first.id, 'hidden'); expect(await state()).toEqual({ lines: SLOTS.length, filling: 1, screens: [1, 2], full: [] }); expect(await write(request, '빈자리로')).toMatchObject({ screen: 1, slot: 0 });
+    await open(reader); await expect(reader.locator('#screens')).toHaveText('1번째 병풍다음 병풍'); await open(page, own); await expect(flag(page)).toHaveText('내 한 줄, 확인 중');
     for (const [n, status] of [['1', 200], ['2', 200], ['3', 404], ['0', 404], ['x', 404]]) expect((await request.get(`/api/screens/${n}`)).status(), String(n)).toBe(status);
+    await other.close();
   });
 });

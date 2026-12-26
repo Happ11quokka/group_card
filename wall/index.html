@@ -4,9 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>함께 쓰는 병풍 | 한 줄로 그리는 새해</title>
-  <meta name="description" content="모두의 한 줄이 여섯 폭 병풍의 빈 한지를 하나씩 채워요.">
+  <meta name="description" content="모두의 한 줄이 병풍의 빈 한지를 하나씩 채워요.">
   <meta name="theme-color" content="#e6dbc8">
-  <meta name="robots" content="noindex">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:title" content="함께 쓰는 병풍 | 한 줄로 그리는 새해">
+  <meta property="og:description" content="모두의 한 줄이 병풍의 빈 한지를 하나씩 채워요.">
+  <meta property="og:url" content="%VITE_SITE_URL%/wall/">
+  <meta property="og:image" content="%VITE_SITE_URL%/share-gate.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="종이로 만든 한옥 대문 뒤로 새해 첫 해가 뜬다. 하늘에 ‘한 줄로 그리는 새해’라고 쓰여 있다.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="/icon.png">
   <link rel="apple-touch-icon" href="/icon.png">
   <link rel="stylesheet" href="/src/together/together.css">
@@ -15,7 +24,7 @@
   <main id="app" aria-busy="true">
     <a class="skip" id="skip" href="#write">글을 건너뛰고 한 줄 쓰기로 가기</a>
     <header class="slip" id="slip">
-      <div class="head"><h1>함께 쓰는 병풍</h1> <a href="/village/#yard">마을로<span> 가기</span></a></div>
+      <div class="head"><h1>함께 쓰는 병풍</h1> <a href="/village/#yard">마을로<span> 가기</span></a> <button type="button" id="about" aria-haspopup="dialog" aria-label="작품 안내">안내</button></div>
       <p id="count" role="status"></p>
       <nav id="screens" aria-label="다른 병풍" hidden></nav>
     </header>
@@ -35,7 +44,7 @@
     <p class="status" id="say" aria-live="polite"></p>
 
     <div class="foot">
-      <div class="notice" id="notice" role="alert" hidden><p id="notice-text"></p><button type="button" id="again" hidden>다시 불러오기</button></div>
+      <div class="notice" id="notice" role="alert" hidden><p id="notice-text"></p><button type="button" id="again" hidden>다시 불러오기</button><div id="notice-more"></div></div>
       <p class="tip" id="tip" aria-hidden="true" hidden></p>
       <nav class="walk" id="walk" aria-label="옆 그림으로 가기" hidden>
         <button type="button" id="prev">‹</button>

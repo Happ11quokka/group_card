@@ -6,7 +6,7 @@ export interface Season { from?: number; until: number }
 export interface Config {
   port: number; host?: string;
   /** `folder`: where PGlite keeps its files; without it everything is gone at the end */
-  database: { url: string } | { folder?: string };
+  database: { url: string; /** ms to go on trying at the start */ patience: number } | { folder?: string };
   /** mixed into every hash of a device number or a key */
   secret: string;
   /** without it nobody can be the admin */
@@ -19,6 +19,8 @@ export interface Config {
   contact?: string; storedIn?: string;
   /** the header in which the proxy in front of the server says who is asking; without it the connection itself says so */
   addressHeader?: string;
+  /** search engines may list the public pages */
+  searchable: boolean;
 }
 
 export class Misconfigured extends Error {
@@ -60,7 +62,11 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const addressHeader = given('ADDRESS_HEADER') ?? (given('RAILWAY_PROJECT_ID') && 'X-Real-IP');
   if (addressHeader && !/^[\w-]+$/.test(addressHeader)) wrong.push('ADDRESS_HEADER가 헤더 이름이 아니에요.');
 
+  // a database that starts again together with this server needs a moment
+  const patience = Number(given('DATABASE_PATIENCE') ?? 60); if (!(patience >= 0 && patience <= 600)) wrong.push('DATABASE_PATIENCE가 0에서 600 사이의 초가 아니에요.');
+  const searchable = given('SEARCHABLE') ?? '0'; if (!/^[01]$/.test(searchable)) wrong.push('SEARCHABLE은 1(검색에 나와도 됨)이나 0이에요.');
+
   if (wrong.length) throw new Misconfigured(wrong);
-  return { port, host: given('HOST'), database: url ? { url } : { folder: given('DATABASE_FOLDER') }, secret, adminPassword: given('ADMIN_PASSWORD'), secure: !trying,
-    season: { from, until }, contact, storedIn: given('STORED_IN'), addressHeader };
+  return { port, host: given('HOST'), database: url ? { url, patience: patience * 1000 } : { folder: given('DATABASE_FOLDER') }, secret, adminPassword: given('ADMIN_PASSWORD'), secure: !trying,
+    season: { from, until }, contact, storedIn: given('STORED_IN'), addressHeader, searchable: searchable === '1' };
 }

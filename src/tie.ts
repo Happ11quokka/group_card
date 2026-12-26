@@ -8,7 +8,7 @@ import type { Reader } from './read/reader';
 import type { LineRef } from './ref';
 import { pose, squeezed } from './screen';
 import { Threads, type Dot, type Strand } from './wall/threads';
-import { hanging, SEAM, Sway, type Tie } from './wall/ties';
+import { hanging, SEAM, Sway, whole, type Tie } from './wall/ties';
 
 /** What a paper looks like, to show it once more in small. */
 export interface Look { text: string; color: Rgb; dark: boolean; sheet: number }
@@ -39,7 +39,7 @@ export interface Tied {
 }
 type Around = Pick<Scene, 'wall' | 'camera' | 'calm' | 'changed' | 'approach'>;
 
-interface Moving { to: LineRef; a: Tie; b: Tie; sway: Sway; slack: Sway; opacity: number; before?: { a: Dot; b: Dot }; seed: number }
+interface Moving { to: LineRef; a: Tie; b: Tie; sway: Sway; slack: Sway; opacity: number; /** 1: drawn from end to end, 0: only stitches */ whole: number; before?: { a: Dot; b: Dot }; seed: number }
 
 /** two papers and the thread between them */
 const THREAD = '<svg class="thread" viewBox="0 0 34 26" aria-hidden="true"><path class="papers" d="M1.5 2.5l11-1 .8 10-11 1zM21 13.5l11.5 .8-.7 10-11.5-.8z"/><path d="M7.5 6.5C8 24 19 25 26.5 18.5"/></svg>';
@@ -97,7 +97,7 @@ export class Ties {
     papers.tellAbout(new Map([...new Set(this.links.flatMap(l => [l.from, l.to]))].map(r => [r, about(r)])));
     this.scene.changed();
   }
-  private start(to: LineRef, a: Tie, b: Tie, seed: number, opacity: number): Moving { return { to, a, b, seed, opacity, sway: new Sway(), slack: new Sway(120, 9) }; }
+  private start(to: LineRef, a: Tie, b: Tie, seed: number, opacity: number): Moving { return { to, a, b, seed, opacity, whole: 1, sway: new Sway(), slack: new Sway(120, 9) }; }
 
   // ---- along a thread
   /** Puts this paper back, goes along the thread and takes the other one. */
@@ -134,15 +134,18 @@ export class Ties {
       }
       if (calm) { m.sway.at = m.slack.at = 0; } else moving = [m.sway.step(s), m.slack.step(s)].some(Boolean) || moving;
       const { sag, bow } = hanging(b.at.x - a.at.x, b.at.y - a.at.y, m.seed), most = sag * 0.9 + 0.1, soft = (v: number) => most * Math.tanh(v / most);
-      (own ? out : low).push({ a: a.at, b: b.at, sag: sag + soft(m.slack.at), bow: bow + soft(m.sway.at), seed: m.seed, opacity: m.opacity * (lit || own ? 1 : sinks(scene.camera.far)), lit, seamA: a.seam, seamB: b.seam });
+      (own ? out : low).push({ a: a.at, b: b.at, sag: sag + soft(m.slack.at), bow: bow + soft(m.sway.at), seed: m.seed, whole: m.whole, opacity: m.opacity * (lit || own ? 1 : sinks(scene.camera.far)), lit, seamA: a.seam, seamB: b.seam });
     };
     const tied = new Set(this.links.map(l => l.from));
-    for (const [from, m] of this.alive) {
+    // with many of them the wall would be full of threads that have nothing to do with what one reads
+    const all = [...this.alive].map(([from, m]) => ({ from, m, lit: this.lit(from) || this.lit(m.to), a: this.end(m.a, tied.has(from) ? from : undefined), b: this.end(m.b, tied.has(from) ? m.to : undefined) })), { camera: c } = scene, at = { x: squeezed(c.screen, c.view.x, c.fold), y: c.view.y };
+    const seen = whole(all.map(({ from, m, lit, a, b }) => ({ matters: lit || this.papers.own(from) || this.going === from || this.going === m.to || !!this.reader.holds(from) || !!this.reader.holds(m.to), away: Math.min(...[a, b].map(e => Math.hypot(e.at.x - at.x, e.at.y - at.y))) })), Math.min(c.width, c.height) / 2 / c.pxPerUnit);
+    all.forEach(({ from, m, lit, a, b }, i) => {
       const link = this.links.find(l => l.from === from); m.opacity = Math.min(1, Math.max(0, m.opacity + (tied.has(from) ? 1 : -1) * (calm ? 1 : s / 0.35)));
-      if (!link && m.opacity <= 0) { this.alive.delete(from); continue; }
-      if (m.opacity < 1) moving = true;
-      draw(m, this.end(m.a, link?.from), this.end(m.b, link?.to), this.lit(from) || (!!link && this.lit(link.to)), this.papers.own(from));
-    }
+      if (!link && m.opacity <= 0) { this.alive.delete(from); return; }
+      m.whole = Math.min(1, Math.max(0, m.whole + (seen[i] ? 1 : -1) * (calm ? 1 : s / 0.35))); if (m.opacity < 1 || m.whole !== Number(seen[i])) moving = true;
+      draw(m, a, b, lit, this.papers.own(from));
+    });
     const free = this.loose(), to = free && this.papers.settle(free.to), tie = to && (this.hand?.b ?? this.papers.tie(to, free));
     if (free && tie) {
       const a: Tie = { panel: free.panel, x: free.x, y: free.y, way: 0 }; this.hand ??= this.start(to!, a, tie, 0.7, 0);

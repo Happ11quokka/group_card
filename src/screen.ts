@@ -64,8 +64,8 @@ export function arrange(count: number, upright: boolean, { scrolls = true, names
  * For an upright screen on which `width` x `height` CSS pixels are free: the room for names of `high` pixels in units, as for
  * `arrange`, and how wide a name may be. The smaller the pictures get, the more of them is needed for letters that stay the same.
  */
-export function roomForNames(count: number, width: number, height: number, high: number): { names: number; wide: number } {
-  const columns = Math.ceil(count / 2), rows = 2, rest = rows * TALL + STRIP + OVER, across = columns * PITCH * SQUEEZE + 1;
+export function roomForNames(count: number, width: number, height: number, high: number, scrolls = true): { names: number; wide: number } {
+  const columns = Math.ceil(count / 2), rows = 2, rest = rows * TALL + (scrolls ? STRIP : 0) + OVER, across = columns * PITCH * SQUEEZE + 1;
   const scale = (names: number) => Math.min(width / across, height / (rest + rows * names)), usual = scale(ROW_GAP);
   const k = usual * ROW_GAP >= high ? usual : Math.min(width / across, Math.max(1, height - rows * high) / rest);
   return { names: Math.max(ROW_GAP, high / k), wide: PITCH * SQUEEZE * k };

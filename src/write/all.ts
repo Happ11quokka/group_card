@@ -19,7 +19,7 @@ export class All {
     const list = new List<PublicLine>(this.box, el<HTMLButtonElement>('lines-more'), async before => {
       const { q, mind } = this, page = await getLines({ q, mind, before });
       if (q === this.q && mind === this.mind) { this.total = page.total; this.retry.hidden = true; this.tell(); } return page;       // else it answers an earlier search
-    }, line => { const li = placed(line); agree(li, line, () => this.less()); return li; }, e => { this.note.textContent = e instanceof Refused ? e.message : '글을 불러오지 못했어요.'; this.retry.hidden = false; });
+    }, line => { const li = placed(line); agree(li, line, () => this.less()); return li; }, (e, at = this.note) => { at.textContent = e instanceof Refused ? e.message : '글을 불러오지 못했어요.'; if (at === this.note) this.retry.hidden = false; });
     this.retry.onclick = () => void list.begin();
     void state.then(now => { this.open = now?.open ?? true; this.tell(); });
 

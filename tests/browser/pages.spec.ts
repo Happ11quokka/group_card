@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './test';
 
 /** Pages without 3D: they load none of its code. A new page goes into one of the two lists. */
-const FLAT = ['/', '/write/', '/changes/', '/admin/', '/privacy/', '/nowhere/'], DEEP = ['/demo/', '/wall/', '/village/'];
+const FLAT = ['/', '/write/', '/changes/', '/admin/', '/privacy/', '/licenses.html', '/nowhere/'], DEEP = ['/demo/', '/wall/', '/village/'];
 const THREE = /WebGLRenderer|onnx/;
 
 /** Opens a page and gives all it asked for, with what came. */
@@ -24,6 +24,16 @@ for (const path of DEEP) test(`${path} does load it`, async ({ page }) => {
   expect((await Promise.all((await visit(page, path)).map(r => r.body))).some(code => THREE.test(code))).toBe(true);           // or the check above looks for the wrong thing
 });
 
+test('letters grow with the setting of the browser and are never small', async ({ page }) => {
+  for (const path of [...FLAT, '/village/', '/wall/']) {
+    await page.goto(path, { waitUntil: 'networkidle' }); const sizes = () => page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>('main :is(p, li, a, button, summary, pre, label)')].filter(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.textContent!.trim() && e.getBoundingClientRect().width > 1 && !e.closest('.texts, .panels, #flags'));
+      return all.map(e => ({ name: `${e.tagName} ${e.textContent!.trim().slice(0, 20)}`, px: parseFloat(getComputedStyle(e).fontSize), text: !e.matches('pre') }));
+    }), usual = await sizes(); expect(usual.length, path).toBeGreaterThan(1); expect(usual.filter(s => s.px < (s.text ? 16.99 : 13.99)).map(s => `${path} ${s.name}: ${s.px}`)).toEqual([]);
+    if (path === '/licenses.html') { await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; }); expect((await sizes()).map(s => s.px)).toEqual(usual.map(s => s.px * 2)); }
+  }
+});
+
 test('from the first page to writing, to the village and to the demo, and from the demo to the real thing', async ({ page }) => {
   const go = (name: string) => page.getByRole('link', { name }).click(), title = (name: string) => expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await page.goto('/'); await go('바로 한 줄 쓰기'); await expect(page).toHaveURL('/write/'); await title('바로 한 줄 쓰기'); await go('처음으로');
@@ -43,8 +53,8 @@ test('the way out of the demo lies on no picture and no scroll when all of them 
 });
 
 test('every page and file comes with the headers of the first phase', async ({ request }) => {
-  const POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'self'; object-src 'none'";
-  for (const path of [...FLAT, ...DEEP, '/licenses.html', '/icon.png', '/api/state', '/api/nothing']) expect((await request.get(path)).headers(), path).toMatchObject({ 'content-security-policy': POLICY, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+  const POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
+  for (const path of [...FLAT, ...DEEP, '/icon.png', '/api/state', '/api/nothing']) expect((await request.get(path)).headers(), path).toMatchObject({ 'content-security-policy': POLICY, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
 });
 
 test('addresses: one for every page, a page for wrong ones, nothing from outside the folder', async ({ page, request }) => {

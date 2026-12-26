@@ -9,7 +9,7 @@ for (const name of only.split(',')) {
   page.on('console', m => ['error', 'warning'].includes(m.type()) && console.log(`${name}: ${m.text()}`)); page.on('pageerror', e => console.log(`${name}: ${e}`));
   const shot = n => page.screenshot({ path: `${dir}/${name}-${n}.png` }), button = n => page.getByRole('button', { name: n, exact: true });
   const there = () => page.locator('#places [aria-current]').waitFor(); const rest = () => page.waitForTimeout(1500);
-  if (metoo) await page.route('**/api/state', r => r.fulfill({ json: { open: true, until: 9e15, lines: Number(metoo), metoo: Number(metoo), screens: Number(screens), perScreen: 738 } }));                // instead of what the server knows
+  if (metoo) await page.route('**/api/state', r => r.fulfill({ json: { open: true, until: 9e15, lines: Number(metoo), metoo: Number(metoo), filling: Number(screens), screens: Array.from({ length: Number(screens) }, (_, i) => i + 1), full: Array.from({ length: Number(screens) - 1 }, (_, i) => i + 1), perScreen: 738 } }));                // instead of what the server knows
   await page.goto(url); await page.locator('#village:not([aria-busy])').waitFor(); await page.waitForTimeout(700);
   if (what.includes('places')) { await rest(); await shot('gate'); for (const [n, f] of [['마당', 'yard'], ['사랑방', 'study']]) { await button(n).click(); await page.waitForTimeout(100); await there(); await rest(); await shot(f); } console.log(name, 'calls, triangles:', await page.locator('#scene').getAttribute('data-drawn')); }
   if (what.includes('walk')) {

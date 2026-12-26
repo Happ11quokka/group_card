@@ -32,6 +32,16 @@ export function tiePlace(sheets: Sheet[], note: Written & { words: { w: number; 
   return { x: s.x + best.x * c - best.y * q, y: s.y + best.x * q + best.y * c, way: best.way + s.rot };
 }
 
+/** So many threads of others run through what one is looking at; of the rest only the stitches at both ends are left. */
+export const FEW = 2;
+/**
+ * Which threads are drawn from end to end, and do not only show that there is one. `matters`: the visitor's own ones, those of a lit topic or of the
+ * paper in the hand. `away`: how far its nearer end is from the middle of the window, `reach`: how far is still near. As long as there are only a few, all of them.
+ */
+export function whole(threads: { matters: boolean; away: number }[], reach: number): boolean[] {
+  const others = threads.filter(t => !t.matters), near = new Set(others.length <= FEW ? others : others.filter(t => t.away <= reach).sort((a, b) => a.away - b.away).slice(0, FEW)); return threads.map(t => t.matters || near.has(t));
+}
+
 /** How a thread between two points hangs when it is at rest: depth of its middle, and how far it bows aside when they are above each other. */
 export function hanging(dx: number, dy: number, seed: number): { sag: number; bow: number } {
   const far = Math.hypot(dx, dy) || 1e-6, loose = Math.min(0.17 * far, 0.42 + 0.045 * far) * (0.8 + 0.45 * seed);

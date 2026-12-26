@@ -1,4 +1,5 @@
 // The page around the village: the place buttons, what can be done at each place, keys and fingers, and what is said to those who do not see it.
+import { beside } from '../beside';
 import { Calm } from '../calm';
 import { changes } from '../changes/list';
 import type { State } from '../shared/api';
@@ -23,10 +24,8 @@ export function offer(place: PlaceId, ...now: Deed[]) { deeds[place] = now; if (
 
 // what has changed, on the wall of the study: read here, not off the wall
 const readings = $<HTMLDialogElement>('readings'); $('examples').append(...changes('h3'));
-$('readings-close').onclick = () => readings.close(); readings.addEventListener('pointerdown', e => { if (e.target === readings) readings.close(); });      // beside the paper
+$('readings-close').onclick = () => readings.close(); readings.addEventListener('pointerdown', e => { if (beside(readings, e)) readings.close(); });      // beside the paper
 const read = () => { if (!readings.open) readings.showModal(); };
-/** Once the finger is up again: before that, what opens would take the end of the press away from the picture. */
-const afterPress = (then: () => void) => { const over = new AbortController(); for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { over.abort(); if (type === 'pointerup') then(); }, { signal: over.signal }); };
 deeds.study = [{ label: '바뀐 일 읽기', run: read }];
 let walking = false;
 function showDeed() {
@@ -47,24 +46,23 @@ let state: State | undefined;
 const number = (n: number) => n.toLocaleString('ko');
 /** `?from=village` opens the doors on the way in, and is gone from the address at once (src/together/main.ts) */
 const toWall = (screen?: number) => `/wall/?${screen ? `screen=${screen}&` : ''}from=village`;
-/** Whoever comes back from there with the button of the browser stands where he was. */
-const keepPlace = () => history.replaceState(null, '', `#${here}`), leave = (to: string) => { keepPlace(); location.assign(to); };
-page.addEventListener('click', e => { if ((e.target as HTMLElement).closest('a[href^="/wall/"]')) keepPlace(); });
+/** The address follows the sheep: whoever leaves for any page and comes back with the button of the browser stands where he was. */
+const keepPlace = () => { if (location.hash.slice(1) !== here) history.replaceState(history.state, '', `#${here}`); };
 const lit = ({ metoo }: State) => !metoo ? '글에 ‘나도요’를 누르면 초롱이 켜져요' : metoo > MOST ? `‘나도요’ ${number(metoo)}개. 초롱은 ${number(MOST)}개까지 켜져요` : `‘나도요’ ${number(metoo)}개만큼 초롱이 켜졌어요`;
 /** What a screen reader hears of it on arrival. */
 function made(at: PlaceId) {
-  if (!state) return ''; const full = state.screens - 1;
+  if (!state) return ''; const full = state.full.length;
   if (at === 'gate') return full ? ` 대문 옆에 다 채운 병풍 ${number(full)}개가 서 있어요.` : '';
   if (at !== 'yard') return '';
   return ` ${state.lines ? `지금까지 모두의 한 줄 ${number(state.lines)}개가 붙었어요.` : '병풍에는 아직 글이 없어요. 첫 한 줄을 기다려요.'} ${state.metoo ? '' : '청사초롱은 아직 켜지지 않았어요. '}${lit(state)}.`;
 }
 const told = (at: PlaceId) => PLACES.find(p => p.id === at)!.told + made(at);
-const full = $<HTMLDialogElement>('full'); $('full-close').onclick = () => full.close(); full.addEventListener('pointerdown', e => { if (e.target === full) full.close(); });
+const full = $<HTMLDialogElement>('full'); $('full-close').onclick = () => full.close(); full.addEventListener('pointerdown', e => { if (beside(full, e)) full.close(); });
 function know(now: State) {
-  const n = now.screens - 1, before = (state?.screens ?? 1) - 1; state = now; showLanterns();
-  if (n !== before) {                                               // otherwise the buttons stay as they are: somebody may just be pressing one
-    $('full-list').replaceChildren(...Array.from({ length: n }, (_, i) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = toWall(n - i); a.textContent = `${n - i}번째 병풍`; li.append(a); return li; }));
-    offer('gate', enter, ...n ? [{ label: '다 채운 병풍 보기', ...n > 1 ? { run: () => full.showModal() } : { href: toWall(1) } }] : []);
+  const all = [...now.full].reverse(), n = all.length, other = String(now.full) !== String(state?.full ?? []); state = now; showLanterns();
+  if (other) {                                               // otherwise the buttons stay as they are: somebody may just be pressing one
+    $('full-list').replaceChildren(...all.map(screen => { const li = document.createElement('li'), a = document.createElement('a'); a.href = toWall(screen); a.textContent = `${screen}번째 병풍`; li.append(a); return li; }));
+    offer('gate', enter, ...n ? [{ label: '다 채운 병풍 보기', ...n > 1 ? { run: () => full.showModal() } : { href: toWall(all[0]) } }] : []);
   }
   if (status.textContent && !walking) status.textContent = told(here);                         // it came late, or has changed since somebody was told
 }
@@ -75,7 +73,10 @@ const buttons = PLACES.map(({ id, name }) => {
 });
 function show(at: PlaceId, away = false) { here = at; walking = away; buttons.forEach((b, i) => { if (!away && PLACES[i].id === at) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current'); }); showDeed(); }
 
+/** ends when there is no picture any more: the page that takes its place is scrolled with the same keys */
+const steering = new AbortController();
 function flat(title: string, text: string, again = false) {
+  steering.abort();
   readings.close(); full.close(); village?.close(); village = undefined; page.removeAttribute('aria-busy'); page.classList.add('flat'); $('fallback-title').textContent = title; $('fallback-text').textContent = text; $('fallback').hidden = false;
   $('retry').hidden = !again; $('retry').onclick = () => location.reload();
 }
@@ -92,14 +93,14 @@ async function open() {
         $('hint').hidden = true; if (to && $('deed').contains(document.activeElement)) buttons[PLACES.findIndex(p => p.id === to)].focus();              // its button goes away
         show(here, true); if (to) status.textContent = `${PLACES.find(p => p.id === to)!.towards} 가고 있어요.`;
       },
-      stands(at, asked) { $('hint').hidden = true; const moved = at !== here; show(at); if (asked || moved) status.textContent = told(at); },
+      stands(at, asked) { $('hint').hidden = true; const moved = at !== here; show(at); if (asked || moved) { keepPlace(); status.textContent = told(at); } },
       lost: () => flat('마을 그림이 멈췄어요', '다시 열어 보거나, 쉬운 화면에서 한 줄을 쓸 수 있어요.', true),
     });
   } catch (e) { console.error(e); return flat('마을을 열지 못했어요', '인터넷 연결을 확인하고 다시 열어 주세요. 한 줄 쓰기는 쉬운 화면에서도 할 수 있어요.', true); }
   const v = village; v.still = calm.on; calm.onChange(() => { v.still = calm.on; }); new ResizeObserver(() => v.resize()).observe(stage); new ResizeObserver(tighten).observe($('foot'));
-  void import('./examples').then(e => e.examples()).then(sheets => v.add(sheets, { place: 'study', press: () => afterPress(read) })).catch(console.error);        // the button leads to the same words
-  const things = await import('./stands').then(s => s.stands(v, { yard: () => afterPress(() => leave(toWall())), full: n => afterPress(() => leave(toWall(n))) })).catch(e => { console.error(e); return undefined; });       // without them the buttons still lead there
-  const learn = (now: State | undefined, first = false) => { if (!now) return; know(now); things?.show(now, first); };
+  void import('./examples').then(e => e.examples()).then(sheets => v.add(sheets, { place: 'study', press: read })).catch(console.error);        // the button leads to the same words
+  const things = await import('./stands').then(s => s.stands(v, { yard: () => location.assign(toWall()), full: n => location.assign(toWall(n)) })).catch(e => { console.error(e); return undefined; });       // without them the buttons still lead there
+  const learn = (now: State | undefined, first = false) => { if (!now) return; const news = !!state && !first; know(now); things?.show(now, !news); };         // when the first question got no answer, nothing of what the second one tells has just happened
   void asked.then(now => learn(now, true));
   // somebody comes back to this page after having read there, and perhaps said 나도요
   const again = () => { if (document.visibilityState === 'visible') void getState().then(learn, () => {}); }; document.addEventListener('visibilitychange', again); addEventListener('pageshow', e => { if (e.persisted) again(); });
@@ -108,19 +109,21 @@ async function open() {
 
 function controls(v: Village) {
   const place = (e: PointerEvent) => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] as const; };
-  // a press sends the sheep there; held down and moved, it follows the finger
-  let finger: number | undefined, last = 0, from = [0, 0], dragged = false;
-  stage.addEventListener('pointerdown', e => { if (!e.isPrimary || e.button) return; finger = e.pointerId; from = [e.clientX, e.clientY]; dragged = false; last = e.timeStamp; stage.setPointerCapture(e.pointerId); if (!v.still) v.press(...place(e)); });
+  const { signal } = steering;
+  // A press on the ground sends the sheep there; held down and moved, it follows the finger. What opens or leads away waits until the finger is up
+  // again and has not moved: whoever leads the sheep may begin anywhere.
+  let finger: number | undefined, last = 0, from = [0, 0], dragged = false, waits = false;
+  stage.addEventListener('pointerdown', e => { if (!e.isPrimary || e.button) return; finger = e.pointerId; from = [e.clientX, e.clientY]; dragged = false; last = e.timeStamp; stage.setPointerCapture(e.pointerId); waits = v.still || v.holds(...place(e)); if (!waits) v.press(...place(e)); }, { signal });
   stage.addEventListener('pointermove', e => {
     if (e.pointerId !== finger) return; dragged ||= Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 8;
     if (dragged && !v.still && e.timeStamp - last > 90) { last = e.timeStamp; v.press(...place(e), true); }
-  });
-  const up = (e: PointerEvent) => { if (e.pointerId !== finger) return; finger = undefined; if (e.type === 'pointerup' && (dragged || v.still)) v.press(...place(e), dragged); };
-  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  }, { signal });
+  const up = (e: PointerEvent) => { if (e.pointerId !== finger) return; finger = undefined; if (e.type === 'pointerup' && (dragged || waits)) v.press(...place(e), dragged); };
+  stage.addEventListener('pointerup', up, { signal }); stage.addEventListener('pointercancel', up, { signal });
 
   const held = new Set<string>(), arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const steer = () => { let [x, z] = [0, 0]; for (const k of held) { x += arrows[k][0]; z += arrows[k][1]; } v.steer(x, z); };
-  addEventListener('keydown', e => { if (!(e.key in arrows) || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return; e.preventDefault(); if (held.has(e.key) && !v.still) return; held.add(e.key); steer(); });
-  addEventListener('keyup', e => { if (held.delete(e.key)) steer(); }); addEventListener('blur', () => { if (held.size) { held.clear(); steer(); } });
+  addEventListener('keydown', e => { if (!(e.key in arrows) || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return; e.preventDefault(); if (held.has(e.key) && !v.still) return; held.add(e.key); steer(); }, { signal });
+  addEventListener('keyup', e => { if (held.delete(e.key)) steer(); }, { signal }); addEventListener('blur', () => { if (held.size) { held.clear(); steer(); } }, { signal });
 }
 open();

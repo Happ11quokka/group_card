@@ -21,5 +21,5 @@ export function card(line: PublicLine, status?: Status): HTMLLIElement {
   const li = document.createElement('li'), about = part('p', 'about', ''), when = part('time', 'day', day.format(line.at)); li.className = 'card'; li.dataset.id = line.id; when.dateTime = new Date(line.at).toISOString();
   if (status) { const s = part('span', 'status', STATUS[status]); s.dataset.status = status; about.append(s, ' '); }
   if (line.mind) about.append(part('span', 'mind', line.mind), ' ');
-  about.append(when); li.append(part('p', 'words', line.text), about); return li;
+  about.append(when); li.append(part('p', 'words', line.text), about); if (line.replyText) li.prepend(part('p', 'front', `‘${line.replyText}’에 이어 쓴 글이에요.`)); return li;
 }

@@ -83,6 +83,15 @@ test.describe('the film', () => {
   });
 });
 
+test('every page that is shared shows the gate, and says what it is itself', async ({ page, request }) => {
+  const meta = (name: string) => page.locator(`meta[property="og:${name}"]`).getAttribute('content'), titles = new Set<string>();
+  for (const path of ['/write/', '/wall/', '/village/', '/changes/']) {
+    await page.goto(path); titles.add((await meta('title'))!); expect(await meta('title')).toBe(await page.title()); expect(await meta('description')).toBe(await page.locator('meta[name=description]').getAttribute('content'));
+    expect(await meta('url')).toMatch(new RegExp(`^https://[^/]+${path}$`)); expect(await meta('image:alt')).toContain('한옥 대문'); const picture = await request.get(new URL((await meta('image'))!).pathname); expect(picture.headers()['content-type'], path).toBe('image/jpeg');
+  }
+  expect(titles.size).toBe(4);
+});
+
 test('a shared link shows the gate with the title; what made it is said', async ({ page, request }) => {
   await page.goto('/'); const meta = (name: string) => page.locator(`meta[property="og:${name}"]`).getAttribute('content');
   expect(await meta('title')).toBe('한 줄로 그리는 새해'); expect(await meta('image:alt')).toMatch(/한옥 대문.*한 줄로 그리는 새해/); const address = new URL((await meta('image'))!); expect(address.protocol).toBe('https:');

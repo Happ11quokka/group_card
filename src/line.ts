@@ -68,6 +68,13 @@ export const titleOf = (line: Pick<Draft, 'text'>) => line.text || '사진 스�
 const splitter = 'Segmenter' in Intl ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : undefined;
 /** Letters as people count them: one emoji is one letter. */
 export const letters = (text: string): string[] => splitter ? Array.from(splitter.segment(text), s => s.segment) : [...text];
+/** No real letter or emoji is longer than this (two people kissing, each with a colour of skin: 15 units). What only counts as one because its parts hang together, such as a thousand ㄱ made for old syllables, is as many as it takes. */
+const LONGEST = 16;
+const room = (letter: string) => Math.ceil(letter.length / LONGEST);
+/** How many letters a text is long, by the rule that says what still fits on a paper. */
+export const lengthOf = (text: string) => letters(text).reduce((n, l) => n + room(l), 0);
+/** The string index up to which so many letters fit. */
+export function reach(text: string, most: number) { let n = 0, at = 0; for (const l of letters(text)) { if ((n += room(l)) > most) break; at += l.length; } return at; }
 
 /** What was typed or pasted, cut off only far beyond every limit; never shorter than `before`, which was there already. */
 export function capped(text: string, before = '') {

@@ -52,7 +52,7 @@ const GLOW = () => new ShaderMaterial({
 });
 
 export class Lanterns {
-  readonly object = new Group(); private body: InstancedMesh; private glow: InstancedMesh; private lit: InstancedBufferAttribute; private ropes?: Mesh; private poles?: Mesh; private goal: number[] = []; private time = 0; private wind = 0; private shown = -1;
+  readonly object = new Group(); private body: InstancedMesh; private glow: InstancedMesh; private lit: InstancedBufferAttribute; private ropes?: Mesh; private poles?: Mesh; private goal: number[] = []; private time = 0; private wind = 0; private shown = -1; private pace = 5;
 
   constructor(private sheets: Sheets, cloth: Texture) {
     this.lit = new InstancedBufferAttribute(new Float32Array(MOST), 1).setUsage(DynamicDrawUsage);
@@ -67,7 +67,8 @@ export class Lanterns {
     all.forEach(({ at }, i) => { place.compose(new Vector3(...at), turn.setFromAxisAngle(up, 0.5 + ((i * 7) % 5 - 2) * 0.13), one); this.body.setMatrixAt(i, place); this.glow.setMatrixAt(i, place); });
     this.body.count = this.glow.count = all.length; this.body.instanceMatrix.needsUpdate = this.glow.instanceMatrix.needsUpdate = true;
     this.goal = all.map((_, i) => i < lit.length ? 1 : 0); this.goal.forEach((g, i) => { if (atOnce || g < this.lit.array[i]) this.lit.array[i] = g; }); for (let i = all.length; i < MOST; i++) this.lit.array[i] = 0; this.lit.needsUpdate = true;
-    this.string(ropes, poles);
+    // one after the other, but the last one not much later than the words that say how many there are
+    const dark = this.goal.reduce((n, g, i) => n + g - this.lit.array[i], 0); this.pace = Math.max(5, dark / 1.8); this.string(ropes, poles);
   }
   private string(ropes: Rope[], poles: Spot[]) {
     this.ropes?.geometry.dispose(); this.ropes?.removeFromParent(); this.poles?.geometry.dispose(); this.poles?.removeFromParent();
@@ -81,7 +82,7 @@ export class Lanterns {
   moves = (dt: number, going: number, still: boolean) => {
     if (still) { this.wind = 0; this.goal.forEach((g, i) => { this.lit.array[i] = g; }); this.lit.needsUpdate = true; } else {
       this.time += dt; this.wind += (going - this.wind) * (1 - Math.exp(-(going > this.wind ? 2.5 : 1.1) * dt)); if (this.wind < 0.01 && !going) this.wind = 0;
-      let left = dt * 5; for (let i = 0; i < this.goal.length && left > 0; i++) { const more = Math.min(this.goal[i] - this.lit.array[i], dt * 1.6); if (more > 0) { this.lit.array[i] += more; left -= more; this.lit.needsUpdate = true; } }
+      let left = dt * this.pace; for (let i = 0; i < this.goal.length && left > 0; i++) { const more = Math.min(this.goal[i] - this.lit.array[i], dt * 1.6); if (more > 0) { this.lit.array[i] += more; left -= more; this.lit.needsUpdate = true; } }
     }
     for (const m of [this.body, this.glow]) { const { uniforms } = m.material as ShaderMaterial; uniforms.time.value = this.time; uniforms.wind.value = this.wind; }
     return this.wind > 0 || this.goal.some((g, i) => g - this.lit.array[i] > 0.001);

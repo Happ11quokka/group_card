@@ -2,7 +2,8 @@
 // can be dragged or moved with the arrow keys, always comes to rest where it suits, and is pinned.
 import { formOf, paperOf, type Draft, type Spot } from '../line';
 import { Places, type Point, type Taken } from '../placing';
-import { drawFace, pinOf, planOf } from '../wall/face';
+import { pinOf, planOf } from '../wall/face';
+import { drawFace } from '../wall/faceTexture';
 import { THREADS } from '../wall/threads';
 import { Guide, OwnNote } from '../wall/ownNote';
 import { nearestPanel } from '../screen';

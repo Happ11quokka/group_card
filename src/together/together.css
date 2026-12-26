@@ -10,11 +10,12 @@
 #slip::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: linear-gradient(#c8321f 0 20%, #f0b429 0 40%, #1f4fa3 0 60%, #2c7a56 0 80%, #ef8fa5 0); }
 #slip h1 { font-size: 1.375rem; letter-spacing: -.02em; }
 #slip p { font-size: 1.0625rem; } #slip p:empty { display: none; }
-#slip .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; } #slip .head a { pointer-events: auto; } #slip .head span { white-space: pre; }
-@media (max-width: 339.9px) { #slip .head { gap: 0 .5rem; } #slip .head span { display: none; } }
+#slip .head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; } #slip .head :is(a, button) { pointer-events: auto; font-size: 1.0625rem; } #slip .head span { white-space: pre; }
+@media (max-width: 339.9px) { #slip .head { gap: 0 .5rem; } #slip .head span { display: none; } #slip { padding: .5rem .5rem .5rem 1.25rem; } #slip h1 { font-size: 1.1875rem; } }
 #slip nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; font-size: 1.0625rem; pointer-events: auto; }
-#slip a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--brick); text-underline-offset: 4px; }
-:is(#slip, .instead, .foot) a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+#slip :is(a, button) { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--brick); text-underline-offset: 4px; }
+#slip button { min-width: 2.75rem; justify-content: center; padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
+:is(#slip, .instead, .foot) :is(a, button):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
 /* like the buttons of the demo, but all in one place */
 .foot { position: fixed; z-index: 2; left: var(--edge); right: max(14px, env(safe-area-inset-right)); bottom: var(--foot); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; pointer-events: none; }
@@ -45,7 +46,7 @@
 .cramped:has(#walk:not([hidden])) #slip { visibility: hidden; }
 @media (max-height: 480px) { #slip { padding-block: .125rem; } #slip h1 { font-size: 1.1875rem; } #slip p { display: none; } }
 #app[aria-busy='true'] .foot, .no3d :is(#slip, .foot, .skip) { visibility: hidden; }
-:is(.reading, .writing) :is(#slip, .foot), .lit :is(.foot, #flags), .no3d :is(.desk, .lamp, .hand) { visibility: hidden; }
+:is(.reading, .writing) :is(#slip, .foot), .lit :is(.foot, #flags), .no3d :is(.desk, .lamp, .hand, .hand-shade, .held) { visibility: hidden; }
 .panels span { font-size: 1.0625rem; }
 @media (max-width: 839.9px) { .panels span { width: 100%; margin-top: 6px; font-size: .9375rem; line-height: 1.2; white-space: normal; text-align: center; } }
 
@@ -60,6 +61,11 @@
 
 .hand .hand-note, .hand .hand-row button { font-size: 1.0625rem; } .hand .hand-row .metoo { font-size: 1.3125rem; } .hand .hand-row .metoo.done { font-size: 1.0625rem; }
 .hand .hand-row:focus { outline: none; }
+/* what follows from an own line: in the row below its paper, beside the notice that it is up, and the slip that leads on */
+:is(.hand-row, #notice-more) a.plain { display: inline-grid; place-items: center; min-height: 52px; pointer-events: auto; text-decoration: none; }
+#notice-more { display: flex; flex-wrap: wrap; gap: 0 1rem; } #notice-more:empty { display: none; } .foot #notice-more :is(a, button) { min-height: 2.75rem; padding: 0; background: none; box-shadow: none; color: var(--brick); font-size: 1.0625rem; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 339.9px) { .foot #notice-more a { display: none; } }     /* the line itself has to stay in sight; the paper in the hand has this way as well */
+.onward-box blockquote { margin-top: .75rem; font-size: 1.25rem; line-height: 1.45; overflow-wrap: anywhere; } .onward-box .onward { margin-top: .75rem; } .onward-box .onward p { margin-top: .5rem; } .onward-box .plain { width: 100%; margin-top: .75rem; }
 .hand-links:not(:empty) + .hand-row:has(.metoo) { margin-top: 22px; }     /* the stamp stands higher than its button */
 
 .instead { max-width: 40rem; margin-inline: auto; padding: 2.5rem 1.25rem; font-size: 1.125rem; line-height: 1.6; }

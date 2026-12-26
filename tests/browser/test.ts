@@ -43,7 +43,7 @@ export const test = base.extend<Mine, { browser: Browser }>({
     await use(page); expect(broken, 'uncaught errors on the page').toEqual([]);
   },
   browser: [async ({ playwright, launchOptions }, use) => {
-    const home = await mkdtemp(join(tmpdir(), 'saehae-chrome-')), chrome = spawn(CHROME, [...SWITCHES, ...launchOptions.args ?? [], `--user-data-dir=${home}`], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const { ignoreDefaultArgs: without } = launchOptions, home = await mkdtemp(join(tmpdir(), 'saehae-chrome-')), chrome = spawn(CHROME, [...SWITCHES.filter(s => !(Array.isArray(without) && without.includes(s))), ...launchOptions.args ?? [], `--user-data-dir=${home}`], { stdio: ['ignore', 'ignore', 'pipe'] });
     const address = await new Promise<string>((ok, no) => {
       let said = ''; chrome.on('error', no); chrome.on('exit', () => no(new Error(`Chrome did not start: ${said}`)));
       chrome.stderr.on('data', d => { said += d; const found = /DevTools listening on (\S+)/.exec(said); if (found) ok(found[1]); });

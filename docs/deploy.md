@@ -13,7 +13,7 @@
 
 진행 상황을 휴대폰으로 보는 곳이다. 운영과 다른 Railway 프로젝트(`saehae-hanjul-test`)라서 여기서 무엇을 해도 운영 주소는 바뀌지 않는다.
 
-- 주소: https://web-production-16617a05.up.railway.app (검색에 나오지 않음)
+- 주소: https://web-production-16617a05.up.railway.app (`SEARCHABLE`을 넣지 않아서 검색에 나오지 않음)
 - 서비스 `web`과 `Postgres`를 싱가포르(`asia-southeast1`)에 두었다. 한국에서 가장 가까운 지역이다.
 - 올리기: `tools/deploy-test.sh` (커밋한 것만, 기본은 `village` 브랜치). 다시 올려도 글은 남는다.
 - 되돌리기: Railway 화면에서 `saehae-hanjul-test` → `web` → Deployments → 이전 배포의 메뉴 → Rollback. 또는 `tools/deploy-test.sh <이전 커밋>`.
@@ -57,5 +57,5 @@ node tools/alive.mjs        # 패키지 설치 없이 실행된다
 - 주소를 바꾸면 `.env.production`의 `VITE_SITE_URL`도 바꾼다. 카카오톡 등의 미리보기 이미지 주소에 쓰인다.
 - 첫 화면이나 병풍 그림이 바뀌면 `tools/share-picture.mjs`로 미리보기 이미지를 다시 만든다. `public/share-gate.jpg`는 첫 화면, `public/share.jpg`는 데모의 것이다.
 - `Content-Security-Policy`(1단계는 `Caddyfile`, `village`는 `server/headers.ts`)는 페이지가 다른 서버와 통신하지 못하게 막는다. 방문자의 글과 사진이 다른 곳으로 나가지 않는다는 약속을 지키는 장치이므로 풀지 않는다.
-- 캠페인을 시작할 때 각 페이지 `index.html`의 `noindex`를 지우면 검색에 나온다.
+- 검색에 나올지는 서버의 설정 `SEARCHABLE`이 정한다(`docs/phase2.md`의 환경 변수). 정하지 않으면 나오지 않는다. 공개 페이지를 검색에 나오게 하려면 운영 서비스에만 `SEARCHABLE=1`을 넣는다. 테스트 주소에는 넣지 않는다. 다시 빌드하지 않아도 되지만 서버는 다시 시작한다. 1단계의 페이지는 HTML 안의 `noindex`로 막혀 있다.
 - 라이브러리, 글꼴, 모델을 바꾸면 `docs/licenses.md`를 고치고 `node tools/licenses.mjs`를 실행한다.

@@ -29,10 +29,19 @@ const uses = (line: NewLine, device: string, place: string): Limit[] => [
   { what: 'same words from a place', who: `${place}\n${line.text.normalize('NFKC').toLowerCase().replace(/[\p{C}\p{P}\p{Z}]/gu, '')}`, most: 20, within: DAY, say: () => '똑같은 글이 여러 번 왔어요. 조금 다르게 적어 주세요.' },
 ];
 
-/** A `Failure`, or go on; `undo` when no line came of it, so that whoever mends a word is not counted twice. */
+/** A `Failure`, or go on; `undo` when no line came of it, so that whoever mends a word is not counted twice; that has a limit of its own (`mayTry`). */
 export async function mayWrite(c: Context, line: NewLine, device: string, { config, counts, writing }: Around): Promise<Failure | { undo: () => void }> {
   const { closed } = await writing.now(); if (closed) return { error: 'closed', message: CLOSED[closed] };
   return within(counts, uses(line, device, placeOf(c, config.addressHeader)));
+}
+
+/**
+ * Before the words are looked at. Whoever has a line refused may mend it and send it again as often as people do that, but not without end:
+ * nothing else a visitor can ask for is as much work. Counted until something else is known: `undo` unless the words were refused.
+ */
+export function mayTry(c: Context, device: string, { config, counts }: Omit<Around, 'writing'>) {
+  const say = (w: string) => `고쳐야 하는 글이 짧은 시간에 여러 번 왔어요. ${w} 뒤에 다시 붙일 수 있어요.`;
+  return within(counts, [{ what: 'refused words from a device', who: device, most: 60, within: 10 * MINUTES, say }, { what: 'refused words from a place', who: placeOf(c, config.addressHeader), most: 600, within: 10 * MINUTES, say }]);
 }
 
 /** 나도요 is something new on the wall as well: when that can only be read, nobody adds any. Taking one back is always possible. A class of 40 may go through a whole page each. */

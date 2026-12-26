@@ -14,19 +14,21 @@ import type { Mind, PaperKey, Sticker } from '../src/line';
 import { tidy } from '../src/line';
 import SLOTS from '../src/data/slots.json';
 import { topicPattern, topicsIn } from '../src/topics';
-import type { AdminLine, AdminPage, NewLine, OwnLine, Page, Pile, PublicForm, PublicLine, Reason, Reported, Status } from '../src/shared/api';
+import type { AdminLine, AdminPage, NewLine, OwnLine, Page, Pile, PublicForm, PublicLine, Reason, Reported, State, Status } from '../src/shared/api';
 import type { Db, Queries } from './db';
 
-interface Row { id: string; text: string; mind: Mind | null; paper: PaperKey; form: PublicForm; stickers: Sticker[]; reply_to: string | null; status: Status; reported: boolean; at: number; place: number | null; metoo: number }
+interface Row { id: string; text: string; mind: Mind | null; paper: PaperKey; form: PublicForm; stickers: Sticker[]; reply_to: string | null; status: Status; reported: boolean; at: number; place: number | null; metoo: number; reply_text: string | null }
 /** Never the hashes: what is not read here cannot get out. A line answers another one only as long as everybody can see that one. */
-const ROW = `l.id, l.text, l.mind, l.paper, l.form, l.stickers, l.status, l.reported, l.at, (select count(*) from metoos m where m.line_id = l.id) as metoo, case when l.status <> 'hidden' then l.place end as place, (select p.id from lines p where p.id = l.reply_to and p.status = 'shown') as reply_to`;
+const ROW = `l.id, l.text, l.mind, l.paper, l.form, l.stickers, l.status, l.reported, l.at, (select count(*) from metoos m where m.line_id = l.id) as metoo, case when l.status <> 'hidden' then l.place end as place, (select p.id from lines p where p.id = l.reply_to and p.status = 'shown') as reply_to, (select p.text from lines p where p.id = l.reply_to and p.status = 'shown') as reply_text`;
 
-const forAll = (r: Row): PublicLine => ({ id: r.id, text: r.text, mind: r.mind ?? undefined, paper: r.paper, form: r.form, stickers: r.stickers, replyTo: r.reply_to ?? undefined, ...(r.place === null ? {} : { screen: Math.floor(r.place / PER_SCREEN) + 1, slot: r.place % PER_SCREEN }), metoo: r.metoo, at: r.at });
+const forAll = (r: Row): PublicLine => ({ id: r.id, text: r.text, mind: r.mind ?? undefined, paper: r.paper, form: r.form, stickers: r.stickers, replyTo: r.reply_to ?? undefined, replyText: r.reply_text ?? undefined, ...(r.place === null ? {} : { screen: Math.floor(r.place / PER_SCREEN) + 1, slot: r.place % PER_SCREEN }), metoo: r.metoo, at: r.at });
 const forWriter = (r: Row): OwnLine => ({ ...forAll(r), status: r.status });
-/** With what was said against them, newest first. */
+/** With what was said against them, newest first, the words they answer even when nobody else can read those any more, and how many lines of the same device wait. Which device it is stays here. */
 async function forAdmin(q: Queries, rows: Row[]): Promise<AdminLine[]> {
   const all = await q.query<{ line_id: string; reason: Reason; at: number }>('select line_id, reason, at from reports where line_id = any($1::text[]) order by at desc', [rows.map(r => r.id)]);
-  return rows.map(r => ({ ...forWriter(r), reported: r.reported, reports: all.filter(o => o.line_id === r.id).map(({ reason, at }) => ({ reason, at })) }));
+  const wait = await q.query<{ id: string; n: number }>(`select l.id, count(*) as n from lines l join lines o on o.device_hash = l.device_hash and o.status = 'waiting' where l.id = any($1::text[]) group by l.id`, [rows.map(r => r.id)]);
+  const fronts = await q.query<{ id: string; text: string; status: Status }>('select l.id, p.text, p.status from lines l join lines p on p.id = l.reply_to where l.id = any($1::text[])', [rows.map(r => r.id)]), front = (r: Row) => { const p = fronts.find(f => f.id === r.id); return p && { replyText: p.text, front: p.status }; };
+  return rows.map(r => ({ ...forWriter(r), ...front(r), reported: r.reported, alike: wait.find(w => w.id === r.id)?.n ?? 0, reports: all.filter(o => o.line_id === r.id).map(({ reason, at }) => ({ reason, at })) }));
 }
 /** What the admin looks through: the lines of one state, or those a report has hidden. */
 const inPile = (pile: Pile) => pile === 'reported' ? `l.status = 'hidden' and l.reported` : `l.status = '${pile}'`;
@@ -144,8 +146,16 @@ export function openLines(db: Db, secret: string) {
         if (!stays) await q.query(`update lines set status = 'hidden', reported = true where id = $1`, [id]); return { hidden: !stays, fresh };
       });
     },
-    /** How many folding screens there are. The next one opens as soon as the others are full. */
-    async screens(): Promise<number> {
+    /**
+     * The folding screens as visitors are shown them: only lines that everybody can read count. Places are kept for waiting ones, but nobody is
+     * sent to a screen because of those, and none is called full. `filling`: the first one that is not full, which may have nothing on it yet.
+     */
+    async screens(): Promise<Pick<State, 'filling' | 'screens' | 'full'>> {
+      const all = await db.query<{ screen: number; n: number }>(`select place / ${PER_SCREEN} + 1 as screen, count(*) as n from lines where status = 'shown' group by 1 order by 1`), full = all.filter(s => s.n === PER_SCREEN).map(s => s.screen);
+      let filling = 1; while (full.includes(filling)) filling++; return { filling, screens: all.map(s => s.screen), full };
+    },
+    /** How many folding screens have places that are given out, waiting lines included: each of them can be asked for, because a waiting line opens its own for its writer. */
+    async opened(): Promise<number> {
       const [{ last }] = await db.query<{ last: number }>(`select greatest(${FREE}, (select max(place) from lines where status <> 'hidden')) as last`); return Math.floor(last / PER_SCREEN) + 1;
     },
     /** The shown lines of one of them, counted from 1. */
@@ -166,6 +176,11 @@ export function openLines(db: Db, secret: string) {
           when l.place is not null and not exists (select 1 from lines t where t.place = l.place and t.status <> 'hidden' and t.id <> l.id) then l.place else ${FREE} end where l.id = $1 returning ${ROW}`, [id]);
         return r && (await forAdmin(q, [r]))[0];
       });
+    },
+    /** All lines that wait from the device this line came from are hidden at once: how many. undefined: the line is gone, and with it the way to its device. */
+    async hideAlike(id: string): Promise<number | undefined> {
+      const [line] = await db.query<{ device_hash: string }>('select device_hash from lines where id = $1', [id]); if (!line) return undefined;
+      return (await db.query(`update lines set status = 'hidden' where status = 'waiting' and device_hash = $1 returning id`, [line.device_hash])).length;
     },
   };
 }

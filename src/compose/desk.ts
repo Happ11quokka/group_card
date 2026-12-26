@@ -1,6 +1,6 @@
 // The desk: a sheet of paper on a patchwork cloth, three seals and five colours. The visitor writes
 // straight onto the paper; what lies here is what will hang on the wall.
-import { capped, formOf, FORMS, letters, MINDS, paperOf, PAPERS, tidy, type Draft, type LineForm, type Mind, type PaperKey } from '../line';
+import { capped, formOf, FORMS, lengthOf, MINDS, paperOf, PAPERS, tidy, type Draft, type LineForm, type Mind, type PaperKey } from '../line';
 import { TOPICS } from '../data/scrolls';
 import type { Refusal } from '../gate';
 import type { Photos } from '../photo/photos';
@@ -152,7 +152,7 @@ export class Desk {
     el(this.box, '#desk-close').onclick = () => hooks.close();
     // While one types in a low window the drawers are away. If these buttons took the focus already now, the drawers would come back and push them away from under the finger.
     el(this.box, '.desk-go').addEventListener('mousedown', e => { if (this.box.classList.contains('tight')) e.preventDefault(); });
-    this.box.addEventListener('pointerdown', e => { if (e.target === this.box) hooks.close(); });      // the wall behind the cloth
+    this.box.addEventListener('pointerdown', e => { if (e.target === this.box && e.clientX < this.box.clientWidth) hooks.close(); });      // the wall behind the cloth, not the scrollbar beside it
     this.box.addEventListener('keydown', e => {
       if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); if (this.pieces.picked) this.letGo(); else hooks.close(); }
       if (e.key === 'Tab') this.keepFocus(e);
@@ -395,7 +395,7 @@ export class Desk {
       s.fontSize = `${t.size * px}px`; s.lineHeight = `${t.line * px}px`; s.paddingTop = `${(t.top - area.y) * px}px`;
     }
     this.paper.classList.toggle('small', px < 245); this.paper.classList.toggle('tiny', px * planOf(this.draft.form).seal.size < 34); this.text.scrollTop = 0; this.pieces.show(); this.tieFront();
-    const left = formOf(this.draft.form).letters - letters(tidy(this.text.value)).length;
+    const left = formOf(this.draft.form).letters - lengthOf(tidy(this.text.value));
     this.count.textContent = left < 0 ? `${-left}자 넘었어요` : `${left}자 남았어요`;
     this.count.classList.toggle('over', left < 0);
     if (left === 10 || left === 0 || left === -1) this.hooks.say(this.count.textContent);

@@ -5,7 +5,7 @@ const [url, slow = '6', metoo = '0'] = process.argv.slice(2), browser = await ch
 for (const [name, width, height, deviceScaleFactor, rate] of [['phone', 390, 844, 3, Number(slow)], ['pc', 1440, 900, 2, 1]]) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch: name === 'phone' }), cdp = await page.context().newCDPSession(page); let bytes = 0;
   await cdp.send('Network.enable'); cdp.on('Network.loadingFinished', e => { bytes += e.encodedDataLength; }); await cdp.send('Emulation.setCPUThrottlingRate', { rate });
-  await page.route('**/api/state', r => r.fulfill({ json: { open: true, until: 9e15, lines: 1, metoo: Number(metoo), screens: 3, perScreen: 738 } }));
+  await page.route('**/api/state', r => r.fulfill({ json: { open: true, until: 9e15, lines: 1, metoo: Number(metoo), filling: 3, screens: [1, 2, 3], full: [1, 2], perScreen: 738 } }));
   const t = Date.now(); await page.goto(url); await page.locator('#village:not([aria-busy])').waitFor(); const first = Date.now() - t; await page.waitForTimeout(1500);
   const chip = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'), i = gl.getExtension('WEBGL_debug_renderer_info'); return i ? gl.getParameter(i.UNMASKED_RENDERER_WEBGL) : '?'; });
   console.log(`${name}: ${width}x${height}, processor ${rate} times slower, ${chip}`); console.log(`  first look after ${first} ms, ${(bytes / 1e6).toFixed(2)} MB with everything`);

@@ -23,6 +23,9 @@ export interface Db extends Queries {
 /** int8, which is what count(*) gives. pg would hand it over as a string, PGlite as a number; nothing here ever counts beyond 2^53. */
 const INT8 = 20;
 
+/** The database is not there (yet): refused, unknown or silent, or it says itself that it is just starting or stopping. A wrong password or name is not that. */
+const absent = (e: unknown) => /^(?:ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|57P0[123]$|08)/.test((e as { code?: string }).code ?? '') || /connection (?:terminated|timeout)|timeout exceeded when trying to connect/i.test((e as Error).message);
+
 function postgres(url: string): Db {
   pg.types.setTypeParser(INT8, Number);
   const pool = new pg.Pool({ connectionString: url, connectionTimeoutMillis: 10_000, statement_timeout: 10_000 });
@@ -33,9 +36,11 @@ function postgres(url: string): Db {
     ...on(pool),
     async transaction(work) {
       const c = await pool.connect(); let broken: Error | undefined;
+      // the pool listens only to resting connections; one that breaks in here would end the whole server, and not just this request
+      const lost = (e: Error) => { broken = e; }; c.on('error', lost);
       try { await c.query('begin'); const done = await work(on(c)); await c.query('commit'); return done; }
-      catch (e) { await c.query('rollback').catch((lost: Error) => { broken = lost; }); throw e; }
-      finally { c.release(broken); }
+      catch (e) { await c.query('rollback').catch((e: Error) => { broken ??= e; }); throw e; }
+      finally { c.off('error', lost); c.release(broken); }
     },
     close: () => pool.end(),
   };
@@ -49,11 +54,18 @@ async function local(folder?: string): Promise<Db> {
   return { ...on(db), transaction: work => db.transaction(t => work(on(t as unknown as typeof db))), close: () => db.close() };
 }
 
-/** Opens the database and brings its tables up to date. */
+/** Opens the database and brings its tables up to date. One that does not answer yet gets some time: both may just be starting. */
 export async function openDb(where: Config['database']): Promise<Db> {
   const db = 'url' in where ? postgres(where.url) : await local(where.folder);
-  try { await migrate(db); } catch (e) { await db.close().catch(() => {}); throw e; }
-  return db;
+  const until = Date.now() + ('url' in where ? where.patience : 0);
+  for (let told = false; ;) {
+    try { await migrate(db); return db; }
+    catch (e) {
+      if (!absent(e) || Date.now() >= until) { await db.close().catch(() => {}); throw e; }
+      if (!told) { told = true; console.error('the database does not answer yet, trying again:', (e as { code?: string }).code ?? (e as Error).name); }
+      await new Promise(done => setTimeout(done, 1000));
+    }
+  }
 }
 
 async function migrate(db: Db) {

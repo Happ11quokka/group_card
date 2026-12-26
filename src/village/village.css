@@ -18,7 +18,7 @@ header > * { pointer-events: auto; }
 /* saekdong edge */
 .slip::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: linear-gradient(#c8321f 0 20%, #f0b429 0 40%, #1f4fa3 0 60%, #2c7a56 0 80%, #ef8fa5 0); }
 h1 { font-size: 1.25rem; line-height: 1.2; letter-spacing: -.02em; }
-.slip a { display: inline-grid; align-items: center; min-height: 44px; margin-right: 12px; font-size: 1rem; color: inherit; text-underline-offset: 4px; }
+.slip a { display: inline-grid; align-items: center; min-height: 44px; margin-right: 12px; font-size: 1.0625rem; color: inherit; text-underline-offset: 4px; }
 .slip a:hover { color: var(--brick); }
 .write, .fallback button { display: grid; place-items: center; min-height: 56px; padding: 8px 20px; border: 0; font: inherit; font-size: 1.25rem; text-align: center; text-decoration: none; background: var(--brick); color: #fff6e6; box-shadow: 0 2px 3px #3a241840, 0 6px 16px #3a24184d; cursor: pointer; }
 .write:hover { filter: brightness(1.06); }

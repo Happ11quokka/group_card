@@ -3,7 +3,7 @@ import { markWords } from '../compose/marks';
 import { capped, tidy, type Mind } from '../line';
 import type { OwnLine } from '../shared/api';
 import { left, wrongWith } from '../shared/check';
-import { keepUnsent, post, Refused, unsent } from '../shared/client';
+import { keepUnsent, post, Refused, remembers, unsent } from '../shared/client';
 
 const FORM = 'memo';
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -25,6 +25,11 @@ export class Form {
     this.typed();
   }
 
+  /** The words have perhaps gone on elsewhere since this page was left: they are read again, also when nothing is left of them because they went up. */
+  again() {
+    if (this.busy || !remembers()) return; const { text, mind } = unsent(); if (text === this.text.value && mind === this.mind) return;
+    this.before = ''; this.text.value = text; this.choose(mind); this.show(''); this.typed();
+  }
   /** An empty sheet. */
   clear() { this.text.value = ''; this.choose(undefined); this.show(''); this.typed(); }
   focus() { this.text.focus(); }
