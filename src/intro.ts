@@ -62,12 +62,12 @@ export class Intro {
       const k = Math.max(innerWidth / room.w, innerHeight / room.h), keep = (v: number, size: number, screen: number) => Math.min(0, Math.max(screen - size, v));
       const x0 = keep(innerWidth / 2 - (EYE.x - room.x) * k, room.w * k, innerWidth), y0 = keep(innerHeight * 0.5 - (EYE.y - room.y) * k, room.h * k, innerHeight);
       const put = (name: string, x: number, y: number, w: number, h: number) => { part(name).style.cssText += `;left:${x0 + (x - room.x) * k}px;top:${y0 + (y - room.y) * k}px;width:${w * k}px;height:${h * k}px`; };
-      put('room', room.x, room.y, room.w, room.h); put('light', room.x, FLOOR, room.w, room.y + room.h - FLOOR);
+      put('room', room.x, room.y, room.w, room.h); put('light', room.x, FLOOR, room.w, room.y + room.h - FLOOR); 
       put('left', DOOR.left, DOOR.top, DOOR.middle - DOOR.left, DOOR.foot - DOOR.top); put('right', DOOR.middle, DOOR.top, DOOR.right - DOOR.middle, DOOR.foot - DOOR.top);
       box.style.cssText = `--x:${x0 + (EYE.x - room.x) * k}px;--y:${y0 + (EYE.y - room.y) * k}px;--away:${AWAY * k}px`;
       return AWAY * k;
     };
-    const away = place(); addEventListener('resize', place); this.undo = () => removeEventListener('resize', place);
+    const away = place(); addEventListener('resize', place); 
     part('left').style.transformOrigin = '0 50%'; part('right').style.transformOrigin = '100% 50%';
 
     const run = (e: HTMLElement, frames: Keyframe[], o: KeyframeAnimationOptions) => { const a = e.animate(frames, { fill: 'both', ...o }); this.runs.push(a); return a; };
@@ -77,15 +77,15 @@ export class Intro {
     run(part('right'), [{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${-WIDE_OPEN}deg)` }], { ...swing, delay: TIME.open + 110 });
     run(all('.intro-dusk'), [{ opacity: 0.34 }, { opacity: 0 }], { duration: TIME.open + TIME.swing * 0.7, easing: 'ease-in-out' });
     run(part('light'), [{ opacity: 0 }, { opacity: 1 }], { delay: TIME.open + 200, duration: TIME.swing * 0.6, easing: 'ease-in-out' });
-    run(all('.intro-walk'), [{ transform: 'translateZ(0)' }, { transform: `translateZ(${away * 0.93}px)` }], { delay: TIME.walk, duration: TIME.over - TIME.walk, easing: 'cubic-bezier(.5,0,.7,.7)' });
+    run(all('.intro-walk'), [{ transform: 'translateZ(1px)' }, { transform: `translateZ(${away * 0.93}px)` }], { delay: TIME.walk, duration: TIME.over - TIME.walk, easing: 'cubic-bezier(.5,0,.7,.7)' });
     run(all('.intro-glare'), [{ opacity: 0 }, { opacity: 0.5, offset: 0.45 }, { opacity: 0.85 }], { delay: TIME.open + 100, duration: TIME.over - TIME.open - 500, easing: 'ease-in-out' });
     run(all('.intro-eye'), [{ opacity: 1 }, { opacity: 0 }], { delay: TIME.over - 550, duration: 550, easing: 'ease-in' });
 
     run(all('.intro-wait'), [{ opacity: 0 }, { opacity: 1 }], { delay: TIME.over, duration: 400 });          // a slow phone: the light stays until the wall is there
     all('#intro-skip').onclick = () => this.skip(); box.onclick = e => { if (!(e.target as HTMLElement).closest('.intro-buttons')) this.skip(); };
-    box.addEventListener('keydown', e => { if (e.key === 'Escape') this.skip(); });
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') this.skip(); }; addEventListener('keydown', key);
     this.since = performance.now(); remember(); this.app.classList.add('arriving'); this.stage.inert = true; this.app.append(box);
-    all('#intro-skip').focus({ preventScroll: true });
+    this.undo = () => { removeEventListener('resize', place); removeEventListener('keydown', key); };
     this.timers.push(window.setTimeout(() => { this.opened = true; if (this.wall) this.clear(TIME.clear); }, TIME.walk + 200));
   }
 

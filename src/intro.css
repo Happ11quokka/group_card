@@ -3,9 +3,11 @@
 /* what stands outside: nothing but light, until the wall can be seen in it */
 .intro-sky { position: absolute; inset: 0; background: radial-gradient(circle at var(--x) var(--y), #fffdf4 0, #fff1cb 22%, #ffd98f 58%, #f3b862 100%); }
 .intro-eye { position: absolute; inset: 0; perspective: var(--away); perspective-origin: var(--x) var(--y); }
-.intro-walk { position: absolute; inset: 0; transform-style: preserve-3d; }
-.intro-walk > * { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; backface-visibility: visible; }
-.intro-leaf::after { content: ''; position: absolute; inset: 0; background: #3a1c0c; opacity: var(--shade, 0); }
+/* Never without a depth of its own: Safari otherwise forgets the perspective until the walk begins, and hinged doors look like sliding ones. */
+.intro-walk { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(1px); will-change: transform; }
+.intro [data-part] { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; }
+/* a little in front of the room: two pictures at the same depth flicker in Safari */
+.intro [data-part=light] { transform: translateZ(6px); }
 .intro-dusk, .intro-glare { position: absolute; inset: 0; pointer-events: none; }
 .intro-dusk { background: #2a140a; opacity: 0; }
 .intro-glare { background: radial-gradient(circle at var(--x) var(--y), #fff8e2 0, #ffecbdd9 26%, #ffdb9466 60%, #ffcf7a26 100%); opacity: 0; }
