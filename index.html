@@ -28,11 +28,11 @@
       <p>내가 바꾸고 싶은 행정 불편 한 줄</p>
     </header>
 
-    <div class="stage" id="stage" tabindex="0" role="group" aria-label="종이 벽. 화살표로 움직이고 더하기와 빼기로 확대하거나 축소해요. 페이지 업과 페이지 다운으로 폭을 옮겨요.">
+    <div class="stage" id="stage" tabindex="0" role="group" aria-label="종이 벽. 화살표로 움직이고 더하기와 빼기로 확대하거나 축소해요. 페이지 업과 페이지 다운으로 폭을 옮겨요. 탭을 누르면 종이를 하나씩 골라 읽을 수 있어요.">
       <canvas id="wall" aria-hidden="true"></canvas>
       <div class="texts" id="texts">
         <div class="picture" id="picture" role="img"></div>
-        <ul id="notes" aria-label="벽에 붙은 한 줄. 모두 가상의 예시 글이에요."></ul>
+        <ul id="notes" aria-label="벽에 붙은 한 줄. 모두 가상의 예시 글이에요. 화살표로 옆 종이로 가고 엔터로 크게 읽어요."></ul>
       </div>
     </div>
     <div class="panels" id="panels" role="group" aria-label="병풍 여섯 폭" hidden></div>
@@ -49,6 +49,7 @@
       <button type="button" id="whole">병풍 전체</button>
     </nav>
     <p class="hint" id="hint" aria-hidden="true" hidden>그림은 누르고, 두루마리는 당겨 보세요</p>
+    <p class="tip" id="tip" aria-hidden="true" hidden>종이를 누르면 떼어서 크게 읽을 수 있어요</p>
     <div class="tools" role="group" aria-label="쓰기와 보기">
       <button type="button" id="write">한 줄 남기기</button>
       <button type="button" id="toggle">그림 보기</button>

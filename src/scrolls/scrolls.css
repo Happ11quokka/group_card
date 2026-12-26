@@ -3,7 +3,7 @@
 .scrolls.open { z-index: 6; }
 .scrolls.settled { pointer-events: auto; }
 #app[aria-busy='true'] .scrolls { visibility: hidden; } .no3d .scrolls { display: none; }
-.unrolled:has(.settled) :is(.tools, .hint, .example, .chip, .card) { visibility: hidden; }
+.unrolled:has(.settled) :is(.tools, .hint, .tip, .example, .chip, .card) { visibility: hidden; }
 
 .jokja { position: absolute; left: calc(var(--k) * -68); top: 0; width: calc(var(--k) * 136); transform-origin: 50% 0; outline: 0; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: none; }
 .jokja > * { position: absolute; }

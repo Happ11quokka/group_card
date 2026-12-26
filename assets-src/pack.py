@@ -5,7 +5,7 @@ Pin atlas   : 4 x 1 cells of 256 px, each prop scaled to fill the middle 90 % of
 """
 import subprocess, pathlib
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 here = pathlib.Path(__file__).resolve().parent
 common = subprocess.check_output(['git', 'rev-parse', '--git-common-dir'], cwd=here, text=True).strip()
@@ -161,3 +161,21 @@ for i, name in enumerate(['sky-a', 'earth-b', 'water-b', 'fire-b']):
     im = Image.fromarray(a); th = min(h, th); tw = th * T[0] // T[1]
     topics.paste(im.crop(((w - tw) // 2, h - th, (w - tw) // 2 + tw, h)).resize(T, Image.LANCZOS), (i % 2 * T[0], i // 2 * T[1]))
 topics.save(art / 'scroll-topics.webp', quality=84, method=6)
+
+# ---- "나도요": the print (only its shape counts, the page inks it) and the wooden stamp, once with indigo and once with white ink
+a = np.array(Image.open(raw / 'stamp-pouch-a.png').convert('RGBA')); a[:a.shape[0] // 12, :a.shape[1] // 12, 3] = 0       # stray label
+ys, xs = np.where(a[..., 3] > 150); one = Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1, 3])
+one.thumbnail((504, 504), Image.LANCZOS); shape = Image.new('L', (512, 420), 0); shape.paste(one, ((512 - one.width) // 2, (420 - one.height) // 2))
+full = Image.new('L', (532, 440), 0); full.paste(shape.point(lambda v: 255 * (v > 100)), (10, 10)); full = full.filter(ImageFilter.MaxFilter(5))
+ImageDraw.floodfill(full, (0, 0), 128); full = full.point(lambda v: 0 if v == 128 else 255).filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(2)).crop((10, 10, 522, 430))
+# red = the pouch without its letters: on the wall it hides the handwriting under a print, so that both stay legible
+Image.merge('RGBA', [full, full, full, shape]).save(art / 'metoo.webp', quality=90, method=6, exact=True)
+
+im = cutout(raw / 'stamp-handle-a.png'); im.thumbnail((292, 392), Image.LANCZOS); a = np.array(im).astype(np.float32)
+low = np.arange(a.shape[0])[:, None] > a.shape[0] * .8                               # the blue stripe of the saekdong band stays
+blue = np.clip((a[..., 2] - a[..., 0]) / 50, 0, 1) * low; light = (a[..., :3].mean(2, keepdims=True) / 90).clip(.94, 1.03)
+white = a.copy(); white[..., :3] = a[..., :3] * (1 - blue[..., None]) + (np.array([246, 234, 210]) * light).clip(0, 255) * blue[..., None]
+tool = Image.new('RGBA', (600, 400), (0, 0, 0, 0))
+for i, v in enumerate([a, white]):
+    one = Image.fromarray(np.uint8(v)); tool.paste(one, (i * 300 + (300 - one.width) // 2, 396 - one.height))
+tool.save(art / 'metoo-stamp.webp', quality=86, method=6)
