@@ -5,7 +5,7 @@ import { Places, type Point, type Taken } from '../placing';
 import { drawFace, planOf } from '../wall/face';
 import { Guide, OwnNote } from '../wall/ownNote';
 import { nearestPanel } from '../screen';
-import { el, toPanel, toScreen, type Scene } from './scene';
+import { el, sideOf, toPanel, toScreen, type Scene } from './scene';
 
 const HTML = `
   <p class="carry-words" id="carry-words"></p>
@@ -284,8 +284,7 @@ export class Carry {
   // ---- words
   private where(): string {
     const { x, y } = this.target, near = this.scene.neighbour(this.panel, x, y), { title } = this.scene.panels[this.panel];
-    const row = y > 10.7 ? '위쪽' : y > 5.3 ? '가운데' : '아래쪽', col = x < 3 ? '왼쪽' : x > 6 ? '오른쪽' : '가운데';
-    return `${title} 그림 ${row}${row === col ? '' : ` ${col}`}${near ? `, ‘${near}’ 옆이에요.` : '이에요.'}`;
+    return `${title} 그림 ${sideOf(x, y)}${near ? `, ‘${near}’ 옆이에요.` : '이에요.'}`;
   }
   private tell(seen: string, more: string) { this.words.textContent = seen; this.scene.say(`${seen} ${more}`); }
 }

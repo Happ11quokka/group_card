@@ -45,6 +45,8 @@ uniform sampler2D uSheets, uInk, uPins, uPainting;
 uniform float uFar;                                          // 0 reading distance .. 1 whole picture
 uniform vec2 uPanel;
 uniform vec4 uCrop;                                          // the part of uPainting that belongs to this panel: corner, size
+uniform sampler2D uMotion;                                   // the same painting as a video, and how much of it shows
+uniform vec4 uMotionCrop; uniform float uAlive;
 uniform vec2 uLight;                                         // light at the left and right edge of a folded panel
 #ifdef OWN                                                   // the visitor's own paper, drawn one by one
 uniform sampler2D uFace;                                     // pieces, words and seal; larger than the paper by MARGIN
@@ -66,6 +68,10 @@ vec4 prop(float k, vec2 p, float blur) {
   vec2 inside = step(abs(p), vec2(.5));
   return texture2D(uPins, vec2((k + clamp(p.x + .5, .01, .99)) / 4., clamp(p.y + .5, .01, .99)), blur) * inside.x * inside.y;
 }
+vec3 picture(sampler2D from, vec4 crop, vec2 at, vec2 step_, float soak) {
+  vec2 texel = step_ * crop.zw * vec2(textureSize(from, 0));
+  return textureLod(from, crop.xy + clamp(at, .002, .998) * crop.zw, max(soak, log2(max(max(texel.x, texel.y), 1.)))).rgb;
+}
 vec2 turn(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x); }
 
 void main() {
@@ -86,8 +92,9 @@ void main() {
   vec2 shift = (vec2(fract(vForm.w * 7.13), fract(vForm.w * 13.7)) - .5) * .07;
   // First only the broad colours soak in, like dye; the drawing itself becomes sharp near the end.
   float soak = 4. * (1. - smoothstep(.22, .72, uFar));
-  vec2 at = (vWorld + shift) / uPanel, texel = fwidth(vWorld) / uPanel * uCrop.zw * vec2(textureSize(uPainting, 0));
-  vec3 paint = textureLod(uPainting, uCrop.xy + clamp(at, .002, .998) * uCrop.zw, max(soak, log2(max(max(texel.x, texel.y), 1.)))).rgb;
+  vec2 at = (vWorld + shift) / uPanel, step_ = fwidth(vWorld) / uPanel;
+  vec3 paint = picture(uPainting, uCrop, at, step_, soak);
+  if (uAlive > 0.) paint = mix(paint, picture(uMotion, uMotionCrop, at, step_, soak), uAlive);
   float tone = (fract(vForm.w * 29.3) - .5) * .085;          // papers stay a little different from each other
   vec3 far = (paint + tone) * mix(1., grain, .8);
   float k = smoothstep(.14, .84, uFar) * .93 * uSoak;

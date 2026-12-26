@@ -9,6 +9,8 @@ import { BORDER, nearestPanel, panelArea, PITCH, TALL, type Arrangement } from '
 export interface View { x: number; y: number; h: number }
 export interface Area { x: number; y: number; w: number; h: number }
 
+/** starts and ends just as softly as `ease`, but does not rush in between */
+const drift = (t: number) => { const s = t * t * (3 - 2 * t); return s * 0.65 + (1 - Math.cos(Math.PI * t)) / 2 * 0.35; };
 const ease = (t: number) => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -21,7 +23,7 @@ export class Camera {
   view: View;
   /** set while something must stay in front of one panel: nobody gets further away than this */
   leash = Infinity;
-  private flight?: { from: View; to: View; start: number; ms: number };
+  private flight?: { from: View; to: View; start: number; ms: number; slow: boolean };
   private glide = { x: 0, y: 0 };               // units per ms, after letting go
 
   /** `start` in wall coordinates; width and height of the canvas in CSS pixels */
@@ -95,10 +97,12 @@ export class Camera {
     return v.h > p * 1.02 ? this.panelView(this.panel) : { ...v, h: v.h / 1.6 };
   }
 
-  /** ms = 0 jumps. Any pan or zoom by the visitor ends the flight at once. */
-  flyTo(to: View, ms: number) {
+  get flying() { return !!this.flight; }
+
+  /** ms = 0 jumps. `slow` is for long flights that are to be watched. Any pan or zoom by the visitor ends the flight at once. */
+  flyTo(to: View, ms: number, slow = false) {
     this.stop(); to = this.limit(to);
-    if (ms <= 0) this.view = to; else this.flight = { from: this.view, to, start: -1, ms };
+    if (ms <= 0) this.view = to; else this.flight = { from: this.view, to, start: -1, ms, slow };
   }
 
   /** keep moving a little after a drag, velocity in pixels per ms */
@@ -111,7 +115,7 @@ export class Camera {
     const f = this.flight;
     if (f) {
       if (f.start < 0) f.start = now;
-      const t = clamp((now - f.start) / f.ms, 0, 1), e = ease(t);
+      const t = clamp((now - f.start) / f.ms, 0, 1), e = f.slow ? drift(t) : ease(t);
       const h = f.from.h * (f.to.h / f.from.h) ** e;
       const dh = f.to.h - f.from.h, k = Math.abs(dh) > f.from.h * 0.05 ? (h - f.from.h) / dh : e;
       this.view = this.limit({ x: f.from.x + (f.to.x - f.from.x) * k, y: f.from.y + (f.to.y - f.from.y) * k, h });

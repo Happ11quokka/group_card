@@ -12,7 +12,7 @@ import { el, toPanel, type Scene } from './scene';
 const HTML = `
   <p class="card-head" id="card-head"></p>
   <p class="card-text" id="card-text"></p>
-  <div class="card-buttons"><button type="button" class="plain" id="card-act"></button><button type="button" class="main" id="card-close">닫기</button></div>`;
+  <div class="card-buttons"><button type="button" class="plain" id="card-act"></button><button type="button" class="plain" id="card-find">그림에서 찾기</button><button type="button" class="main" id="card-close">닫기</button></div>`;
 
 /** the same paper looks the same after every reload */
 export const seedOf = (line: { at: number }) => (line.at % 9973) / 9973;
@@ -21,6 +21,8 @@ export class Mine {
   private notes = new Map<string, { line: Line; note: OwnNote; button: HTMLButtonElement }>();
   private list = document.createElement('ul'); private card = document.createElement('section'); private chip = document.createElement('button');
   private open?: string; private back?: HTMLElement; private falling?: { note: OwnNote; start: number; x: number; y: number; rot: number }; private round = -1;
+  /** what happens when somebody wants to see where in the painting a line is */
+  find?: (line: Line) => void;
   /** touching a line does nothing while another one is being written */
   asleep = false;
 
@@ -61,6 +63,10 @@ export class Mine {
     return [...this.notes.values()].filter(({ line }) => this.panelOf(line) === panel).map(({ line }) => ({ x: line.spot.x, y: line.spot.y, ...formOf(line.form) }));
   }
 
+  has(line: Line) { return this.notes.has(line.id); }
+  /** 0 = the line keeps its own colour from afar, 1 = it takes on the painting */
+  soak(line: Line, v: number) { const n = this.notes.get(line.id); if (n) n.note.soak = v; }
+
   /** Takes over a paper that hangs on the wall. */
   adopt(line: Line, note: OwnNote) {
     const li = document.createElement('li'), button = document.createElement('button');
@@ -78,6 +84,7 @@ export class Mine {
     if (this.asleep) return;
     this.open = line.id; this.back = back;
     this.fill(head, `“${line.text}”`, '떼어 내기', () => this.remove(line));
+    const find = el(this.card, '#card-find'); find.hidden = !this.find; find.onclick = () => { this.close(); this.find!(line); };
     const { camera, approach } = this.scene, h = Math.min(camera.view.h, camera.nearHeight * 1.3);
     if (back) approach(this.panelOf(line), { x: line.spot.x, y: line.spot.y - h * 0.08 }, h, 900);
     this.scene.say(`${head}. ${line.mind}: ${line.text}`);
@@ -92,7 +99,7 @@ export class Mine {
 
   private fill(head: string, text: string, act: string, run: () => void) {
     el(this.card, '#card-head').textContent = head; el(this.card, '#card-text').textContent = text;
-    const b = el(this.card, '#card-act'); b.textContent = act; b.onclick = run; this.card.hidden = false; this.scene.app.classList.add('reading');
+    const b = el(this.card, '#card-act'); b.textContent = act; b.onclick = run; el(this.card, '#card-find').hidden = true; this.card.hidden = false; this.scene.app.classList.add('reading');
   }
 
   private remove(line: Line) {
