@@ -1,11 +1,18 @@
 // The desk: a sheet of paper on a patchwork cloth, three seals and five colours. The visitor writes
 // straight onto the paper; what lies here is what will hang on the wall.
 import { formOf, FORMS, letters, MINDS, paperOf, PAPERS, tidy, type Draft, type LineForm, type Mind, type PaperKey } from '../line';
+import { TOPICS } from '../data/scrolls';
 import type { Refusal } from '../gate';
 import { cellStyle, EMOJI, EMOJI_KIND, moveOver, SETS, tall } from '../pieces';
 import { BAND, fitText, HAND, needsSlip, PEN, planOf, rowBoxes, type FaceArt } from '../wall/face';
 import { Decorator } from './decorate';
+import { markWords } from './marks';
 import { el } from './scene';
+
+/** small pictures of the forms, made of the same papers as the real ones */
+const PICTURES: Record<string, string> = {
+  memo: '<i><i class="skin"></i></i>', postcard: '<i><i class="skin" style="--sheet:33.333% 0%"></i><i class="band"></i><i class="stamp"></i></i>', scroll: '<i></i>',
+};
 
 const HTML = `
   <div class="cloth">
@@ -20,8 +27,8 @@ const HTML = `
         ${MINDS.map((m, i) => `<button type="button" class="stone" data-mind="${m.key}" aria-pressed="false"><span class="stone-picture" style="--cell:${i}"></span><b>${m.key}</b><small>${m.hint}</small></button>`).join('')}
       </div>
       <div class="drawer" data-drawer="paper">
-        <div class="choice" role="group" aria-label="모양 고르기">
-          ${Object.entries(FORMS).map(([key, f]) => `<button type="button" data-form="${key}" aria-pressed="false" aria-label="${f.name}, ${f.letters}자까지"><i class="shape" style="--high:${f.h / f.w}"></i>${f.name} <small>${f.letters}자</small></button>`).join('')}
+        <div class="forms" role="group" aria-label="모양 고르기">
+          ${Object.entries(FORMS).map(([key, f]) => `<button type="button" class="form" data-form="${key}" aria-pressed="false" aria-label="${f.name}, ${f.letters}자까지${key === 'scroll' ? '. 앞의 글에 이어 써요' : ''}"><span class="form-picture">${PICTURES[key] ?? PICTURES.memo}</span><b>${f.name}</b><small>${f.letters}자</small></button>`).join('')}
         </div>
         <div class="pads" role="group" aria-label="종이색 고르기">
         ${PAPERS.map(p => `<button type="button" class="pad" data-paper="${p.key}" aria-pressed="false" style="--paper:${css(p.color)}"><span class="pile"><i class="skin"></i><i class="skin"></i><i class="skin"></i></span><b>${p.name}</b></button>`).join('')}
@@ -42,6 +49,10 @@ const HTML = `
         ${SETS.map(s => `<div class="set" data-of="${s.name}" hidden>${s.stickers.map(([kind, name]) => `<button type="button" data-kind="${kind}" aria-label="${name}" title="${name}"><i class="sticker" style="${cellStyle(kind)}"></i></button>`).join('')}</div>`).join('')}
         <div class="set emoji" data-of="이모지" hidden>${EMOJI.map(([sign, name]) => `<button type="button" data-kind="${EMOJI_KIND}${sign}" aria-label="${name}" title="${name}">${sign}</button>`).join('')}</div>
       </div>
+      <div class="drawer" data-drawer="scroll" role="group" aria-label="이어 쓸 두루마리 고르기">
+        <p class="topic-hint" id="topic-hint"></p>
+        <div class="topics">${TOPICS.map((t, i) => `<button type="button" class="topic" data-topic="${i}"><span class="topic-picture" style="--col:${i % 2};--row:${Math.floor(i / 2)}"></span><b>${t.name}</b><small>${t.about}</small></button>`).join('')}</div>
+      </div>
     </div>
     <div class="own-paper" id="own-paper">
       <div class="skins"><i class="skin"></i></div>
@@ -59,8 +70,8 @@ const HTML = `
 
 function css(c: number[]) { return `rgb(${c.map(v => Math.round(v * 255)).join(' ')})`; }
 
-type Tray = 'mind' | 'paper' | 'pieces';
-interface Hooks { go(): void; ask(): Refusal | undefined; close(): void; calm(): boolean; say(text: string): void }
+type Tray = 'mind' | 'paper' | 'pieces' | 'scroll';
+interface Hooks { go(): void; ask(): Refusal | undefined; close(): void; /** on to the end of one of the hanging scrolls */ scroll(topic: number): void; calm(): boolean; say(text: string): void }
 
 export class Desk {
   readonly box = document.createElement('section');
@@ -85,7 +96,10 @@ export class Desk {
     this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.onclick = () => this.pull(b.dataset.tray as Tray));
     this.box.querySelectorAll<HTMLElement>('[data-mind]').forEach(b => b.onclick = e => this.stamp(b.dataset.mind as Mind, b, e.detail === 0));
     this.box.querySelectorAll<HTMLElement>('[data-paper]').forEach(b => b.onclick = () => this.take(b.dataset.paper as PaperKey, b));
-    this.box.querySelectorAll<HTMLElement>('[data-form]').forEach(b => b.onclick = () => this.shape(b.dataset.form as LineForm));
+    this.box.querySelectorAll<HTMLElement>('[data-form]').forEach(b => b.onclick = () => {
+      if (b.dataset.form !== 'scroll') { this.shape(b.dataset.form as LineForm); return; }
+      this.pull('scroll'); el(this.box, '[data-topic]').focus({ preventScroll: true });
+    });
     this.box.querySelectorAll<HTMLElement>('[data-set]').forEach(b => b.onclick = () => this.unfold(b.dataset.set!));
     this.box.querySelectorAll<HTMLElement>('[data-act]').forEach(b => b.onclick = () => this.pieces[b.dataset.act as 'left']());
     this.box.querySelectorAll<HTMLElement>('[data-kind]').forEach(b => this.offer(b, b.dataset.kind!));
@@ -93,6 +107,7 @@ export class Desk {
     // While decorating, a touch beside a piece only lets go of it; the keyboard of a phone would be in the way.
     this.text.addEventListener('mousedown', e => { if (this.pieces.picked) { e.preventDefault(); this.pieces.pick(undefined); } });
     el(this.box, '.cloth').addEventListener('pointerdown', e => { if (!(e.target as Element).closest('button, textarea, .piece')) this.pieces.pick(undefined); });
+    this.box.querySelectorAll<HTMLElement>('[data-topic]').forEach(b => b.onclick = () => hooks.scroll(Number(b.dataset.topic)));
     this.seal.onclick = () => { this.pull('mind'); el(this.box, `[data-mind='${this.draft.mind ?? MINDS[0].key}']`).focus(); };
     el(this.box, '#desk-go').onclick = () => hooks.go();
     el(this.box, '#desk-close').onclick = () => hooks.close();
@@ -137,12 +152,7 @@ export class Desk {
 
   /** Marks what has to be mended right where it stands on the paper. */
   private mark(no?: Refusal) {
-    const all = no?.marks ?? [], text = this.text.value; let at = 0;
-    this.mending = !!all.length; this.text.setAttribute('aria-invalid', String(this.mending));
-    this.marks.replaceChildren(...all.flatMap(m => {
-      const mark = document.createElement('mark'), before = text.slice(at, m.from); mark.textContent = text.slice(m.from, at = m.to);
-      return [before, mark];
-    }), text.slice(at));
+    this.mending = !!no?.marks?.length; markWords(this.marks, this.text, no?.marks);
   }
 
   /** While something is marked every change is looked at again, so that the marks go as soon as the place is mended. */
@@ -155,7 +165,8 @@ export class Desk {
   private pull(tray: Tray) {
     if (tray !== 'pieces') this.pieces.pick(undefined);
     this.box.classList.toggle('decorating', tray === 'pieces');
-    this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.tray === tray)));
+    // the four rolls lie in the same drawer as the forms, one step further
+    this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.tray === (tray === 'scroll' ? 'paper' : tray))));
     this.box.querySelectorAll<HTMLElement>('[data-drawer]').forEach(d => d.classList.toggle('open', d.dataset.drawer === tray));
   }
 
@@ -191,6 +202,7 @@ export class Desk {
     if (this.pieces.picked && !this.box.classList.contains('decorating')) this.pull('pieces');
     const one = !!this.pieces.picked, acts = el(this.box, '#piece-acts');
     if (!one && acts.contains(document.activeElement)) el(this.box, '.set:not([hidden]) button').focus({ preventScroll: true });
+    el(this.box, '#topic-hint').textContent = this.draft.stickers.length ? '두루마리에는 글만 옮겨요. 스티커는 이 종이에 남아요.' : '앞의 글에 이어 쓸 두루마리를 골라요.';
     acts.hidden = !one; el(this.box, '#piece-hint').hidden = one;
     this.paper.classList.toggle('stuck', !!this.draft.stickers.length); this.paper.classList.toggle('slipped', needsSlip(this.draft, this.art.pictures));
   }
@@ -281,7 +293,7 @@ export class Desk {
     set('--seal-x', `${seal.x * 100}%`); set('--seal-y', `${seal.y / tall(form) * 100}%`); set('--seal-size', `${seal.size * 100}%`); set('--seal-turn', `${seal.turn}rad`);
     this.box.querySelectorAll<HTMLElement>('[data-form]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.form === form)));
     this.stuck();
-    this.paper.classList.toggle('dark', p.dark); this.paper.style.setProperty('--pen', p.dark ? PEN.light : PEN.dark); set('--paper-now', css(p.color));
+    this.paper.classList.toggle('dark', p.dark); this.paper.style.setProperty('--pen', p.dark ? PEN.light : PEN.dark); this.box.style.setProperty('--paper-now', css(p.color));
     if (withPaper) el(this.paper, '.skins .skin:last-child').style.setProperty('--paper', css(p.color));
     this.box.querySelectorAll<HTMLElement>('[data-mind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mind === mind)));
     this.box.querySelectorAll<HTMLElement>('[data-paper]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.paper === paper)));

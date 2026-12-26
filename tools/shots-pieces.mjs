@@ -6,7 +6,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const errors = [];
 const MEMO = '등본 한 장이면 다 되는 새해가 오면 좋겠어요';
 const CARD = '이사하고 주소를 열두 군데나 바꿨어요. 번호표를 뽑고 기다리는 동안 떡국이 다 불었답니다. 새해에는 이사 신고 한 번으로 주소가 모두 바뀌면 좋겠어요. 창구 너머 분들도 새해 복 많이 받으세요! 😊';
-await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true]].map(async ([name, width, height, deviceScaleFactor, hasTouch]) => {
+await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true], ['small', 360, 640, 2, true]].map(async ([name, width, height, deviceScaleFactor, hasTouch]) => {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, hasTouch, isMobile: hasTouch });
   page.on('console', m => ['error', 'warning'].includes(m.type()) && errors.push(`${name}: ${m.text()}`));
   page.on('pageerror', e => errors.push(`${name}: ${e}`));
@@ -26,7 +26,7 @@ await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true]].ma
   const paper = async (x, y) => { const b = await page.locator('#own-paper').boundingBox(); return { x: b.x + b.width * x, y: b.y + b.height * y }; };
   await page.goto(url); await page.locator('#app[data-panels=ready]').waitFor();
   await shot('1-wall', 400);
-  await tap('한 줄 남기기'); await tap(/^제안/); await page.waitForTimeout(1200);
+  await tap('한 줄 남기기'); await shot('1b-mood-drawer', 600); await tap(/^제안/); await page.waitForTimeout(1200);
   await page.getByRole('textbox').fill(MEMO); await page.locator('#desk-go').focus();
   await tap('꾸미기'); await shot('2-memo-drawer', 400);
   await tap('복주머니', true); await shot('3-memo-one', 400);
@@ -34,7 +34,8 @@ await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true]].ma
   let up = await pull(await middle(page.locator('.piece').last()), await paper(0.5, 0.5)); await shot('5-memo-moving', 150); await up(); await shot('6-memo-over-words', 400);
   up = await pull(await middle(page.locator('.knob')), await paper(1.0, 0.72)); await shot('7-memo-turning', 150); await up();
   await tap('떼기', true);
-  await tap('종이', false).catch(() => {}); await page.locator('[data-tray=paper]').click(); await shot('8-paper-drawer', 400);
+  await page.locator('[data-tray=paper]').click(); await shot('8-paper-drawer', 400);
+  await page.locator('[data-form=scroll]').click(); await shot('8b-roll-drawer', 400); await page.locator('[data-tray=paper]').click();
   await page.locator('[data-form=postcard]').click(); await page.locator('[data-paper=white]').click(); await page.getByRole('textbox').fill(CARD.slice(0, 118)); await page.locator('#desk-go').focus(); await shot('9-postcard-written', 700);
   await tap('꾸미기'); await tap('기분', true); await tap('부글부글 주전자', true); await tap('새해', true);
   up = await pull(await middle(page.locator('[data-kind=tteokguk]')), await paper(0.62, 0.8)); await up(); await shot('10-postcard-decorated', 500);

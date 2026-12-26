@@ -94,7 +94,12 @@ void main() {
   float soak = 4. * (1. - smoothstep(.22, .72, uFar));
   vec2 at = (vWorld + shift) / uPanel, step_ = fwidth(vWorld) / uPanel;
   vec3 paint = picture(uPainting, uCrop, at, step_, soak);
-  if (uAlive > 0.) paint = mix(paint, picture(uMotion, uMotionCrop, at, step_, soak), uAlive);
+  if (uAlive > 0.) {
+    // The video is coarser than the painting. Only where it shows something else, compared at its own sharpness, it is used.
+    float coarse = log2(float(textureSize(uPainting, 0).x) * uCrop.z / (float(textureSize(uMotion, 0).x) * uMotionCrop.z));
+    vec3 now = picture(uMotion, uMotionCrop, at, step_, soak), gap = abs(now - picture(uPainting, uCrop, at, step_, max(soak, coarse)));
+    paint = mix(paint, now, uAlive * smoothstep(.04, .10, max(gap.r, max(gap.g, gap.b))));
+  }
   float tone = (fract(vForm.w * 29.3) - .5) * .085;          // papers stay a little different from each other
   vec3 far = (paint + tone) * mix(1., grain, .8);
   float k = smoothstep(.14, .84, uFar) * .93 * uSoak;
