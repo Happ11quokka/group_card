@@ -18,17 +18,17 @@ test('without a single line the six pictures are whole, made of blank paper', as
   await open(page); await expect(page.locator('#status')).toHaveText('여섯 그림이 모두 보여요. 하나를 고르면 가까이 볼 수 있어요.'); await expect(page.getByText('두루마리')).toHaveCount(0);
   const shot = await settledShot(page);
   for (const [i, title] of TITLES.entries()) {
-    const b = (await button(page, `${title} 그림 가까이 보기`).boundingBox())!, cut = 0.04, inner = { x: b.x + b.width * cut, y: b.y + b.height * cut, width: b.width * (1 - 2 * cut), height: b.height * (1 - 2 * cut) };
+    const b = (await button(page, `${title} 그림으로 가기`).boundingBox())!, cut = 0.04, inner = { x: b.x + b.width * cut, y: b.y + b.height * cut, width: b.width * (1 - 2 * cut), height: b.height * (1 - 2 * cut) };
     const want = shrink(await painting(page, 720, 1280, KEYS[i]), { x: 720 * cut, y: 1280 * cut, width: 720 * (1 - 2 * cut), height: 1280 * (1 - 2 * cut) }, 18, 32);
     expect(similarity(shrink(shot, inner, 18, 32), want), title).toBeGreaterThan(0.9);
   }
-  await button(page, '까치와 호랑이 그림 가까이 보기').press('Enter'); await button(page, '가까이 보기').click(); await expect(page.getByText('아직 빈 한지예요. 첫 한 줄을 써 주세요')).toBeInViewport({ ratio: 1 }); await expect(notes(page)).toHaveCount(0);
+  await button(page, '까치와 호랑이 그림으로 가기').press('Enter'); await button(page, '가까이 보기').click(); await expect(page.getByText('아직 빈 한지예요. 첫 한 줄을 써 주세요')).toBeInViewport({ ratio: 1 }); await expect(notes(page)).toHaveCount(0);
   await link(page, /^한 줄 쓰기$/).click(); await expect(page).toHaveURL('/write/');
 });
 
 test('when the server does not answer the pictures are there all the same, and the lines can be asked for again', async ({ page }) => {
   let away = true; await page.route('**/api/**', r => away ? r.abort() : r.continue()); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/wall/');
-  await expect(page.getByRole('alert')).toContainText('서버와 연결하지 못했어요'); await expect(button(page, /그림 가까이 보기$/)).toHaveCount(6); await expect(link(page, /^한 줄 쓰기$/)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('alert')).toContainText('서버와 연결하지 못했어요'); await expect(button(page, /그림으로 가기$/)).toHaveCount(6); await expect(link(page, /^한 줄 쓰기$/)).toBeInViewport({ ratio: 1 });
   away = false; await button(page, '다시 불러오기').click(); await ready(page); await expect(page.getByRole('alert')).toBeHidden(); await expect(page.getByText('모두의 한 줄이 이 종이를 채워요')).toBeVisible();
 });
 
@@ -38,7 +38,7 @@ test('a full wall: every sheet that is given out holds 40 letters that can be re
   const lines = SLOTS.map((_, slot) => ({ id: `line${String(slot).padStart(8, '0')}`, text: slot % 2 ? long : words, paper: 'yellow', form: 'memo', stickers: [], metoo: 0, at: slot, screen: 1, slot }));
   await page.route('**/api/state', r => r.fulfill({ json: { open: true, until: 9e15, lines: lines.length, screens: 1, perScreen: lines.length } })); await page.route('**/api/screens/1', r => r.fulfill({ json: { screen: 1, lines } }));
   const said: string[] = []; page.on('console', m => said.push(m.text())); expect([...long].length).toBe(40);
-  await open(page); await button(page, '새해 해돋이 그림 가까이 보기').press('Enter'); let sum = 0;
+  await open(page); await button(page, '새해 해돋이 그림으로 가기').press('Enter'); let sum = 0;
   for (const [i, title] of TITLES.entries()) {
     if (i) await button(page, /^다음 그림,/).click(); await expect(page.getByRole('list', { name: new RegExp(`^${title} 그림에 붙은 한 줄 \\d`) })).toHaveCount(1); const here = SLOTS.filter(s => s[0] === i).length; await expect(notes(page)).toHaveCount(here); sum += here;
     // 100 px for a unit of the wall
@@ -95,7 +95,7 @@ test.describe('with lines', () => {
     test.skip(isMobile, 'no keyboard to walk with'); for (let i = 0; i < 14; i++) await shown(request, `${i + 1}번째 사람이 쓴 한 줄`, i ? {} : { mind: '제안' });
     await open(page); await page.keyboard.press('Tab'); await expect(link(page, '글을 건너뛰고 한 줄 쓰기로 가기')).toBeFocused(); await expect(link(page, '글을 건너뛰고 한 줄 쓰기로 가기')).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Enter'); await expect(link(page, /^한 줄 쓰기$/)).toBeFocused();
-    await button(page, `${TITLES[SLOTS[0][0]]} 그림 가까이 보기`).press('Enter'); const first = notes(page).filter({ hasText: /^1번째 사람/ }); await expect(first).toHaveCount(1); await page.keyboard.press('Tab'); expect(await notes(page).count()).toBeGreaterThan(1);
+    await button(page, `${TITLES[SLOTS[0][0]]} 그림으로 가기`).press('Enter'); const first = notes(page).filter({ hasText: /^1번째 사람/ }); await expect(first).toHaveCount(1); await page.keyboard.press('Tab'); expect(await notes(page).count()).toBeGreaterThan(1);
     await expect(notes(page).getByRole('button').and(page.locator(':focus'))).toHaveCount(1); await first.getByRole('button').press('Enter'); await expect(dialog(page)).toHaveAccessibleDescription('제안: 1번째 사람이 쓴 한 줄'); await expect(dialog(page)).toHaveAccessibleName('벽에 붙은 한 줄');
     await page.keyboard.press('Escape'); await expect(first.getByRole('button')).toBeFocused();
   });
@@ -124,9 +124,9 @@ test.describe('with lines', () => {
     const state = async () => (await request.get('/api/state')).json(); expect(await state()).toMatchObject({ lines: 1, screens: 2, perScreen: SLOTS.length });
     const next = await shown(request, '두 번째 병풍의 첫 글'); expect(next).toMatchObject({ screen: 2, slot: 0 });
     await open(page); await expect(page.getByText('2번째 병풍')).toBeInViewport({ ratio: 1 }); await expect(page.getByText('모두의 한 줄 1개가 붙어 있어요')).toBeVisible(); await expect(link(page, '다음 병풍')).toHaveCount(0);
-    await button(page, `${TITLES[SLOTS[0][0]]} 그림 가까이 보기`).press('Enter'); await expect(notes(page)).toHaveText(['두 번째 병풍의 첫 글']);
+    await button(page, `${TITLES[SLOTS[0][0]]} 그림으로 가기`).press('Enter'); await expect(notes(page)).toHaveText(['두 번째 병풍의 첫 글']);
     await link(page, '지난 병풍').click(); await expect(page).toHaveURL('/wall/?screen=1'); await ready(page); await expect(page.getByText('1번째 병풍')).toBeVisible();
-    await button(page, `${TITLES[SLOTS[0][0]]} 그림 가까이 보기`).press('Enter'); await expect(notes(page)).toHaveText(['첫 번째 병풍의 첫 글']); await expect(link(page, '다음 병풍')).toBeVisible();
+    await button(page, `${TITLES[SLOTS[0][0]]} 그림으로 가기`).press('Enter'); await expect(notes(page)).toHaveText(['첫 번째 병풍의 첫 글']); await expect(link(page, '다음 병풍')).toBeVisible();
     await page.goto(`/wall/#${next.id}`); await ready(page); await expect(page.getByText('2번째 병풍')).toBeVisible(); await expect(flag(page)).toBeInViewport({ ratio: 1 });          // an address without a number finds its screen
     // a place on the first one is given back: the next line takes it, and the second one stays
     await decide(request, first.id, 'hidden'); expect((await state()).screens).toBe(2); expect(await write(request, '빈자리로')).toMatchObject({ screen: 1, slot: 0 });

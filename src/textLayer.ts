@@ -43,7 +43,7 @@ export class TextLayer {
     parts.box.style.width = `${PANEL.w * PX}px`; parts.box.style.height = `${PANEL.h * PX}px`;
     this.buttons = infos.map((p, i) => {
       const b = document.createElement('button'), name = document.createElement('span');
-      b.type = 'button'; b.onclick = () => enter(i); b.setAttribute('aria-label', `${p.title} 그림 가까이 보기`); b.setAttribute('aria-description', p.alt);
+      b.type = 'button'; b.onclick = () => enter(i); b.setAttribute('aria-label', `${p.title} 그림으로 가기`); b.setAttribute('aria-description', p.alt);
       name.textContent = p.title; b.append(name); return b;
     });
     parts.panels.replaceChildren(...this.buttons);

@@ -62,7 +62,7 @@ test('touching a topic lights its papers on all panels, and everything comes bac
   await press(page, isMobile, middle(await example(page, ANSWER))); await tag.click();
   await expect(page.locator('#status')).toContainText('여섯 그림이 모두 보여요', { timeout: 8000 }); const far = await rest(page);
   for (const name of ['새해 해돋이', '까치와 호랑이', '붉은 양', '복주머니', '방패연', '매화와 달항아리']) {
-    const b = (await button(page, `${name} 그림 가까이 보기`).boundingBox())!, cells = shrink(far, b, 40, 70).rgb; let lit = 0, dark = 0;
+    const b = (await button(page, `${name} 그림으로 가기`).boundingBox())!, cells = shrink(far, b, 40, 70).rgb; let lit = 0, dark = 0;
     for (let i = 0; i < 2800; i++) { const v = cells[i * 3]; if (v > 0.75 && cells[i * 3 + 1] > 0.5) lit++; if (v < 0.42) dark++; }
     expect(lit, name).toBeGreaterThan(4); expect(dark, name).toBeGreaterThan(1300);
   }

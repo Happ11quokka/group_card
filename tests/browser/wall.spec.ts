@@ -146,7 +146,7 @@ const PANELS = [
   { key: 'kite', title: '방패연', alt: /방패연/ }, { key: 'maehwa', title: '매화와 달항아리', alt: /달항아리.*매화/ },
 ];
 const ready = (page: Page) => page.locator('#app[data-panels=ready]').waitFor();
-const panelButton = (page: Page, title: string) => page.getByRole('button', { name: `${title} 그림 가까이 보기` });
+const panelButton = (page: Page, title: string) => page.getByRole('button', { name: `${title} 그림으로 가기` });
 const onePanel = (page: Page, title: string) => expect(status(page)).toHaveText(`${title} 그림이 다 보여요.`);
 const wholeScreen = (page: Page) => expect(status(page)).toHaveText(/^여섯 그림이 모두 보여요/);
 
