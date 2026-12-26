@@ -8,11 +8,11 @@ import { admin } from './admin';
 import type { Config } from './config';
 import type { Counts } from './counts';
 import type { Db } from './db';
-import { HEADERS } from './headers';
+import { headers } from './headers';
 import { isId, isNumber, jsonOf, keys, newLine, reasonOf, search } from './incoming';
 import { Nowhere, openLines, PER_SCREEN } from './lines';
 import { pages } from './pages';
-import { mayMetoo, mayReport, mayWrite } from './permit';
+import { mayMetoo, mayReport, mayTry, mayWrite } from './permit';
 import { refuse } from './refuse';
 import { openWriting } from './writing';
 
@@ -65,12 +65,13 @@ export function api({ db, config, counts }: Parts) {
     // sent again because the answer got lost: it is there already, whatever has changed since
     const taken = await lines.taken(line.key); if (taken) return c.json(taken);
     const may = await mayWrite(c, line, device, { config, counts, writing }); if ('error' in may) return refuse(c, may);
-    let fresh = false;
+    const tried = mayTry(c, device, { config, counts }); if ('error' in tried) { may.undo(); return refuse(c, tried); }
+    let fresh = false, refused = true;
     try {
       const wrong = wrongWith(line.text, line.form); if (wrong) return refuse(c, { error: 'text', message: wrong.message, marks: wrong.marks });
       if (await lines.repeats(line, device)) return refuse(c, { error: 'too-many', message: '이미 붙인 글과 똑같아요. 다른 이야기를 적어 주세요.' });
-      const added = await lines.add(line, device); fresh = added.fresh; return c.json(added.line, fresh ? 201 : 200);
-    } finally { if (!fresh) may.undo(); }
+      refused = false; const added = await lines.add(line, device); fresh = added.fresh; return c.json(added.line, fresh ? 201 : 200);
+    } finally { if (!fresh) may.undo(); if (!refused) tried.undo(); }
   });
 
   app.on(['PUT', 'DELETE'], '/lines/:id/metoo', async c => {
@@ -107,7 +108,7 @@ export function api({ db, config, counts }: Parts) {
 /** `folder`: what `vite build` made */
 export function server(parts: Parts, folder: string) {
   const app = new Hono();
-  app.use(async (c, next) => { await next(); for (const [name, value] of Object.entries(HEADERS)) c.header(name, value); });
+  app.use(async (c, next) => { await next(); for (const [name, value] of Object.entries(headers(c.req.path, parts.config.searchable))) c.header(name, value); });
   app.route('/', api(parts)).route('/', pages(folder));
   return app;
 }

@@ -34,6 +34,19 @@ describe('contact data', () => {
     「ㅇ1ㅇ-1234-5678」
     「010ㅡ1234ㅡ5678」
     「010♡1234♡5678」
+    「010一1234一5678」
+    「공일공一일이삼사一오육칠팔」
+    「〇一〇一二三四五六七八」
+    「零一零 一二三四 五六七八」
+    「〇一〇-一二三四-五六七八」
+    「空壹空 一二三四 五六七八」
+    「٠١٠-١٢٣٤-٥٦٧٨」
+    「۰۱۰۱۲۳۴۵۶۷۸」
+    「०१०-१२३४-५६७८」
+    「๐๑๐ ๑๒๓๔ ๕๖๗๘」
+    「𝟎𝟏𝟎-𝟏𝟐𝟑𝟒-𝟓𝟔𝟕𝟖」
+    「о1о-1234-5678」
+    「ο1ο-1234-5678」
     「010ㅋ1234ㅋ5678」
     「010-1234-5678」 2시 이후
     2월 7일 「010-1234-5678」
@@ -57,6 +70,8 @@ describe('contact data', () => {
     「구공공일공일 일이삼사오육칠」
     「900101다시1234567」
     「010101-3234567」
+    「٩٠٠١٠١-١٢٣٤٥٦٧」
+    「九〇〇一〇一-一二三四五六七」
     「900101-1******」
     「19900101-1234567」
     주민번호 「900101」`);
@@ -70,6 +85,8 @@ describe('contact data', () => {
     「abc 골뱅이 네이버 닷컴」
     「abc(at)gmail(dot)com」
     「abc@네이버」
+    「abс@nаver.cоm」
+    「αbc@ναver.com」
     「홍길동@naver.com」`);
   it('sees through characters that cannot be seen', () => {
     expect(found('0\u200b1\u200b0-1234\u2060-5678')[0]).toMatch(/^phone/); expect(found('씨\u200b발')).toEqual(['abuse:씨\u200b발']);
@@ -146,7 +163,11 @@ describe('ordinary complaints', () => {
     이사 일정이 두 번 바뀌어 이 일 저 일
     @3번 글에 이어서
     메일 주소에 @ 넣으래요
-    골뱅이무침 골목`);
+    골뱅이무침 골목
+    一 층 민원실, 二 층 여권 창구
+    ㄱ一ㄴ 사이
+    空 상자 三 개
+    2027年 1月 一日`);
   passes(`
     등본 다시 발급해 주세요
     다시발급
@@ -206,5 +227,9 @@ describe('what the visitor is told', () => {
   it('puts equal reasons together', () => expect(advise('시발 시발', inspect('시발 시발'))).toBe('‘시발’, ‘시발’ 부분이 욕으로 읽힐 수 있어요. 다른 말로 바꿔 주세요.'));
   it('is quick, whatever is typed', () => {
     const t = performance.now(); for (const s of ['ㅅ.', '시ㅣ', '0 ', 'a.', '가나']) inspect(s.repeat(120)); expect(performance.now() - t).toBeLessThan(1500);
+  });
+  it('is just as quick with a paper full of words that have to be looked up', () => {
+    const words = ['바이브레이터', '다시발급이용시불편글씨파일바랄지꺼져뒤져닥쳐새끼세끼개같', '매국노달창가카박정희반인반신길라임간철수', '\ufdfa']; words.forEach(w => inspect(w));
+    const t = performance.now(); for (const w of words) inspect(w.repeat(120).slice(0, 120)); expect(performance.now() - t).toBeLessThan(200);          // it was more than a second
   });
 });

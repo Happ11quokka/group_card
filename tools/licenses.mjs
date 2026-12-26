@@ -29,7 +29,7 @@ const rows = ALL.map(([use, name, pack, licence, home, own]) => {
 writeFileSync('public/licenses.html', `<!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>라이선스 | 한 줄로 그리는 새해</title><link rel="icon" type="image/png" href="/icon.png">
 <style>
 body { margin: 0 auto; max-width: 760px; padding: 28px 20px 60px; background: #f6efe0; color: #2a2428; font: 16px/1.6 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; word-break: keep-all; overflow-wrap: anywhere; }

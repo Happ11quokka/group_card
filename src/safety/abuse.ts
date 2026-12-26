@@ -44,27 +44,37 @@ const ORDINARY = new RegExp(`^(?:${[
   '달창|가카|박정희|반인반신|데미갓|문빠|길라임|간철수|훠훠훠',
 ].join('|')})$`);
 
+/**
+ * korcen takes about 30 µs for an answer, and a line of 120 letters has thousands of pieces. So nothing is asked twice while one text is
+ * read, pieces longer than its longest word are left out, and after a few hits there is enough to mend.
+ */
+const LONGEST = 10, ENOUGH = 5;
+type Ask = (piece: string) => boolean;
+const remembering = (): Ask => { const known = new Map<string, boolean>(); return piece => { let says = known.get(piece); if (says === undefined) known.set(piece, says = check(piece)); return says; }; };
+
 /** Shortest piece of a word that korcen objects to. */
-function smallest(word: string): Span | undefined {
-  if (!word || !check(word)) return undefined;
-  for (let n = 1; n <= word.length; n++) for (let i = 0; i + n <= word.length; i++) if (check(word.slice(i, i + n))) return { from: i, to: i + n };
+function smallest(word: string, bad: Ask): Span | undefined {
+  if (!word || !bad(word)) return undefined;
+  for (let n = 1; n <= Math.min(LONGEST, word.length); n++) for (let i = 0; i + n <= word.length; i++) if (bad(word.slice(i, i + n))) return { from: i, to: i + n };
   return undefined;
 }
 
 /** True if the hit is only there because korcen leaves out words it knows as harmless and so pushes two halves together: 개(발로)시키. */
-const pushed = (hit: string) => hit.length > 3 && [...hit].some((_, i) => i > 0 && [...hit].some((_, k) => k > i && check(hit.slice(0, i) + hit.slice(k))));
+const pushed = (hit: string, bad: Ask) => hit.length > 3 && [...hit].some((_, i) => i > 0 && [...hit].some((_, k) => k > i && bad(hit.slice(0, i) + hit.slice(k))));
 
-function listed(word: string, at: number): Span[] {
-  const s = smallest(word); if (!s) return [];
+function listed(word: string, at: number, bad: Ask, found: Span[]) {
+  const s = found.length < ENOUGH ? smallest(word, bad) : undefined; if (!s) return;
   const hit = word.slice(s.from, s.to), rest = word.slice(s.to);
   // 개 only begins a swear word at the beginning of a word (not 무지개 …), and 년 may be the beginning of 년도
-  const harmless = ORDINARY.test(hit) || hit[0] === '개' && s.from > 0 || hit.endsWith('년') && /^[도간대월]/.test(rest) || pushed(hit);
-  return [...listed(word.slice(0, s.from), at), ...(harmless ? [] : [{ from: at + s.from, to: at + s.to }]), ...listed(rest, at + s.to)];
+  const harmless = ORDINARY.test(hit) || hit[0] === '개' && s.from > 0 || hit.endsWith('년') && /^[도간대월]/.test(rest) || pushed(hit, bad);
+  listed(word.slice(0, s.from), at, bad, found); if (!harmless) found.push({ from: at + s.from, to: at + s.to }); listed(rest, at + s.to, bad, found);
 }
 
 export function abuses(f: Folded): Span[] {
-  const read = (g: Folded) => [...WORDS.flatMap(w => Array.from(g.text.matchAll(w), m => ({ from: m.index, to: m.index + m[0].length }))), ...Array.from(g.text.matchAll(/[가-힣]{2,}/g), m => listed(m[0], m.index)).flat()]
-    .map(s => ({ from: g.from[s.from], to: g.to[s.to - 1] }));
+  const bad = remembering(), read = (g: Folded) => {
+    const rare: Span[] = []; for (const m of g.text.matchAll(/[가-힣]{2,}/g)) listed(m[0], m.index, bad, rare);
+    return [...WORDS.flatMap(w => Array.from(g.text.matchAll(w), m => ({ from: m.index, to: m.index + m[0].length }))), ...rare].map(s => ({ from: g.from[s.from], to: g.to[s.to - 1] }));
+  };
   const joined = join(f);
   return joined.text === f.text ? read(f) : [...read(f), ...read(joined)];
 }

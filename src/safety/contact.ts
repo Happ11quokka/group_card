@@ -6,7 +6,7 @@ import type { Folded } from './fold';
 export interface Span { from: number; to: number }
 
 const WORDS: Record<string, string> = { 공: '0', 영: '0', 빵: '0', 일: '1', 이: '2', 삼: '3', 사: '4', 오: '5', 육: '6', 륙: '6', 칠: '7', 팔: '8', 구: '9',
-  '〇': '0', 二: '2', 三: '3', 四: '4', 五: '5', 六: '6', 七: '7', 八: '8', 九: '9' };
+  '〇': '0', 零: '0', 空: '0', 一: '1', 壹: '1', 二: '2', 三: '3', 四: '4', 五: '5', 六: '6', 七: '7', 八: '8', 九: '9' };
 const ALIKE: Record<string, string> = { o: '0', 'ㅇ': '0', '○': '0', '◯': '0', '⭕': '0', l: '1', i: '1', '|': '1' };
 
 /** A digit and how it was written. `glued`: nothing stands between it and the digit before. */
@@ -15,13 +15,15 @@ interface Digit { value: string; at: number; real: boolean; alike: boolean; glue
 /** Times, dates and amounts of money are not parts of a longer number. */
 const APART = /(?<![\d:])(?:[01]?\d|2[0-4]):[0-5]\d(?![\d:])|(?<!\d)(?:19|20)\d\d ?[.\-/] ?(?:0?[1-9]|1[0-2]) ?[.\-/] ?(?:0?[1-9]|[12]\d|3[01])(?!\d)|(?<!\d)(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)|(?<![\d,])[1-9]\d{0,2}(?:,\d{3})+(?![\d,])/g;
 /** What may stand between two digits of one number: a few symbols or blanks, or the words people read a dash as. */
-const BETWEEN = /^(?:[^\p{L}\p{N}\0]{1,6}|[^\p{L}\p{N}\0]{0,2}(?:에|의|다시|대시|하이픈|국에?|ㅡ+|ー+|一+)[^\p{L}\p{N}\0]{0,2})$/u;
+const BETWEEN = /^(?:[^\p{L}\p{N}\0]{1,6}|[^\p{L}\p{N}\0]{0,2}(?:에|의|다시|대시|하이픈|국에?|ㅡ+|ー+)[^\p{L}\p{N}\0]{0,2})$/u;
+/** 一 is a one, and also a dash to some: between two groups of other digits, 010一1234. */
+const DASH = /(?<=[\d공영빵일이삼사오육륙칠팔구] ?[\d공영빵일이삼사오육륙칠팔구] ?)一+(?= ?[\d공영빵일이삼사오육륙칠팔구] ?[\d공영빵일이삼사오육륙칠팔구])/g;
 /** Behind this the digits were an amount, a room, or the beginning of a longer number. */
 const UNIT = /^(?:원|명|건|개|년|월|호|쪽|점|분|초|동|층|장|권|회|kg|%|-\d)|^ (?:원|명|건|호)(?![가-힣])/;
 
 /** Rows of digits that may belong to one number. */
 function rows(text: string): Digit[][] {
-  const masked = text.replace(APART, m => '\0'.repeat(m.length)), all: Digit[][] = []; let row: Digit[] = [];
+  const masked = text.replace(APART, m => '\0'.repeat(m.length)).replace(DASH, m => '-'.repeat(m.length)), all: Digit[][] = []; let row: Digit[] = [];
   for (let i = 0; i < masked.length; i++) {
     const c = masked[i], real = c >= '0' && c <= '9', value = real ? c : WORDS[c] ?? ALIKE[c]; if (value === undefined) continue;
     const last = row.at(-1), between = last ? masked.slice(last.at + 1, i) : '';
@@ -75,7 +77,7 @@ function find(f: Folded, shape: Shape, least: number): Span[] {
   for (const row of rows(f.text)) for (let a = 0; a < row.length; a++) {
     const first = row[a], before = row[a - 1];
     // not from the middle of a number; behind a syllable that only looks like a digit (…는 이공일공) a zero may begin one
-    if (first.glued && first.real === before.real && (first.real || !/[공영빵]/.test(f.text[first.at]))) continue;
+    if (first.glued && first.real === before.real && (first.real || !/[공영빵〇零空]/.test(f.text[first.at]))) continue;
     // 23.02.10 or 115-1588: the end of something else
     if (/\d[./-]$/.test(f.text.slice(0, first.at)) && !/^010/.test(f.text.slice(first.at))) continue;
     if (first.alike && /[a-z가-힣]/.test(f.text[first.at - 1] ?? ' ')) continue;

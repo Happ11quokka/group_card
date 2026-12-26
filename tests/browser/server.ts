@@ -10,7 +10,7 @@ import pg from 'pg';
 export const ADMIN_PASSWORD = 'only for the tests';
 /** Settings as in docs/phase2.md. An empty one counts as not there, so that nothing set on this machine reaches a test. */
 export type Settings = Record<string, string>;
-export const TRYING: Settings = { NODE_ENV: 'test', HOST: '127.0.0.1', DATABASE_URL: '', DATABASE_FOLDER: '', SECRET: '', ADMIN_PASSWORD, OPEN_FROM: '', OPEN_UNTIL: '2999-01-01T00:00:00+09:00', CONTACT: 'maker@example.org', STORED_IN: '시험용 컴퓨터', ADDRESS_HEADER: 'X-Real-IP', RAILWAY_PROJECT_ID: '' };
+export const TRYING: Settings = { NODE_ENV: 'test', HOST: '127.0.0.1', DATABASE_URL: '', DATABASE_FOLDER: '', SECRET: '', ADMIN_PASSWORD, OPEN_FROM: '', OPEN_UNTIL: '2999-01-01T00:00:00+09:00', CONTACT: 'maker@example.org', STORED_IN: '시험용 컴퓨터', ADDRESS_HEADER: 'X-Real-IP', RAILWAY_PROJECT_ID: '', SEARCHABLE: '', DATABASE_PATIENCE: '' };
 
 /** Runs until it listens, or until it has ended by itself. */
 export function run(settings: Settings) {
@@ -24,6 +24,8 @@ const end = (child: ChildProcess) => new Promise<void>(done => { if (child.exitC
 
 export interface Server {
   url: string;
+  /** the address of its database, only on a real Postgres */
+  database?: string;
   /** Stops it and starts it again at the same address with the same database, like a new deployment; with other settings if some are given. */
   restart(settings?: Settings): Promise<void>;
   /** All rows of all tables as JSON, to see what is really kept. The server is stopped meanwhile. */
@@ -53,7 +55,7 @@ export async function ownServer(settings: Settings, use: (server: Server) => Pro
   };
   try {
     const port = String(await start('0'));
-    await use({ url: `http://127.0.0.1:${port}`, async restart(more = {}) { await end(child!); now = { ...now, ...more }; await start(port); },
+    await use({ url: `http://127.0.0.1:${port}`, database: data.settings.DATABASE_URL, async restart(more = {}) { await end(child!); now = { ...now, ...more }; await start(port); },
       async everything() { await end(child!); try { return await data.read(); } finally { await start(port); } } });
   } finally { if (child) await end(child); await data.remove(); }
 }

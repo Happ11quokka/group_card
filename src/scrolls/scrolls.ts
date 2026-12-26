@@ -11,7 +11,7 @@ import { ONLY_NOW } from '../compose/mine';
 import { markWords } from '../compose/marks';
 import { refuse, type Refusal } from '../gate';
 import { lineFrom } from '../finish';
-import { capped, formOf, letters, MINDS, newDraft, tidy, type Draft, type Line, type Mind } from '../line';
+import { capped, formOf, lengthOf, MINDS, newDraft, tidy, type Draft, type Line, type Mind } from '../line';
 import { scrollPlace } from '../screen';
 import type { DraftStore, LineStore } from '../store';
 import { KNOWN } from '../data/samples';
@@ -247,7 +247,7 @@ export class Scrolls {
   private fit(j: Jokja) {
     const text = j.end.querySelector('textarea'), count = j.end.querySelector('.j-count'); if (!text || !count) return;
     text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`;
-    const left = formOf('scroll').letters - letters(tidy(text.value)).length;
+    const left = formOf('scroll').letters - lengthOf(tidy(text.value));
     count.textContent = left < 0 ? `${-left}자 넘었어요` : `${left}자 남았어요`; count.classList.toggle('over', left < 0);
     if (left === 10 || left === 0 || left === -1) this.around.say(count.textContent);
     this.measure();

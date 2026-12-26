@@ -1,6 +1,6 @@
 // The desk: a sheet of paper on a patchwork cloth, three seals and five colours. The visitor writes
 // straight onto the paper; what lies here is what will hang on the wall.
-import { capped, formOf, FORMS, letters, MINDS, paperOf, PAPERS, tidy, type Draft, type LineForm, type Mind, type PaperKey } from '../line';
+import { capped, formOf, FORMS, lengthOf, MINDS, paperOf, PAPERS, tidy, type Draft, type LineForm, type Mind, type PaperKey } from '../line';
 import { TOPICS } from '../data/scrolls';
 import type { Refusal } from '../gate';
 import type { Photos } from '../photo/photos';
@@ -395,7 +395,7 @@ export class Desk {
       s.fontSize = `${t.size * px}px`; s.lineHeight = `${t.line * px}px`; s.paddingTop = `${(t.top - area.y) * px}px`;
     }
     this.paper.classList.toggle('small', px < 245); this.paper.classList.toggle('tiny', px * planOf(this.draft.form).seal.size < 34); this.text.scrollTop = 0; this.pieces.show(); this.tieFront();
-    const left = formOf(this.draft.form).letters - letters(tidy(this.text.value)).length;
+    const left = formOf(this.draft.form).letters - lengthOf(tidy(this.text.value));
     this.count.textContent = left < 0 ? `${-left}자 넘었어요` : `${left}자 남았어요`;
     this.count.classList.toggle('over', left < 0);
     if (left === 10 || left === 0 || left === -1) this.hooks.say(this.count.textContent);

@@ -10,6 +10,16 @@ describe('what the words of a line have to be like', () => {
   it('says what is too much, and where', () => {
     const text = `${'가'.repeat(40)}나다`; expect(wrongWith(text, 'memo')).toEqual({ as: 'long', message: '2자만 줄여 주세요. 40자까지 적을 수 있어요.', marks: [{ from: 40, to: 42 }] });
   });
+  it('refuses what is too long at once, without searching it', () => {
+    expect(wrongWith('바이브레이터'.repeat(39), 'memo')).toMatchObject({ as: 'long', marks: [{ from: 40, to: 234 }] }); expect(wrongWith(`${'가'.repeat(40)} 010-1234-5678`, 'memo')?.as).toBe('long');
+    const t = performance.now(); for (let i = 0; i < 50; i++) wrongWith('바이브레이터'.repeat(39) + '\u200b', 'postcard'); expect(performance.now() - t).toBeLessThan(500);
+  });
+  it('does not take thousands of characters for one letter', () => {
+    const jamo = '\u1100'.repeat(2600), family = Array(900).fill('😀').join('\u200d');
+    for (const text of [jamo, family]) for (const form of ['memo', 'postcard'] as const) expect(wrongWith(text, form)?.as, form).toBe('long'); expect(wrongWith(jamo, 'memo')!.marks[0]).toEqual({ from: 0, to: 2600 });
+    // the longest ones there really are stay one letter each
+    for (const one of ['👩🏽‍❤️‍💋‍👩🏻', '🏴󠁧󠁢󠁥󠁮󠁧󠁿', '👨‍👩‍👧‍👦', '한'.normalize('NFD'), 'ᄒᆞᆫ']) expect(left(one.repeat(40), 'memo'), one).toBe(0);
+  });
   it('finds nothing to read in blanks and invisible letters', () => { for (const text of ['', ' \n\t', '\u200b\u200d', '\u3164', '\u202e', '\u0000', '\u0301']) expect(wrongWith(text, 'memo')?.as, JSON.stringify(text)).toBe('empty'); });
   it('sees through what is taken out before the line is kept', () => {
     for (const text of ['연락은 010\u0000-1234\u0000-5678', '연락은 0\u000110-12\u000134-5678', '010\u202e-1234-5678']) { const no = wrongWith(text, 'memo'); expect(no?.as, JSON.stringify(text)).toBe('unsafe'); expect(no?.message).toContain('전화번호'); expect(no?.marks.length).toBeGreaterThan(0); }
