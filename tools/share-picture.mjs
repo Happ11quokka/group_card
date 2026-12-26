@@ -1,5 +1,5 @@
 // Makes the preview picture for shared links (public/share.jpg) from the page itself.
-// usage: npm run build && npx vite preview --port 4318 &   then   node tools/share-picture.mjs http://localhost:4318
+// usage: npm run build && NODE_ENV=test PORT=4318 npm start &   then   node tools/share-picture.mjs http://localhost:4318/demo/
 import { chromium } from '@playwright/test';
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1200, height: 706 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });

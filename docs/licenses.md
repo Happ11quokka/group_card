@@ -18,7 +18,17 @@
 
 - 글꼴은 재배포할 수 있다. 단독으로 팔 수는 없고, 파일을 고치면 예약된 이름(Nanum 등)을 쓸 수 없다. 우리는 고치지 않았다.
 - 이모지 스티커는 방문자 기기의 글꼴로 그린다. 우리가 내보내는 파일이 아니다.
-- 빌드와 테스트에만 쓰는 것(vite, typescript, vitest, playwright, pngjs)은 페이지에 들어가지 않는다. 모두 `package.json`에 있고 MIT, Apache-2.0, BSD 계열이다.
+- 빌드와 테스트에만 쓰는 것(vite, typescript, vitest, playwright, pngjs, PGlite)은 페이지에도 서버에도 들어가지 않는다. 모두 `package.json`에 있고 MIT, Apache-2.0, BSD 계열이다.
+
+## 서버에서만 쓰는 것
+
+방문자에게 내보내지 않으므로 `public/licenses.html`에는 없다. 새로 넣으면 여기와 `tools/licenses.mjs`의 `SERVER`에 적는다.
+
+| 이름 | 쓰임 | 출처 | 라이선스 |
+|---|---|---|---|
+| Hono 5.0.6 | 주소 나누기와 응답 | npm `hono` | MIT |
+| Hono Node 서버 2.2.0 | Hono를 Node에서 실행 | npm `@hono/node-server` | MIT |
+| node-postgres 8.23.1 | Postgres 연결 | npm `pg` | MIT |
 
 ## 사진 배경 지우기
 

@@ -5,6 +5,11 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
 
-FROM caddy:2-alpine
-COPY Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /app/dist /srv
+# The server is one file and needs no packages. Its settings come from outside, see docs/phase2.md.
+FROM node:22-alpine
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/dist-server ./dist-server
+USER node
+CMD ["node", "dist-server/main.mjs"]

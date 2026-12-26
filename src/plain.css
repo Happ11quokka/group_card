@@ -1,0 +1,16 @@
+/* A page of words and buttons on one sheet of paper, without scripts and pictures of its own. */
+@import './base.css';
+
+body { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) var(--foot) var(--edge); font-size: 1.125rem; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.sheet { position: relative; width: 100%; max-width: 32rem; padding: 2.25rem clamp(1rem, 6vw, 2.25rem) 1.75rem; background: var(--hanji) url('/art/wall.webp') center / cover; box-shadow: 0 2px 3px #3a241826, 0 10px 28px #3a241833; }
+/* saekdong edge */
+.sheet::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 9px; background: linear-gradient(90deg, #c8321f 0 20%, #f0b429 0 40%, #1f4fa3 0 60%, #2c7a56 0 80%, #ef8fa5 0); }
+.sheet h1 { font-size: clamp(1.625rem, 7vw, 2.125rem); line-height: 1.25; letter-spacing: -.02em; }
+.sheet p { margin-top: .75rem; text-wrap: pretty; }
+.sheet nav { display: grid; gap: .75rem; margin-top: 1.75rem; }
+.sheet nav a { display: grid; place-items: center; min-height: 3.25rem; padding: .5rem 1rem; text-align: center; color: inherit; text-decoration: none; box-shadow: 0 0 0 2px #2a242899 inset; }
+.sheet nav a.main { min-height: 4.75rem; font-size: 1.5rem; background: var(--brick); color: #fff6e6; box-shadow: 0 3px 8px #3a24184d; }
+.sheet nav a.small { justify-self: center; min-height: 2.75rem; font-size: 1.0625rem; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; }
+.sheet nav a:hover { filter: brightness(1.06); } .sheet nav a:not(.main):hover { color: var(--brick); }
+.sheet a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.sheet .note { margin-top: 1.25rem; font-size: 1.0625rem; }
