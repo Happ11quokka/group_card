@@ -11,7 +11,7 @@ const middle = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 const OWN = { form: 'memo', paper: 'yellow', topics: [], stickers: [], mind: '제안', text: '등본 한 장이면 다 되는 새해', id: 'own-1', spot: { panel: 'tiger', x: 6.4, y: 9.6, rot: 0.04 }, at: 1 };
 
 async function open(page: Page, lines: object[] = []) {
-  await page.addInitScript(lines => { if (lines.length && !localStorage.length) localStorage.setItem('saehae-hanjul:lines', JSON.stringify({ version: 1, lines })); }, lines);
+  await page.addInitScript(lines => { if (lines.length && !localStorage.getItem('saehae-hanjul:lines')) localStorage.setItem('saehae-hanjul:lines', JSON.stringify({ version: 1, lines })); }, lines);
   await page.goto('/'); await expect(button(page, '한 줄 남기기')).toBeVisible();
 }
 async function rest(page: Page) {
