@@ -7,12 +7,11 @@ import { el } from './compose/scene';
 const HTML = `
   <h2>작품 안내</h2>
   <h3>벽에 붙은 글</h3>
-  <p>내 글 말고는 모두 지어낸 예시예요. 실제 민원이나 실제 기관 이야기가 아니에요.</p>
+  <p>내 글 말고는 모두 지어낸 예시예요. 실제 민원이나 기관 이야기가 아니에요.</p>
   <h3>내가 쓴 글과 사진</h3>
-  <p>이 브라우저에만 저장돼요. 서버로 보내지 않아서 다른 사람은 볼 수 없고, 민원으로 접수되지도 않아요. 벽에서는 내 종이를 눌러 ‘떼어 내기’로, 두루마리에서는 ‘지우기’로 지워요.</p>
+  <p>쓰던 글까지 이 브라우저에만 저장돼요. 다른 사람은 볼 수 없고, 민원으로 접수되지도 않아요. 벽에서는 ‘떼어 내기’로, 두루마리에서는 ‘지우기’로 지워요.</p>
   <h3>만든 방법</h3>
-  <p>그림과 영상, 스티커와 도장, 종이와 압정, 두루마리, 음악과 효과음, 예시 글까지 모두 <b>생성형 AI로 만들었어요.</b></p>
-  <p><a href="${import.meta.env.BASE_URL}licenses.html" target="_blank" rel="noopener">글꼴과 라이브러리 라이선스 보기</a></p>
+  <p>그림과 영상, 스티커와 도장, 종이와 압정, 두루마리, 음악과 효과음, 예시 글까지 <b>생성형 AI로 만들었어요.</b> <a href="${import.meta.env.BASE_URL}licenses.html" target="_blank" rel="noopener">글꼴과 라이선스 보기</a></p>
   <label class="about-still"><input type="checkbox" role="switch" id="still"><i aria-hidden="true"></i><span>움직임 줄이기</span></label>
   <button type="button" class="main" id="about-close">닫기</button>`;
 

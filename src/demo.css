@@ -1,22 +1,10 @@
 /* What only the demo has: the slip below the title that says so and leads to the real thing. It moves away together with the other tools. */
-.demo { position: absolute; left: 0; top: 100%; margin-top: 6px; display: flex; min-height: 44px; pointer-events: auto; white-space: nowrap; line-height: 1.2; box-shadow: 0 2px 3px #3a241833, 0 6px 14px #3a24182e; }
+.demo { display: flex; min-height: 44px; font-size: var(--text); line-height: 1.2; box-shadow: 0 2px 3px #3a241833, 0 6px 14px #3a24182e; }
 .demo b, .demo a { display: grid; place-items: center; padding: 0 12px; }
-.demo b { background: #1f4fa3; color: #fff6e6; font-size: 1rem; }
-.demo a { background: var(--hanji) url('/art/wall.webp') center / 420px; color: var(--brick); font-size: 1.0625rem; text-underline-offset: 4px; }
+.demo b { background: #1f4fa3; color: #fff6e6; white-space: nowrap; }
+.demo a { background: var(--hanji) url('/art/wall.webp') center / 420px; color: var(--brick-ink); text-underline-offset: 4px; }
 .demo a:hover { filter: brightness(1.06); }
 .demo a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 :is(.writing, .reading, .revealing, .lit, .arriving) .demo, .unrolled:has(.settled) .demo { visibility: hidden; }
-@media (max-width: 379.9px) { .demo b { padding: 0 8px; } .demo a { padding: 0 9px; font-size: 1rem; } }
-/* A phone held sideways: from afar the pictures reach up to the title, but the small roll beside it is gone. */
-@media (max-height: 480px) {
-  #app:has(.stage.whole) .demo { left: 100%; top: 0; margin: 0 0 0 6px; }
-}
-@media (max-height: 480px) and (max-width: 719.9px) {
-  .demo b { padding: 0 5px; } .demo a { padding: 0 6px; font-size: 1rem; }
-  .stage.whole ~ .chip::before { display: none; }
-}
-/* A short phone: the first page has said what this is about; without the second line the pictures stay large enough for their names. */
-@media (max-width: 839.9px) and (min-height: 480.1px) and (max-height: 700px) {
-  html:not(.no3d) .title p { display: none; } html:not(.no3d) .example { top: calc(max(8px, env(safe-area-inset-top)) + 38px); }
-}
-.no3d .fallback { padding-top: 172px; }
+@media (max-width: 379.9px) { .demo { place-self: start; } .demo b { padding: 0 6px; } .demo a { padding: 0 7px; } }
+@media (max-height: 480px) and (max-width: 719.9px) { .demo b { padding: 0 8px; } .demo a { padding: 0 9px; } }

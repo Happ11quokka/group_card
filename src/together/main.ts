@@ -4,7 +4,7 @@
 // The desk and the red threads come here with #26, together with what the demo does around them in src/main.ts.
 import './together.css';
 import { Calm } from '../calm';
-import { attachGestures, Camera, type View } from '../camera';
+import { attachGestures, Camera, usual, type View } from '../camera';
 import '../compose/compose.css';
 import { toPanel, type Scene } from '../compose/scene';
 import { PANELS } from '../data/panels';
@@ -43,7 +43,7 @@ async function start() {
   const stage = $('stage'), canvas = $<HTMLCanvasElement>('wall'), asked = gather().catch((e: unknown) => e), base = import.meta.env.BASE_URL;
   const [art, faceArt] = await Promise.all([loadArt(base), loadFaceArt(base)]);
 
-  const screen = arrange(PANELS.length, upright(), false), wall = new Wall(canvas, art, screen);
+  const screen = arrange(PANELS.length, upright(), { scrolls: false }), wall = new Wall(canvas, art, screen);
   canvas.addEventListener('webglcontextlost', () => showInstead('그림을 그리다 멈췄어요', '기기의 3D 기능이 잠깐 끊겼어요. 다시 열면 대부분 바로 보여요.', true));
   /** Very large letters on a small window: what is only nice to know goes, so that title and buttons do not meet. */
   const tighten = () => { const app = $('app'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize); app.classList.remove('tight'); app.classList.toggle('tight', $('slip').offsetHeight + $('write').parentElement!.offsetHeight + rem * 7 > innerHeight * 0.75); };
@@ -51,7 +51,7 @@ async function start() {
   const below = () => Math.max(0, $('slip').getBoundingClientRect().bottom + 4 - 92);
   /** and the buttons at the foot: with large letters they break into more rows. One more row is for the tip or the way to the other pictures; 126: what the camera keeps free by itself */
   const foot = () => Math.max(0, $('write').parentElement!.offsetHeight + 3.75 * parseFloat(getComputedStyle(document.documentElement).fontSize) + 14 - 126);
-  tighten(); const camera = new Camera(screen, { x: 0, y: 0 }, innerWidth, innerHeight, below(), foot()); camera.flyTo(camera.wholeView(), 0);
+  tighten(); const camera = new Camera(screen, { x: 0, y: 0 }, innerWidth, innerHeight, usual(innerWidth, innerHeight, below(), foot())); camera.flyTo(camera.wholeView(), 0);
   const texts = new TextLayer({ box: $('texts'), notes: $('notes'), picture: $('picture'), status: $('status'), panels: $('panels') }, PANELS, i => goTo(i), '');
 
   const toggle = $<HTMLButtonElement>('toggle'), zoomIn = $<HTMLButtonElement>('in'), zoomOut = $<HTMLButtonElement>('out'), prev = $('prev'), next = $('next');
@@ -161,8 +161,8 @@ async function start() {
   $('skip').onclick = e => { e.preventDefault(); $('write').focus(); };
   const fit = () => {
     tighten();
-    const screen = arrange(PANELS.length, upright(), false);
-    camera.resize(innerWidth, innerHeight, screen, below(), foot()); wall.arrange(screen); wall.resize(innerWidth, innerHeight); reader.resized(); changed();
+    const screen = arrange(PANELS.length, upright(), { scrolls: false });
+    camera.resize(innerWidth, innerHeight, screen, usual(innerWidth, innerHeight, below(), foot())); wall.arrange(screen); wall.resize(innerWidth, innerHeight); reader.resized(); changed();
   };
   addEventListener('resize', fit); calm.onChange(changed);
 

@@ -13,7 +13,7 @@ import { refuse, type Refusal } from '../gate';
 import { lineFrom } from '../finish';
 import { capped, formOf, letters, MINDS, newDraft, tidy, type Draft, type Line, type Mind } from '../line';
 import { scrollPlace } from '../screen';
-import type { LineStore } from '../store';
+import type { DraftStore, LineStore } from '../store';
 import { KNOWN } from '../data/samples';
 import { topicsIn } from '../topics';
 import { HANDS } from '../wall/ink';
@@ -30,7 +30,6 @@ const TIP = 4;
 const FULL = 22, THIN = 14;
 /** width of the board compared to the place that is free for it */
 const SHARE = 0.97;
-const FOOT = 76;                                     // room for the buttons at the bottom, in CSS pixels
 
 /** paper this quick, in hundredths of the silk's width per second, sounds as loud as it gets */
 const RUSH = 500;
@@ -40,7 +39,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 const el = <T extends HTMLElement>(root: ParentNode, selector: string) => root.querySelector(selector) as T;
 
 interface Surroundings {
-  stage: HTMLElement; app: HTMLElement; camera: Camera; store: LineStore;
+  stage: HTMLElement; app: HTMLElement; camera: Camera; store: LineStore; drafts: DraftStore;
   calm(): boolean; changed(): void; say(text: string): void;
   /** to the whole screen, where the four rolls hang */
   goThere(): void;
@@ -79,13 +78,13 @@ export class Scrolls {
   private drag?: { id: number; x: number; y: number; t: number; v: number };       // a hand on the open one
   private pulled = false;                          // the present touch belongs to a scroll
   private frame = 0; private before = 0; private from?: HTMLElement; private greeted = false;
-  private wide = 0; private arranged?: unknown;        // what the measures were taken for
+  private wide = 0; private rem = 16; private arranged?: unknown;        // what the measures were taken for
 
   constructor(private around: Surroundings) {
     const { stage, app } = around;
     this.layer.className = 'scrolls'; this.back.className = 'scroll-back'; this.bar.className = 'scroll-bar';
     this.bar.innerHTML = `<p class="scroll-word"></p><button type="button" class="plain" data-do="undo" hidden>되돌리기</button>
-      <button type="button" class="plain" data-do="close">말아 두기</button><button type="button" class="main" data-do="write">이어 쓰기</button>`;
+      <button type="button" class="plain" data-do="close">닫기</button><button type="button" class="main" data-do="write">이어 쓰기</button>`;
     this.word = el(this.bar, '.scroll-word'); this.undo = el(this.bar, '[data-do=undo]'); this.go = el(this.bar, '[data-do=write]');
     this.all = TOPICS.map((_, i) => this.make(i));
     const names = document.createElement('div'); names.className = 'scroll-names';
@@ -93,7 +92,7 @@ export class Scrolls {
     this.wayIn.type = 'button'; this.wayIn.className = 'roll-in'; this.wayIn.setAttribute('aria-label', '두루마리 네 개 보러 가기');
     this.wayIn.innerHTML = '<span class="in-strip"><i class="in-tip"></i><b>두루마리<br>이어 쓰기</b></span><i class="in-roll"></i>';
     this.leadIn();
-    this.layer.append(names, this.wayIn, this.back, ...this.all.map(j => j.box), this.bar); app.append(this.layer);
+    (app.querySelector('#side') ?? this.layer).prepend(this.wayIn); this.layer.append(names, this.back, ...this.all.map(j => j.box), this.bar); app.append(this.layer);
 
     this.back.onclick = () => this.close(); this.back.onmousedown = e => e.preventDefault();       // keeps the focus in the scroll
     const away = el(this.bar, '[data-do=close]'); away.onclick = () => this.close();
@@ -165,11 +164,11 @@ export class Scrolls {
       <div class="j-tip"></div><div class="j-bar"></div>
       <div class="j-roll"><i class="j-body"></i></div>`;
     this.rest(box, true);
-    name.type = 'button'; name.innerHTML = `<span><b>${t.name}</b> ${t.about}</span>`; name.setAttribute('aria-label', `${t.name} 두루마리, ${t.about}. 당겨서 읽기`);
+    name.type = 'button'; name.innerHTML = `<span><b>${t.name}</b> <small>${t.about}</small></span>`; name.setAttribute('aria-label', `${t.name} 두루마리, ${t.about}. 열어서 읽기`);
     name.setAttribute('aria-description', t.alt); name.onclick = () => this.show(i, { from: name });
     const thread = el(box, '.j-thread');
     thread.append(...threadOf(i).map((l, n) => this.entry(l.text, l.mind, n)));
-    const j: Jokja = { box, thread, name, window: el(box, '.j-window'), strip: el(box, '.j-strip'), end: el(box, '.j-end'), roll: el(box, '.j-roll'), tip: el(box, '.j-tip'), paper: new Unroll(0, 1), draft: asScroll(newDraft()) };
+    const j: Jokja = { box, thread, name, window: el(box, '.j-window'), strip: el(box, '.j-strip'), end: el(box, '.j-end'), roll: el(box, '.j-roll'), tip: el(box, '.j-tip'), paper: new Unroll(0, 1), draft: asScroll(this.around.drafts.get(t.key) ?? newDraft()) };
     for (const l of ownOf(i, this.around.store.lines)) thread.append(this.own(j, l));
     return j;
   }
@@ -214,18 +213,18 @@ export class Scrolls {
     j.end.innerHTML = `
       <div class="j-write"><div class="marks" aria-hidden="true"></div><textarea rows="1" spellcheck="false" autocomplete="off" enterkeyhint="done" aria-label="이어 쓰기" placeholder="여기에 이어서 적어요"></textarea></div>
       <p class="j-count"></p><p class="j-notice" role="alert"></p>
-      <div class="j-seals" role="group" aria-label="낙관을 찍으면 글이 이어져요">
-        <p aria-hidden="true">낙관을 찍으면 이어져요</p>
-        ${MINDS.map((m, n) => `<button type="button" data-mind="${m.key}" aria-label="${m.key} 낙관 찍고 잇기" title="${m.hint}"><i class="j-print" style="--cell:${n}"></i></button>`).join('')}
+      <div class="j-seals" role="group" aria-label="도장을 찍으면 글이 이어져요">
+        <p aria-hidden="true">도장을 찍으면 이어져요</p>
+        ${MINDS.map((m, n) => `<button type="button" data-mind="${m.key}" aria-label="${m.key} 도장 찍고 잇기" title="${m.hint}"><i class="j-print" style="--cell:${n}"></i></button>`).join('')}
       </div>`;
     const text = el<HTMLTextAreaElement>(j.end, 'textarea'); text.value = j.draft.text; text.setAttribute('aria-description', `바로 앞의 글: ${last}`);
     text.addEventListener('input', () => {
       const v = capped(text.value.replace(/\s*\n\s*/g, ' '), j.draft.text);
       if (v !== text.value) text.value = v;
-      j.draft.text = v;
+      j.draft.text = v; this.keep(j);
       // while something is marked every change is looked at again, so that the marks go as soon as the place is mended
       const marked = text.getAttribute('aria-invalid') === 'true', no = marked ? refuse({ ...j.draft, mind: j.draft.mind ?? MINDS[0].key }) : undefined;
-      this.warn(j, no?.marks ? no : undefined); if (marked && !no) this.around.say('고쳤어요. 이제 낙관을 찍을 수 있어요.');
+      this.warn(j, no?.marks ? no : undefined); if (marked && !no) this.around.say('고쳤어요. 이제 도장을 찍을 수 있어요.');
       this.fit(j);
     });
     text.addEventListener('keydown', e => {
@@ -240,6 +239,9 @@ export class Scrolls {
     });
     this.fit(j);
   }
+
+  /** What is typed here is still there after a reload. */
+  private keep(j: Jokja) { this.around.drafts.put(TOPICS[this.all.indexOf(j)].key, j.draft); }
 
   /** The paper grows with the words. */
   private fit(j: Jokja) {
@@ -268,7 +270,7 @@ export class Scrolls {
   /** Unrolls a scroll. `draft` = words that were already written at the desk; then it opens at its end, behind words that wait there already. */
   show(i: number, { draft, from }: { draft?: Draft; from?: HTMLElement } = {}) {
     const j = this.all[i];
-    if (draft && (draft.text || draft.mind)) j.draft = asScroll({ ...draft, text: [j.draft.text, draft.text].map(tidy).filter(Boolean).join(' ') });
+    if (draft && (draft.text || draft.mind)) j.draft = asScroll({ ...draft, text: [j.draft.text, draft.text].map(tidy).filter(Boolean).join(' ') }); this.keep(j);
     this.take(i); this.from = from; this.settle();
     if (draft) this.write(); else { j.paper.go(j.paper.most, j.paper.speed, 4.6); j.box.focus({ preventScroll: true }); }
     this.around.say(`${TOPICS[i].name} 두루마리가 풀렸어요.`); this.run();
@@ -343,7 +345,7 @@ export class Scrolls {
       j.paper.go(j.paper.least); this.run(); return;
     }
     const line = lineFrom(j.draft, { panel: TOPICS[this.open!].key, x: 0, y: 0, rot: 0 }, Date.now()), kept = this.around.store.add(line), li = this.own(j, line);
-    li.classList.add('fresh'); j.thread.append(li); this.whose(j); j.draft = asScroll(newDraft()); navigator.vibrate?.(12); this.around.sealed();
+    li.classList.add('fresh'); j.thread.append(li); this.whose(j); j.draft = asScroll(newDraft()); this.keep(j); navigator.vibrate?.(12); this.around.sealed();
     this.blank(j); this.layer.classList.remove('typing'); this.measure();
     this.tell(kept ? '이었어요. 이 브라우저에만 저장돼요.' : `이었어요. ${ONLY_NOW}`);
     j.paper.go(j.paper.least); el(this.bar, '[data-do=close]').focus({ preventScroll: true }); this.run();
@@ -420,7 +422,7 @@ export class Scrolls {
   private room() { const v = window.visualViewport; return { top: v?.offsetTop ?? 0, height: v?.height ?? innerHeight }; }
   /** a phone's keyboard leaves little: then the holder moves up for the words */
   private get tight() { return this.layer.classList.contains('typing') && this.room().height < 560; }
-  private floor() { const r = this.room(); return r.top + r.height - (this.tight ? 6 : FOOT); }
+  private floor() { const r = this.room(); return r.top + r.height - (this.tight ? 6 : this.bar.offsetHeight + 8); }
   private radius(j: Jokja) { return rollRadius(j.paper.most - j.paper.out, j.paper.most, THIN, FULL) * this.k; }
   /** Upper end of an open holder on the screen. Nail and cord are out of sight, on a low screen the picture as well. */
   private top(j: Jokja) {
@@ -461,7 +463,7 @@ export class Scrolls {
     this.layer.classList.toggle('tight', this.tight); this.arranged = this.around.camera.screen;
     // a phone that makes the page lower for its keyboard must not make the scroll narrower
     if (!this.layer.classList.contains('typing') || innerWidth !== this.wide) this.k = clamp(Math.min((innerWidth + 12) / 132, innerHeight * 0.0042), 2.7, 3.8);
-    this.wide = innerWidth; this.layer.style.setProperty('--k', `${this.k}px`);
+    this.wide = innerWidth; this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize); this.layer.style.setProperty('--k', `${this.k}px`);
     this.all.forEach((j, i) => {
       const writing = this.layer.classList.contains('typing'), long = j.strip.offsetHeight, bar = (PRESS - AXIS + TIP) * this.k, all = [...j.thread.children] as HTMLElement[];
       const atEnd = this.open === i && !this.drag && !this.closing && (writing || Math.abs(j.paper.target - j.paper.least) < 1);
@@ -491,11 +493,17 @@ export class Scrolls {
     });
     if (this.wayIn.hidden !== c.wide > 0.12) { if (document.activeElement === this.wayIn) this.around.stage.focus({ preventScroll: true }); this.wayIn.hidden = c.wide > 0.12; }
     const names = el(this.layer, '.scroll-names');
-    names.classList.toggle('narrow', c.screen.scrolls[0].w * c.pxPerUnit < 66);
+    names.classList.toggle('narrow', this.tooNarrow(c)); names.classList.toggle('over', c.screen.columns > 3 && (c.screen.scrolls[0].y - c.screen.scrolls[1].y - c.screen.scrolls[1].h) * c.pxPerUnit < this.rem * 1.2);
     if (names.hidden === whole) {
       const inside = names.contains(document.activeElement); names.hidden = !whole; if (inside) this.around.stage.focus();
       if (whole && !this.greeted && !this.around.calm()) { this.greeted = true; this.layer.classList.add('greet'); }
     }
+  }
+
+  /** Whether there is only room for the names: beside a wide screen they stand in one row between two scrolls, below an upright one in two. */
+  private tooNarrow(c: Camera) {
+    const place = c.screen.scrolls[0].w * c.pxPerUnit, letter = Math.max(this.rem * 0.875, Math.min(this.rem * 1.0625, innerWidth * 0.01));
+    return c.screen.columns > 3 ? place * 1.3 < letter * 6.8 : place * 1.12 < letter * 4.6 || innerHeight < 700;
   }
 
   private paint(j: Jokja, i: number) {

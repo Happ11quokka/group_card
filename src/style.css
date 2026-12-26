@@ -17,47 +17,67 @@ canvas { display: block; width: 100%; height: 100%; }
 .texts li button { all: unset; display: block; width: 100%; height: 100%; }
 .picture { position: absolute; inset: 0; }
 
-.title, .example, .tools button, .walk {
+.title, .tools button, .walk, .hint {
   background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #3a241826, 0 8px 20px #3a241833;
 }
-.title { position: fixed; z-index: 2; left: var(--edge); top: max(14px, env(safe-area-inset-top)); padding: 13px 44px 13px 30px; pointer-events: none; }
+
+/* All sizes follow the letters of the device. Over the wall they stop growing where a word would no longer fit beside its button; */
+/* everything that can be scrolled (desk, slips, page without 3D) grows without an end. No letter is smaller than 14px. */
+.top, .dock { --text: min(1.0625rem, 8vw); --small: min(.9375rem, 7vw); }
+
+/* ---- upper edge: who we are on the left; the way to the rolls and to the own lines beside it, or below where there is no room */
+.top { --down: max(14px, env(safe-area-inset-top)); position: fixed; z-index: 2; left: var(--edge); right: max(14px, env(safe-area-inset-right)); top: var(--down); display: flex; align-items: flex-start; gap: 6px 8px; pointer-events: none; }
+.top :is(button, a) { pointer-events: auto; }
+.head { display: grid; justify-items: start; gap: 6px; }
+.side { flex: 1 1 6.5rem; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; }
+.title { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; padding: 9px 8px 11px 28px; }
 /* saekdong edge */
 .title::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px;
   background: linear-gradient(#c8321f 0 20%, #f0b429 0 40%, #1f4fa3 0 60%, #2c7a56 0 80%, #ef8fa5 0); }
-.title h1 { font-size: clamp(21px, 2.1vw, 30px); line-height: 1.2; letter-spacing: -.02em; }
-.title p { margin-top: 4px; font-size: clamp(12.5px, 1vw, 15px); line-height: 1.4; }
+.title h1 { white-space: nowrap; font-size: min(1.3125rem, 7.4vw); line-height: 1.2; letter-spacing: -.02em; }
+.title :is(p, .example) { grid-column: 1 / -1; }
+.title p { font-size: var(--text); line-height: 1.4; }
 
-/* a small horn in the corner of the title slip, where nothing of the wall is lost */
-.title #sound { position: absolute; right: 0; top: 0; width: 48px; height: 58px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; pointer-events: auto; cursor: pointer; }
-#sound::after { content: ''; position: absolute; inset: -6px 0 -6px -4px; }
-#sound span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* a small horn and what it does */
+#sound { min-width: 48px; min-height: 48px; margin: -4px 0 -2px; display: grid; place-items: center; align-content: center; gap: 1px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: min(.875rem, 5vw); line-height: 1.15; cursor: pointer; }
+#sound i { font-style: normal; }
 #sound path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #sound .horn { fill: currentColor; }
 #sound:not(.on) .waves, #sound.on .cross { display: none; }
-#sound:hover { color: var(--brick); }
-#sound:focus-visible { outline: 3px solid var(--ink); outline-offset: -5px; }
+#sound:hover { color: var(--brick-ink); }
+#sound:focus-visible { outline: 3px solid var(--ink); outline-offset: -2px; }
 
-.status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; pointer-events: none; }
-#app:not([aria-busy='true']) .loading { display: none; }
-#app[aria-busy='true'] :is(.tools, .stage, .walk) { visibility: hidden; }
-
-.example { position: fixed; z-index: 2; left: var(--edge); bottom: var(--foot); padding: 10px 14px; border: 0; font: inherit; font-size: 14px; line-height: 1.35; color: inherit; cursor: pointer; white-space: nowrap; }
-.example::after { content: ''; position: absolute; inset: -6px 0; }
-.example b { color: var(--brick); }
-.example u { margin-left: 8px; text-underline-offset: 3px; }
-.example:hover u { color: var(--brick); }
+/* that the lines are invented, and the way to the slip about the work; a finger's breadth high, though it looks like a line of words */
+.example { position: relative; justify-self: start; padding: 0; border: 0; background: none; font: inherit; font-size: var(--small); line-height: 1.35; text-align: left; color: inherit; cursor: pointer; }
+.example::after { content: ''; position: absolute; inset: -11px -8px -13px -12px; }
+.example b { color: var(--brick-ink); white-space: nowrap; }
+.example u { margin-left: 4px; text-underline-offset: 3px; white-space: nowrap; }
+.example:hover u { color: var(--brick-ink); }
 .example:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
-.tools { position: fixed; z-index: 2; right: max(14px, env(safe-area-inset-right)); bottom: var(--foot); display: flex; gap: 8px; }
-.tools button, .fallback button { border: 0; min-width: 46px; height: 46px; padding: 0 16px; font: inherit; font-size: 16px; color: inherit; cursor: pointer; }
-.tools :is(#in, #out) { padding: 0; font-size: 22px; line-height: 1; }
-#write, .fallback button { background: var(--brick); color: #fff6e6; }
-.tools { align-items: flex-end; }
-.tools #write { height: 60px; margin-right: 6px; padding: 0 34px; font-size: 21px; }
+.status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 1.125rem; pointer-events: none; }
+#app:not([aria-busy='true']) .loading { display: none; }
+#app[aria-busy='true'] :is(.dock, .stage, .side) { visibility: hidden; }
+
+/* the first stop of the keyboard and of a screen reader: past hundreds of lines, straight to writing */
+.skip { position: fixed; z-index: 3; left: var(--edge); top: max(14px, env(safe-area-inset-top)); display: grid; place-items: center; min-height: 50px; padding: 0 18px; font-size: 1.0625rem; background: var(--brick); color: #fff6e6; }
+.skip:not(:focus) { width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.skip:focus { outline: 3px solid #fff6e6; outline-offset: -6px; }
+
+/* ---- lower edge: what one can do here, and above or beside it one thing to know */
+.dock { position: fixed; z-index: 2; left: var(--edge); right: max(14px, env(safe-area-inset-right)); bottom: var(--foot); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 8px; pointer-events: none; }
+.dock button { pointer-events: auto; }
+.slot { flex: 1 1 auto; min-width: 0; max-width: 100%; display: flex; justify-content: center; }
+.slot:not(:has(> :not([hidden]))) { display: none; }
+.tools, .look { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.tools button, .fallback :is(button, .go) { border: 0; min-width: 46px; min-height: 48px; padding: 2px 16px; font: inherit; font-size: var(--text, 1.0625rem); line-height: 1.2; color: inherit; cursor: pointer; }
+.tools :is(#in, #out) { padding: 0; font-size: 1.375rem; line-height: 1; }
+#write, .fallback :is(button, .go) { background: var(--brick); color: #fff6e6; }
+.tools #write { min-height: 60px; margin-right: 6px; padding: 0 34px; font-size: min(1.3125rem, 9vw); }
 .tools button:hover { filter: brightness(1.06); }
 .tools button:active { transform: translateY(1px); }
-:is(.tools, .fallback) button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+:is(.tools, .fallback) :is(button, a):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .tools button:disabled { color: #2a242866; cursor: default; }
 
 /* One button for each panel, lying over the drawn folding screen. Mouse and fingers go through to the wall below, */
@@ -65,64 +85,68 @@ canvas { display: block; width: 100%; height: 100%; }
 .panels { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .panels button { position: absolute; border: 0; padding: 0; background: none; color: inherit; font: inherit; }
 .panels button:focus-visible { outline: 4px solid var(--brick); outline-offset: 5px; }
-.panels span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 14px; white-space: nowrap; font-size: clamp(12.5px, 1.1vw, 17px); }
+/* a name has the width of its picture and may take two lines; main.ts keeps the room for them and leaves them out where even one word is too long */
+.panels span { position: absolute; left: 50%; top: 100%; width: 108%; transform: translateX(-50%); margin-top: 7px; text-align: center; text-wrap: balance; font-size: clamp(.875rem, 1.1vw, 1.0625rem); line-height: 1.2; }
+.nameless .panels span { display: none; }
 .stage.whole { cursor: pointer; }
 .stage.whole.dragging { cursor: grabbing; }
 
-.walk { position: fixed; z-index: 2; left: 50%; bottom: var(--foot); transform: translateX(-50%); display: flex; align-items: center; height: 46px; font-size: 16px; }
-.walk button { border: 0; background: none; font: inherit; color: inherit; height: 100%; min-width: 46px; cursor: pointer; }
+.walk { min-width: 0; display: flex; align-items: center; min-height: 48px; font-size: var(--text); line-height: 1.15; }
+.walk button { flex: none; border: 0; background: none; font: inherit; color: inherit; min-height: 48px; min-width: 44px; cursor: pointer; }
 @media (hover: hover) { .walk button:not([aria-disabled=true]):hover { background: #a8321f14; } }
 .walk button:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
 .walk button[aria-disabled=true] { color: #2a242855; cursor: default; background: none; }
-.walk :is(#prev, #next) { font-size: 26px; line-height: 1; padding-bottom: 4px; }
-.walk span { min-width: 7.6em; text-align: center; white-space: nowrap; }
-.walk #whole { padding: 0 16px; white-space: nowrap; border-left: 1px solid #2a242826; color: var(--brick); }
-.hint { position: fixed; z-index: 2; left: 0; right: 0; bottom: calc(var(--foot) + 12px); text-align: center; font-size: 16px; pointer-events: none; }
+.walk :is(#prev, #next) { font-size: min(1.625rem, 9vw); line-height: 1; padding-bottom: 4px; }
+.walk span { flex: 0 20 auto; width: 7.6em; min-width: min-content; text-align: center; text-wrap: balance; }
+.walk #whole { flex: 0 1 auto; padding: 0 14px; border-left: 1px solid #2a242826; color: var(--brick-ink); }
+.hint, .tip { max-width: min(100%, 29rem); padding: 7px 16px 8px; font-size: var(--text); line-height: 1.35; text-align: center; text-wrap: balance; }
 
-@media (max-height: 480px) { .title { padding-block: 8px; } .title p { display: none; } .title #sound { height: 100%; } }
-/* no room for everything in one row: writing moves up. A phone held sideways (up to 480 px high) counts as such a screen, however narrow it is */
-@media (min-width: 840px) and (max-width: 1239.9px), (max-width: 839.9px) and (max-height: 480px) {
-  .tools #write { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 142px; height: 50px; margin: 0; padding: 0; font-size: 18px; }
-  .example u { display: block; margin: 1px 0 0; }
-  .tools ~ .chip { right: calc(max(14px, env(safe-area-inset-right)) + 150px); min-height: 50px; }
-}
-@media (max-width: 839.9px) and (min-height: 480.1px) {
-  .walk { bottom: calc(var(--foot) + 58px); }
-  .hint { bottom: calc(var(--foot) + 60px); font-size: 14px; line-height: 1.3; }
-}
+@media (min-width: 840px) and (min-height: 480.1px) { .title h1 { font-size: 1.4375rem; } }
+@media (min-width: 1240px) and (min-height: 480.1px) { .title h1 { font-size: 1.875rem; } }
 @media (max-width: 839.9px) {
-  /* the bottom belongs to the thumb and the panel names, so the note about the examples is the last line of the title */
-  .title { min-width: 248px; padding: 9px 12px 28px 24px; top: max(8px, env(safe-area-inset-top)); }
-  .title p { margin-top: 2px; }
-  .title #sound { width: 48px; height: 40px; }
-  .example { font-size: 12px; line-height: 16px; padding: 0; background: none; box-shadow: none; bottom: auto; left: calc(var(--edge) + 24px); top: calc(max(8px, env(safe-area-inset-top)) + 57px); }
-  .example::after { inset: -8px -10px -20px -24px; }
-  .example u { display: inline; margin-left: 3px; } .example u span { display: none; }
+  .top { --down: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); flex-wrap: wrap; }
+  .side { flex-grow: 0; justify-content: flex-end; margin-left: auto; }
+  .title { padding: 6px 4px 9px 24px; column-gap: 4px; }
+  .example { max-width: 11.5em; }
+  /* from afar no line can be read: there the short form will do */
+  .far .example { max-width: none; } .far #whose { display: none; }
+  #sound i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+/* Little room: the hint in the lower strip says what this is about. For screen readers it stays. */
+@media (max-width: 839.9px), (max-height: 480px) { html:not(.no3d) .title p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 839.9px) and (min-height: 480.1px) {
-  .tools { left: var(--edge); }
-  .tools #write { flex: 1; height: 54px; margin: 0; padding: 0 8px; font-size: 19px; }
-  .tools button:not(#write) { height: 54px; }
+  .tools { flex: 1 1 100%; } .tools #write { flex: 1 1 auto; } .look { flex: 0 1 auto; }
+  .tools button#write { min-height: 54px; margin: 0; padding: 0 8px; } .tools button { min-height: 54px; }
+}
+@media (max-width: 359.9px) and (min-height: 480.1px) {
+  .look { flex-grow: 1; } #toggle { flex-grow: 1; } .tools button { padding: 2px 10px; }
+}
+/* the smallest phones: the rolls and the own lines stand beside the slip below the title. In front of a picture its name and the button beside it do what plus and minus do */
+@media (max-width: 379.9px) and (min-height: 480.1px) { .top { display: grid; grid-template-columns: 1fr auto; gap: 4px; } .head { display: contents; } .title { grid-column: 1 / -1; } }
+@media (max-width: 359.9px), (max-width: 839.9px) and (max-height: 480px) { .far :is(#in, #out) { display: none; } }
+@media (max-width: 839.9px) and (max-height: 700px) { .whole .slot { display: none; } }
+/* hardly any room at all, as in a window seen at four times its size: only what one can do */
+@media (max-height: 320px) { .slot:has(.tip:not([hidden])), .whole .demo { display: none; } .dock .tools { flex-wrap: nowrap; } .dock .tools button { padding: 2px 10px; } }
+/* a phone held sideways, or a window seen at twice its size */
+@media (max-height: 480px) {
+  .top { --down: max(8px, env(safe-area-inset-top)); } .head { display: flex; flex-wrap: wrap; align-items: flex-start; }
+  .title { padding-block: 4px 7px; } #app .tip:not(.absent) { max-width: min(100%, 34rem); } .tools #write { min-height: 50px; padding: 0 18px; margin: 0; font-size: min(1.1875rem, 9vw); }
 }
 
-/* six names in one row of a small phone held sideways */
-@media (max-width: 839.9px) and (orientation: landscape) { .panels span { width: 100%; margin-top: 6px; font-size: 11.5px; line-height: 1.25; white-space: normal; text-align: center; } }
-@media (max-width: 839.9px) and (max-height: 480px) { .title { padding-bottom: 26px; } .title #sound { height: 40px; } .example { top: calc(max(8px, env(safe-area-inset-top)) + 38px); }
-  .walk { left: var(--edge); transform: none; } .hint { right: 210px; font-size: 14px; } }
-
-.fallback { position: fixed; inset: 0; z-index: 3; overflow: auto; padding: 110px 20px 40px; background: var(--hanji-shade); line-height: 1.6; }
+.fallback { padding: 26px 20px 40px; background: var(--hanji-shade); font-size: 1.0625rem; line-height: 1.6; }
 .fallback > * { max-width: 620px; margin-inline: auto; }
-.fallback h2 { font-size: 24px; line-height: 1.35; }
+.fallback .go { display: inline-grid; place-items: center; text-decoration: none; font-size: 1.1875rem; min-height: 54px; }
+.fallback #retry { background: none; color: inherit; box-shadow: 0 0 0 2px #2a242899 inset; }
+.fallback h2 { font-size: 1.5rem; line-height: 1.35; }
 .fallback p { margin-block: 8px 14px; }
 .fallback-pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-block: 14px 28px !important; }
 .fallback figure { margin: 0; }
 .fallback img { display: block; width: 100%; height: auto; }
 .fallback h3 { margin-top: 28px; }
-.fallback figcaption { font-size: 14px; margin-top: 5px; }
+.fallback figcaption { font-size: 1rem; margin-top: 5px; }
 .fallback ul { padding-left: 1.2em; margin-top: 10px; }
-.no3d :is(#sound, .stage, .panels, .tools, .walk, .hint, .example, .loading) { display: none; }
-.no3d body { overflow: auto; }
-.no3d .title { position: absolute; z-index: 4; }
+.no3d :is(#sound, .stage, .panels, .dock, .side, .skip, .example, .loading) { display: none; }
+.no3d body { overflow: auto; } .no3d .top { position: relative; padding-top: 14px; top: 0; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .still * { transition: none !important; animation: none !important; }

@@ -16,13 +16,13 @@ async function open(page: Page) {
 async function write(page: Page, paper = '노랑', words = TEXT) {
   await button(page, '한 줄 남기기').click();
   await button(page, /^제안/).click();
-  await expect(button(page, '제안 낙관. 바꾸기')).toBeVisible();
+  await expect(button(page, '제안 도장. 바꾸기')).toBeVisible();
   await button(page, paper).click();
   await text(page).fill(words);
 }
 /** Pins the paper and stays in front of it: any movement ends the scene that follows (reveal.spec.ts). */
 async function pin(page: Page) {
-  await button(page, '압정 꽂기').click();
+  await button(page, '여기에 붙이기').click();
   await expect(page.getByText(/^붙였어요\./).first()).toBeVisible();
   await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true });
   await expect(button(page, '한 줄 남기기')).toBeVisible();
@@ -67,8 +67,8 @@ test('one line goes up without a name or a login and is still there after a relo
   await button(page, '하양').click();
   await text(page).fill(TEXT);
   await expect(page.getByText('15자 남았어요').first()).toBeVisible();
-  await expect(button(page, '제안 낙관. 바꾸기')).toBeVisible();
-  await button(page, '벽으로 가져가기').click();
+  await expect(button(page, '제안 도장. 바꾸기')).toBeVisible();
+  await button(page, '붙일 자리 보기').click();
   await paperInHand(page); await pin(page);
   await expect(mine(page)).toHaveAccessibleName(`제안: ${TEXT}`);
   const there = await spot(page), before = await rest(page), place = (await mine(page).boundingBox())!;
@@ -84,9 +84,9 @@ test('one line goes up without a name or a login and is still there after a relo
 });
 
 test('the paper on the desk looks like the paper on the wall', async ({ page }) => {
-  await open(page); await write(page, '파랑'); await button(page, '벽으로 가져가기').focus(); await page.waitForTimeout(500);
+  await open(page); await write(page, '파랑'); await button(page, '붙일 자리 보기').focus(); await page.waitForTimeout(500);
   const desk = await rest(page), a = (await page.locator('#own-paper').boundingBox())!;
-  await button(page, '벽으로 가져가기').click(); await paperInHand(page); await pin(page);
+  await button(page, '붙일 자리 보기').click(); await paperInHand(page); await pin(page);
   // close enough that the wall shows papers in their own colour
   await button(page, '확대').click();
   const wall = await rest(page), b = (await mine(page).boundingBox())!;
@@ -96,7 +96,7 @@ test('the paper on the desk looks like the paper on the wall', async ({ page }) 
 
 test('a paper dropped where it does not belong moves to the closest fitting place', async ({ page, isMobile }) => {
   await open(page); await write(page, '검정');
-  await button(page, '벽으로 가져가기').click();
+  await button(page, '붙일 자리 보기').click();
   const from = await paperInHand(page);
   // over to the side, onto whatever is there, until the wall says that it did not fit
   const goals = [[0.86, 0.3], [0.14, 0.3], [0.5, 0.2], [0.86, 0.6]], { width, height } = page.viewportSize()!;
@@ -126,8 +126,8 @@ const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIt
 
 test('the writer chooses the panel, and the line stays on it in every arrangement', async ({ page }) => {
   await open(page); await expect(page.locator('#app[data-panels=ready]')).toBeAttached();
-  await write(page, '빨강'); await button(page, '벽으로 가져가기').click(); await paperInHand(page);
-  const choice = page.getByRole('group', { name: '어느 폭에 붙일까요' }).getByRole('button');
+  await write(page, '빨강'); await button(page, '붙일 자리 보기').click(); await paperInHand(page);
+  const choice = page.getByRole('group', { name: '어느 그림에 붙일까요' }).getByRole('button');
   await expect(choice).toHaveCount(6);
   await expect(choice.and(page.locator('[aria-pressed=true]'))).toHaveAccessibleName('까치와 호랑이');     // where one stood
   await button(page, '복주머니').click();
@@ -151,8 +151,8 @@ test('the writer chooses the panel, and the line stays on it in every arrangemen
 test('starts with the panel one is looking at, and changes it with the keyboard', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page); await expect(page.locator('#app[data-panels=ready]')).toBeAttached();
-  await button(page, '그림 보기').click(); await button(page, /^다음 폭, 붉은 양/).click();
-  await write(page, '하양'); await button(page, '벽으로 가져가기').click();
+  await button(page, '그림 보기').click(); await button(page, /^다음 그림, 붉은 양/).click();
+  await write(page, '하양'); await button(page, '붙일 자리 보기').click();
   await expect(live(page)).toContainText('붉은 양 그림');
   await page.keyboard.press('PageDown'); await expect(live(page)).toContainText('복주머니 그림에도');
   await page.keyboard.press('PageUp'); await expect(live(page)).toContainText('붉은 양 그림에도');
@@ -161,7 +161,7 @@ test('starts with the panel one is looking at, and changes it with the keyboard'
 
 test('a paper can be dragged across the border to the next panel', async ({ page, isMobile }) => {
   await open(page); await expect(page.locator('#app[data-panels=ready]')).toBeAttached();
-  await write(page, '노랑'); await button(page, '벽으로 가져가기').click(); const from = await paperInHand(page);
+  await write(page, '노랑'); await button(page, '붙일 자리 보기').click(); const from = await paperInHand(page);
   // held at the right edge, the wall moves along until the next panel is there
   await drag(page, isMobile, from, { x: page.viewportSize()!.width - 6, y: from.y }, async () => {
     await expect(page.getByText('붉은 양 그림으로 넘어왔어요.')).toBeVisible();
@@ -171,7 +171,7 @@ test('a paper can be dragged across the border to the next panel', async ({ page
 });
 
 test('the pin goes in visibly', async ({ page }) => {
-  await open(page); await write(page, '하양'); await button(page, '벽으로 가져가기').click(); await paperInHand(page);
+  await open(page); await write(page, '하양'); await button(page, '붙일 자리 보기').click(); await paperInHand(page);
   const before = await rest(page); await pin(page);
   const after = await rest(page), b = (await mine(page).boundingBox())!;
   // brass at the top edge where there was only paper, and the papers around it have come to rest again
@@ -180,7 +180,7 @@ test('the pin goes in visibly', async ({ page }) => {
 });
 
 test('an own line can be taken off, put back and stays off', async ({ page }) => {
-  await open(page); await write(page); await button(page, '벽으로 가져가기').click(); await paperInHand(page); await pin(page);
+  await open(page); await write(page); await button(page, '붙일 자리 보기').click(); await paperInHand(page); await pin(page);
   await button(page, '내 한 줄').click(); await button(page, '떼어 내기').click();
   await expect(mine(page)).toHaveCount(0);
   await button(page, '다시 붙이기').click();
@@ -196,16 +196,18 @@ test('an own line can be taken off, put back and stays off', async ({ page }) =>
 test('stops a line without mood, without words or with too many letters, and keeps what was written', async ({ page }) => {
   await open(page); await button(page, '한 줄 남기기').click();
   const alert = page.getByRole('alert');
-  await button(page, '벽으로 가져가기').click(); await expect(alert).toHaveText('불편, 제안, 바람 가운데 하나를 골라 낙관을 찍어 주세요.');
-  await button(page, /^바람/).click(); await expect(button(page, '바람 낙관. 바꾸기')).toBeVisible();
-  await button(page, '벽으로 가져가기').click(); await expect(alert).toHaveText('종이에 한 줄을 적어 주세요.');
+  await button(page, '붙일 자리 보기').click(); await expect(alert).toHaveText('종이에 한 줄을 적어 주세요.');
   await text(page).fill('가'.repeat(43));
   await expect(page.getByText('3자 넘었어요').first()).toBeVisible();
-  await button(page, '벽으로 가져가기').click(); await expect(alert).toContainText('3자만 줄여 주세요');
+  await button(page, '붙일 자리 보기').click(); await expect(alert).toContainText('3자만 줄여 주세요');
   await expect(text(page)).toHaveValue('가'.repeat(43));
-  await text(page).fill(TEXT); await button(page, '접어 두기').click();
+  // the mood is asked for last; once it is there one goes on to where one was going
+  await text(page).fill(TEXT); await button(page, '붙일 자리 보기').click(); await expect(alert).toHaveText('불편, 제안, 바람 가운데 이 글에 맞는 도장을 하나 골라 주세요.');
+  await expect(button(page, /^불편/)).toBeFocused(); await button(page, /^바람/).click(); await paperInHand(page);
+  await button(page, '다시 쓰기').click(); await expect(button(page, '바람 도장. 바꾸기')).toBeVisible(); await expect(text(page)).toHaveValue(TEXT);
+  await button(page, '닫기').click();
   await button(page, '한 줄 남기기').click(); await expect(text(page)).toHaveValue(TEXT);
-  await button(page, '벽으로 가져가기').click(); await paperInHand(page);
+  await button(page, '붙일 자리 보기').click(); await paperInHand(page);
   await button(page, '다시 쓰기').click(); await expect(text(page)).toHaveValue(TEXT);
 });
 
@@ -223,16 +225,16 @@ test('works from beginning to end with the keyboard alone and says what happens'
   };
   await to('한 줄 남기기'); await page.keyboard.press('Enter');
   await to(/^바람/); await page.keyboard.press('Enter');
-  await expect(live(page)).toContainText('바람 낙관을 찍었어요');
+  await expect(live(page)).toContainText('바람 도장을 찍었어요');
   await to('하양'); await page.keyboard.press('Space');
   await expect(live(page)).toContainText('하얀 종이로 바꿨어요');
   await to('한 줄 쓰기'); await page.keyboard.type('기다림이 짧은 새해'); await page.keyboard.press('Enter');
-  await to('벽으로 가져가기'); await page.keyboard.press('Enter');
+  await to('붙일 자리 보기'); await page.keyboard.press('Enter');
   await expect(live(page)).toContainText('하얀 종이가 필요한 자리예요'); await expect(live(page)).toContainText('옆이에요');
   await rest(page);
   await page.keyboard.press('ArrowDown');
   await expect(live(page)).toContainText('이 자리에 잘 어울려요'); await rest(page);
-  await to('압정 꽂기'); await page.keyboard.press('Enter');
+  await to('여기에 붙이기'); await page.keyboard.press('Enter');
   await expect(live(page)).toContainText('붙였어요'); await expect(live(page)).toContainText('바람: 기다림이 짧은 새해');
   // the first one ends the waiting, the second one closes the words under the picture
   await page.keyboard.press('Escape'); await expect(live(page)).toContainText('한 조각이 됐어요');
@@ -246,7 +248,7 @@ test('works from beginning to end with the keyboard alone and says what happens'
 
 test('works with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await open(page); await write(page, '빨강'); await button(page, '벽으로 가져가기').click(); await paperInHand(page); await pin(page);
+  await open(page); await write(page, '빨강'); await button(page, '붙일 자리 보기').click(); await paperInHand(page); await pin(page);
   await expect(mine(page)).toHaveCount(1);
 });
 
@@ -255,7 +257,7 @@ test('sends nothing anywhere while writing and pinning', async ({ page, baseURL 
   const sent: string[] = [];
   page.on('request', r => { if (r.method() !== 'GET' || !r.url().startsWith(baseURL!) || decodeURIComponent(r.url()).includes('등본') || r.url().includes('?')) sent.push(`${r.method()} ${r.url()}`); });
   page.on('websocket', w => sent.push(w.url()));
-  await write(page); await button(page, '벽으로 가져가기').click(); await paperInHand(page); await pin(page);
+  await write(page); await button(page, '붙일 자리 보기').click(); await paperInHand(page); await pin(page);
   await page.waitForTimeout(500);
   expect(sent.filter(s => !/^GET (data|blob):/.test(s))).toEqual([]);
   expect(await page.evaluate(() => document.cookie)).toBe('');
@@ -269,14 +271,14 @@ test('whoever starts to write while the seal is still coming down is not interru
 
 test('says so when the browser does not keep anything', async ({ page }) => {
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
-  await open(page); await write(page); await button(page, '벽으로 가져가기').click(); await paperInHand(page);
-  await button(page, '압정 꽂기').click(); await expect(page.locator('#reveal-words')).toContainText('지금만 보여요');
+  await open(page); await write(page); await button(page, '붙일 자리 보기').click(); await paperInHand(page);
+  await button(page, '여기에 붙이기').click(); await expect(page.locator('#reveal-words')).toContainText('지금만 보여요');
   await button(page, '건너뛰기').click(); await expect(page.locator('#reveal-words')).toContainText('지금만 보여요');
   await expect(mine(page)).toHaveCount(1);
 });
 
 test('a paper that is put back up although the browser keeps nothing any more says so', async ({ page }) => {
-  await open(page); await write(page); await button(page, '벽으로 가져가기').click(); await paperInHand(page); await pin(page);
+  await open(page); await write(page); await button(page, '붙일 자리 보기').click(); await paperInHand(page); await pin(page);
   await button(page, '내 한 줄').click(); await button(page, '떼어 내기').click();
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
   await button(page, '다시 붙이기').click(); await expect(page.locator('.card')).toContainText('제자리에 다시 붙였어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.');

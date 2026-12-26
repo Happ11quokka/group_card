@@ -14,7 +14,10 @@ export const PITCH = PANEL.w + 2 * BORDER, TALL = PANEL.h + 2 * BORDER;
 export const FOV = 24;
 /** how far every panel turns when the whole screen is in view */
 const TURN = 24 * Math.PI / 180, SQUEEZE = Math.cos(TURN);
-const ROW_GAP = 3.7;                                // room for the names under the panels
+const ROW_GAP = 3.7;                                // room for the names under the panels, at least
+
+/** height of the row of scrolls under an upright screen, and what is free above it, in units */
+const STRIP = 9.6, OVER = 0.6;
 
 export interface Point { x: number; y: number }
 export interface Arrangement {
@@ -29,21 +32,24 @@ export interface Arrangement {
   scrolls: Area[];
 }
 
-/** One row on wide screens, two rows of three on upright ones. Without `scrolls` the pictures get their room. */
-export function arrange(count: number, upright: boolean, scrolls = true): Arrangement {
+/**
+ * One row on wide screens, two rows of three on upright ones. Without `scrolls` the pictures get their room. `names`: how much room
+ * the names need under each row of an upright screen, in units; on a small phone that is more than usual.
+ */
+export function arrange(count: number, upright: boolean, { scrolls = true, names = ROW_GAP } = {}): Arrangement {
   const columns = upright ? Math.ceil(count / 2) : count, rows = Math.ceil(count / columns);
-  const w = columns * PITCH, h = rows * TALL + (rows - 1) * ROW_GAP;
+  const under = upright ? names : ROW_GAP, w = columns * PITCH, h = rows * TALL + (rows - 1) * under;
   const panels = Array.from({ length: count }, (_, i) => ({
-    x: (i % columns) * PITCH + BORDER, y: h - TALL - Math.floor(i / columns) * (TALL + ROW_GAP) + BORDER,
+    x: (i % columns) * PITCH + BORDER, y: h - TALL - Math.floor(i / columns) * (TALL + under) + BORDER,
   }));
   const wall: Area = { x: 0, y: 0, w, h }, folded = w * SQUEEZE, left = (w - folded) / 2, right = left + folded;
-  if (!scrolls) return { columns, panels, wall, whole: { x: left - (upright ? 0.5 : 1.5), y: -ROW_GAP, w: folded + (upright ? 1 : 3), h: h + ROW_GAP + 0.6 }, scrolls: [] };
+  if (!scrolls) return { columns, panels, wall, whole: { x: left - (upright ? 0.5 : 1.5), y: -under, w: folded + (upright ? 1 : 3), h: h + under + OVER }, scrolls: [] };
   if (upright) {
     // the scrolls hang side by side under the second row
-    const strip = 9.6, gap = 0.9, sw = (folded - 3 * gap) / 4;
+    const strip = STRIP, gap = 0.9, sw = (folded - 3 * gap) / 4;
     return {
-      columns, panels, wall, whole: { x: left - 0.5, y: -ROW_GAP - strip, w: folded + 1, h: h + ROW_GAP + strip + 0.6 },
-      scrolls: [0, 1, 2, 3].map(i => ({ x: left + i * (sw + gap), y: -ROW_GAP - strip, w: sw, h: strip })),
+      columns, panels, wall, whole: { x: left - 0.5, y: -under - strip, w: folded + 1, h: h + under + strip + OVER },
+      scrolls: [0, 1, 2, 3].map(i => ({ x: left + i * (sw + gap), y: -under - strip, w: sw, h: strip })),
     };
   }
   // two above each other on both sides
@@ -52,6 +58,17 @@ export function arrange(count: number, upright: boolean, scrolls = true): Arrang
     columns, panels, wall, whole: { x: left - side, y: -ROW_GAP, w: folded + 2 * side, h: h + 2 * ROW_GAP },
     scrolls: [left - side + 0.7, right + side - 0.7 - sw].flatMap(x => [h - sh, 0].map(y => ({ x, y, w: sw, h: sh }))),
   };
+}
+
+/**
+ * For an upright screen on which `width` x `height` CSS pixels are free: the room for names of `high` pixels in units, as for
+ * `arrange`, and how wide a name may be. The smaller the pictures get, the more of them is needed for letters that stay the same.
+ */
+export function roomForNames(count: number, width: number, height: number, high: number): { names: number; wide: number } {
+  const columns = Math.ceil(count / 2), rows = 2, rest = rows * TALL + STRIP + OVER, across = columns * PITCH * SQUEEZE + 1;
+  const scale = (names: number) => Math.min(width / across, height / (rest + rows * names)), usual = scale(ROW_GAP);
+  const k = usual * ROW_GAP >= high ? usual : Math.min(width / across, Math.max(1, height - rows * high) / rest);
+  return { names: Math.max(ROW_GAP, high / k), wide: PITCH * SQUEEZE * k };
 }
 
 /** The painting itself as an area of the wall. */
