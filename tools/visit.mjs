@@ -13,8 +13,8 @@ await Promise.all([['phone', 390, 844, 3, true], ['pc', 1440, 900, 1, false]].ma
   const t = Date.now(); await page.goto(url); await page.locator('#app[data-panels=ready]').waitFor(); const ready = Date.now() - t; await page.waitForTimeout(500); open = false;
   await page.screenshot({ path: `${dir}/${name}-1-open.png` });
   await page.locator('#write').click(); await page.getByText('제안', { exact: true }).first().click();
-  await page.getByRole('textbox').fill('등본 한 장이면 다 되는 새해'); await page.screenshot({ path: `${dir}/${name}-2-write.png` });
-  await page.getByRole('button', { name: '벽으로 가져가기' }).click(); const pin = page.getByRole('button', { name: '압정 꽂기' }); await pin.waitFor(); await page.waitForTimeout(1500); await pin.click();
+  await page.getByRole('textbox').first().fill('등본 한 장이면 다 되는 새해'); await page.waitForTimeout(1600); await page.screenshot({ path: `${dir}/${name}-2-write.png` });
+  await page.getByRole('button', { name: '벽으로 가져가기' }).click(); const pin = page.getByRole('button', { name: '압정 꽂기' }); await pin.waitFor(); await page.waitForTimeout(1500); await page.screenshot({ path: `${dir}/${name}-2b-carry.png` }); await pin.click();
   await page.getByRole('button', { name: '병풍 전체 보기' }).waitFor({ timeout: 45000 }); await page.screenshot({ path: `${dir}/${name}-3-reveal.png` });
   const total = Math.round((Date.now() - t) / 1000);
   await page.reload(); await page.locator('#app[data-panels=ready]').waitFor(); const kept = await page.getByRole('button', { name: /내 한 줄/ }).first().isVisible();
