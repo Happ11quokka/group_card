@@ -1,0 +1,73 @@
+@font-face { font-family: Gaegu; font-weight: 700; font-display: swap; src: url('@fontsource/gaegu/files/gaegu-korean-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Nanum Pen Script'; font-weight: 400; font-display: swap; src: url('@fontsource/nanum-pen-script/files/nanum-pen-script-korean-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Gowun Batang'; font-weight: 700; font-display: swap; src: url('@fontsource/gowun-batang/files/gowun-batang-korean-700-normal.woff2') format('woff2'); }
+@font-face { font-family: Gaegu; font-weight: 700; font-display: swap; unicode-range: U+0-FF, U+2010-2026; src: url('@fontsource/gaegu/files/gaegu-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Nanum Pen Script'; font-weight: 400; font-display: swap; unicode-range: U+0-FF, U+2010-2026; src: url('@fontsource/nanum-pen-script/files/nanum-pen-script-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Gowun Batang'; font-weight: 700; font-display: swap; unicode-range: U+0-FF, U+2010-2026; src: url('@fontsource/gowun-batang/files/gowun-batang-latin-700-normal.woff2') format('woff2'); }
+
+:root {
+  --hanji: #f6efe0; --hanji-shade: #e6dbc8; --ink: #2a2428; --brick: #a8321f;
+  --edge: max(14px, env(safe-area-inset-left)); --foot: max(14px, env(safe-area-inset-bottom));
+  font-family: 'Gowun Batang', serif; font-weight: 700; color: var(--ink); background: var(--hanji-shade);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { overflow: hidden; overscroll-behavior: none; word-break: keep-all; }
+#app { min-height: 100%; }
+[hidden] { display: none !important; }
+
+.stage { position: fixed; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.stage.dragging { cursor: grabbing; }
+.stage:focus-visible { outline: none; }
+.stage:focus-visible::after { content: ''; position: absolute; inset: 5px; border: 3px solid var(--brick); pointer-events: none; }
+canvas { display: block; width: 100%; height: 100%; }
+
+/* The same wall as text: 100 CSS px per panel unit, moved together with the camera. */
+.texts { position: absolute; left: 0; top: 0; transform-origin: 0 0; opacity: 0; pointer-events: none; }
+.texts ul { list-style: none; padding: 0; }
+.texts li { position: absolute; overflow: hidden; line-height: 1.1; }
+.picture { position: absolute; inset: 0; }
+
+.title, .example, .tools button {
+  background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 2px 3px #3a241826, 0 8px 20px #3a241833;
+}
+.title { position: fixed; z-index: 2; left: var(--edge); top: max(14px, env(safe-area-inset-top)); padding: 13px 20px 13px 30px; pointer-events: none; }
+/* saekdong edge */
+.title::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px;
+  background: linear-gradient(#c8321f 0 20%, #f0b429 0 40%, #1f4fa3 0 60%, #2c7a56 0 80%, #ef8fa5 0); }
+.title h1 { font-size: clamp(21px, 2.1vw, 30px); line-height: 1.2; letter-spacing: -.02em; }
+.title p { margin-top: 4px; font-size: clamp(12.5px, 1vw, 15px); line-height: 1.4; }
+
+.status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; pointer-events: none; }
+#app:not([aria-busy='true']) .loading { display: none; }
+#app[aria-busy='true'] :is(.tools, .stage) { visibility: hidden; }
+
+.example { position: fixed; z-index: 2; left: var(--edge); bottom: var(--foot); padding: 10px 14px; font-size: 14px; line-height: 1.35; pointer-events: none; }
+.example b { color: var(--brick); }
+
+.tools { position: fixed; z-index: 2; right: max(14px, env(safe-area-inset-right)); bottom: var(--foot); display: flex; gap: 8px; }
+.tools button, .fallback button { border: 0; min-width: 46px; height: 46px; padding: 0 16px; font: inherit; font-size: 16px; color: inherit; cursor: pointer; }
+.tools button:not(#toggle) { padding: 0; font-size: 22px; line-height: 1; }
+#toggle, .fallback button { background: var(--brick); color: #fff6e6; }
+.tools button:hover { filter: brightness(1.06); }
+.tools button:active { transform: translateY(1px); }
+:is(.tools, .fallback) button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tools button:disabled { color: #2a242866; cursor: default; }
+
+@media (max-width: 520px) {
+  .example { font-size: 13px; max-width: calc(100vw - 236px); padding: 7px 11px; }
+  .title { padding: 10px 15px 10px 24px; }
+}
+
+.fallback { position: fixed; inset: 0; z-index: 3; overflow: auto; padding: 110px 20px 40px; background: var(--hanji-shade); line-height: 1.6; }
+.fallback > * { max-width: 620px; margin-inline: auto; }
+.fallback h2 { font-size: 24px; line-height: 1.35; }
+.fallback p { margin-block: 8px 14px; }
+.fallback img { display: block; width: min(100%, 420px); margin-block: 28px; }
+.fallback ul { padding-left: 1.2em; margin-top: 10px; }
+.no3d :is(.stage, .tools, .example, .loading) { display: none; }
+.no3d body { overflow: auto; }
+.no3d .title { position: absolute; z-index: 4; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

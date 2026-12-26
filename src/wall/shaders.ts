@@ -1,0 +1,131 @@
+// All colours are plain sRGB numbers from texture to screen (no colour space conversion anywhere),
+// so that averages on screen can be compared directly with the painting.
+
+/** Paper: one instanced quad per sheet, drawn back to front. The quad is larger than the paper; the rest holds its shadow. */
+export const paperVertex = /* glsl */`
+attribute vec4 iPlace;    // x, y, w, h of the paper
+attribute vec4 iForm;     // turn, curl, kind of paper, seed
+attribute vec4 iTint;     // own colour, 1 = written on in white
+attribute vec4 iInk;      // place of the writing in the ink texture
+attribute vec4 iInkBox;   // centre and half size of the writing, in units
+attribute vec4 iPin;      // kind (-1 none), x, y, turn
+
+varying vec2 vCell; varying vec2 vLocal; varying vec2 vWorld;
+varying vec4 vForm; varying vec4 vTint; varying vec4 vInk; varying vec4 vInkBox; varying vec4 vPin; varying vec2 vSize;
+
+void main() {
+  vCell = position.xy + .5;                                  // 0..1 over the atlas cell, paper fills .1 to .9
+  vLocal = position.xy * iPlace.zw / .8;
+  float c = cos(iForm.x), s = sin(iForm.x);
+  vWorld = iPlace.xy + mat2(c, s, -s, c) * vLocal;
+  vForm = iForm; vTint = iTint; vInk = iInk; vInkBox = iInkBox; vPin = iPin; vSize = iPlace.zw;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(vWorld, 0., 1.);
+}`;
+
+export const paperFragment = /* glsl */`
+uniform sampler2D uSheets, uInk, uPins, uPainting;
+uniform float uFar;                                          // 0 reading distance .. 1 whole picture
+uniform vec2 uPanel;
+
+varying vec2 vCell; varying vec2 vLocal; varying vec2 vWorld;
+varying vec4 vForm; varying vec4 vTint; varying vec4 vInk; varying vec4 vInkBox; varying vec4 vPin; varying vec2 vSize;
+
+vec4 paper(vec2 cell, float blur) {
+  float k = floor(vForm.z + .5); vec2 at = vec2(mod(k, 4.), 1. - floor(k / 4.));
+  return texture2D(uSheets, (at + clamp(cell, .012, .988)) / vec2(4., 2.), blur);
+}
+vec4 prop(float k, vec2 p, float blur) {
+  vec2 inside = step(abs(p), vec2(.5));
+  return texture2D(uPins, vec2((k + clamp(p.x + .5, .01, .99)) / 4., clamp(p.y + .5, .01, .99)), blur) * inside.x * inside.y;
+}
+vec2 turn(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x); }
+
+void main() {
+  float curl = vForm.y, low = 1. - vCell.y;
+  vec4 sheet = paper(vCell, 0.);
+  float grain = sheet.r / .886;                              // atlas papers have a mean of 226
+
+  // Light comes from the upper left, so shadows fall to the lower right on every sheet, however it is turned.
+  float lift = .022 + .02 * uFar + curl * .05 * low * low;
+  vec2 fall = turn(vec2(lift * .75, -lift), vForm.x) / (vSize / .8);
+  float shade = paper(vCell - fall, 3.2).a * .30 + paper(vCell - fall * .45, 1.6).a * .22;
+
+  // ---- the sheet's own look
+  vec3 own = vTint.rgb;
+  vec3 near = own * mix(1., grain, .95) + (grain - 1.) * .12;
+
+  // ---- from afar the paper takes on the painting; every sheet shows it slightly shifted, like a cut-out piece
+  vec2 shift = (vec2(fract(vForm.w * 7.13), fract(vForm.w * 13.7)) - .5) * .07;
+  // First only the broad colours soak in, like dye; the drawing itself becomes sharp near the end.
+  float soak = 4. * (1. - smoothstep(.22, .72, uFar));
+  vec2 at = (vWorld + shift) / uPanel, texel = fwidth(vWorld) / uPanel * vec2(textureSize(uPainting, 0));
+  vec3 paint = textureLod(uPainting, at, max(soak, log2(max(max(texel.x, texel.y), 1.)))).rgb;
+  float tone = (fract(vForm.w * 29.3) - .5) * .085;          // papers stay a little different from each other
+  vec3 far = (paint + tone) * mix(1., grain, .8);
+  float k = smoothstep(.14, .84, uFar) * .93;
+  vec3 col = mix(near, far, k);
+
+  // bent paper: the lifted lower edge catches light, the bend above it is darker
+  col *= 1. + curl * (.10 * smoothstep(.42, .1, vCell.y) - .09 * smoothstep(.2, .45, vCell.y) * smoothstep(.8, .5, vCell.y));
+  // paper has a thickness: light rim at the top left, dark rim at the lower right
+  vec2 rim = turn(vec2(-.012, .012) * (1. + uFar), vForm.x) / (vSize / .8);
+  float edge = paper(vCell + rim, 1.).a - paper(vCell - rim, 1.).a;
+  col -= edge * (.10 + .10 * uFar);
+
+  // ---- writing
+  vec2 q = (vLocal - vInkBox.xy) / vInkBox.zw;
+  vec2 inkUv = vInk.xy + vInk.zw * (clamp(q, -1., 1.) * .5 + .5);
+  float cover = texture2D(uInk, inkUv, -.6).r;
+  float soft = clamp(fwidth(cover) * .75, .08, .5);          // stays crisp when the letters are magnified
+  cover = mix(cover, smoothstep(.45 - soft, .45 + soft, cover), .75) * step(max(abs(q.x), abs(q.y)), 1.);
+  vec3 pen = vTint.a > .5 ? vec3(.99, .96, .89) : mix(vec3(.12, .10, .13), vec3(.10, .17, .40), step(.72, fract(vForm.w * 5.7)));
+  col = mix(col, pen, cover * .92 * (1. - .86 * smoothstep(.35, .85, uFar)));
+
+  // ---- result, premultiplied: shadow, then paper
+  float a = sheet.a;
+  vec4 result = vec4(col * a, a + shade * (1. - a));
+
+  // ---- pin or tape
+  if (vPin.x > -.5) {
+    float size = vPin.x > 1.5 ? .40 : .125;
+    vec2 p = turn(vLocal - vPin.yz, vPin.w) / size;
+    vec2 d = turn(vec2(.022, -.032), vForm.x + vPin.w) / size * (vPin.x > 1.5 ? .25 : 1.);
+    float ps = prop(vPin.x, p - d, 2.5).a * (vPin.x > 1.5 ? .12 : .42);
+    result.rgb *= 1. - ps; result.a = max(result.a, ps);
+    vec4 pin = prop(vPin.x, p, 0.);
+    if (vPin.x > 1.5) { pin.rgb = mix(pin.rgb, own, .12); pin.a *= .9; }
+    pin.rgb = mix(pin.rgb, paint, k * .75);
+    result = vec4(pin.rgb * pin.a, pin.a) + result * (1. - pin.a);
+  }
+  gl_FragColor = result;
+}`;
+
+/** The hanji wall with the mounted panel's silk border and its shadow. */
+export const wallVertex = /* glsl */`
+varying vec2 vWorld;
+void main() { vWorld = (modelMatrix * vec4(position, 1.)).xy; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 0., 1.); }`;
+
+export const wallFragment = /* glsl */`
+uniform sampler2D uWall, uSilk, uPainting;
+uniform vec2 uPanel; uniform float uFar;
+varying vec2 vWorld;
+float box(vec2 p, vec2 half_) { vec2 d = abs(p) - half_; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+float frame(vec2 p, vec2 half_) { vec2 d = abs(p) - half_; return max(d.x, d.y); }
+void main() {
+  vec2 mid = uPanel * .5, p = vWorld - mid;
+  vec3 col = texture2D(uWall, vWorld / 7.).rgb;
+  // New Year morning light from the upper left
+  col *= mix(1.05, .86, smoothstep(-14., 16., p.x - p.y * .8));
+  float d = frame(p, mid);
+  float border = .34, aa = fwidth(d);
+  float fall = box(p - vec2(.28, -.42), mid + border);
+  col *= 1. - .28 * exp(-max(fall, 0.) * 1.5) - .22 * exp(-max(box(p, mid + border), 0.) * 9.);
+  vec3 silk = texture2D(uSilk, vWorld / 2.4).rgb * 1.15;
+  silk *= .88 + .24 * smoothstep(0., .10, border - d) * smoothstep(.0, .16, d);
+  silk = mix(silk, vec3(.83, .66, .36), smoothstep(aa, 0., abs(d - .10) - .018) * .85);
+  col = mix(col, silk, smoothstep(aa, -aa, d - border));
+  // board behind the sheets, in case a torn edge lets it show
+  vec3 board = mix(vec3(.80, .74, .64), texture2D(uPainting, vWorld / uPanel).rgb, .35 + .6 * uFar) * .8;
+  col = mix(col, board, smoothstep(aa, -aa, d));
+  gl_FragColor = vec4(col, 1.);
+}`;
