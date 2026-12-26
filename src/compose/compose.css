@@ -116,7 +116,7 @@
 .desk.tight { --p: min(var(--widest), (var(--room) - 118px - var(--notice, 0px)) / var(--high)); }
 .tight .tray { display: none; }
 .tight .cloth { padding-top: 20px; gap: 12px; }
-.tight .notice { font-size: 14.5px; padding: 6px 12px; }
+.tight .notice:not(:empty) { font-size: 14.5px; padding: 6px 12px; }
 
 /* low and wide: a phone held sideways */
 @media (max-height: 520px) and (min-width: 600px) {

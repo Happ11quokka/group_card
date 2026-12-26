@@ -81,7 +81,7 @@ export class Desk {
     parent.append(this.box);
     this.paper = el(this.box, '#own-paper'); this.text = el(this.box, '#line-text'); this.count = el(this.box, '#line-count');
     this.notice = el(this.box, '#desk-notice'); this.seal = el(this.box, '#seal'); this.marks = el(this.box, '#line-marks');
-    this.pieces = new Decorator(this.paper, el(this.paper, '.skins'), art, { words: () => this.words(), changed: () => this.stuck(), say: hooks.say, calm: hooks.calm });
+    this.pieces = new Decorator(this.paper, el(this.paper, '.skins'), art, { words: () => this.words(), changed: () => { this.warn(''); this.stuck(); }, refuse: text => this.warn(text), say: hooks.say, calm: hooks.calm });
     this.marks.style.fontFamily = this.text.style.fontFamily = HAND.font.replace(/^.*#px /, '');
 
     this.box.querySelectorAll<HTMLElement>('[data-tray]').forEach(b => b.onclick = () => this.pull(b.dataset.tray as Tray));
@@ -170,11 +170,10 @@ export class Desk {
   /** A button in the drawer: a touch sticks the piece on, pulling takes it along. */
   private offer(b: HTMLElement, kind: string) {
     let from: PointerEvent | undefined, pulled = false;
-    b.addEventListener('pointerdown', e => { from = e; pulled = false; });
+    b.addEventListener('pointerdown', e => { from = e; pulled = false; b.setPointerCapture(e.pointerId); });   // a quick mouse has left the button at once
     b.addEventListener('pointermove', e => {
       if (!from || pulled || e.pointerId !== from.pointerId || !e.buttons || Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) < 9) return;
-      pulled = true; if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);
-      this.pieces.pull(kind, e);
+      pulled = true; this.pieces.pull(kind, e);
     });
     for (const t of ['pointerup', 'pointercancel'] as const) b.addEventListener(t, () => { from = undefined; });
     b.addEventListener('click', e => { if (pulled && e.detail) { pulled = false; return; } this.pieces.add(kind); });

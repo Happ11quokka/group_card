@@ -111,7 +111,7 @@ export function drawPieces(c: HTMLCanvasElement, px: number, draft: Draft, t: Fi
     g.shadowColor = `rgba(40,20,12,${0.5 - lift * 0.18})`; g.shadowBlur = px * (0.008 + lift * 0.03); g.shadowOffsetX = px * (0.002 + lift * 0.008); g.shadowOffsetY = px * (0.005 + lift * 0.022);
     paint(g, picture, p.size * px * (1 + lift * 0.06)); g.restore();
   }
-  g.save(); g.globalCompositeOperation = 'destination-out'; g.lineJoin = 'round'; g.lineWidth = 2 * px * (0.0035 + 0.04 * t.size);
+  g.save(); g.globalCompositeOperation = 'destination-out'; g.lineJoin = 'round'; g.lineWidth = 2 * px * (0.0055 + 0.045 * t.size);
   eachRow(g, t, px, (r, x, y) => g.strokeText(r, x, y));
   g.restore();
   if (draft.form !== 'postcard') return;

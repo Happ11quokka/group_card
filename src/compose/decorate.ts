@@ -10,6 +10,8 @@ interface Hooks {
   words(): { text: Fitted; taken: Box[] };
   /** pieces have changed, or another one is picked */
   changed(): void;
+  /** seen and heard: why a piece cannot be added */
+  refuse(text: string): void;
   say(text: string): void;
   calm(): boolean;
 }
@@ -82,7 +84,7 @@ export class Decorator {
     const i = this.draft.stickers.indexOf(p); this.draft.stickers.splice(i, 1); this.hold = undefined;
     const next = this.draft.stickers[Math.min(i, this.draft.stickers.length - 1)], keyboard = this.layer.contains(document.activeElement);
     this.pick(undefined); this.hooks.say(`${josa(this.name(p), '을', '를')} 떼어 냈어요.`);
-    if (keyboard) { if (next) this.boxes.get(next)!.focus({ preventScroll: true }); else this.paper.closest('.desk')?.querySelector<HTMLElement>('.drawer.open button')?.focus({ preventScroll: true }); }
+    if (keyboard) { if (next) this.boxes.get(next)!.focus({ preventScroll: true }); else this.paper.closest('.desk')?.querySelector<HTMLElement>('.set:not([hidden]) button')?.focus({ preventScroll: true }); }
   }
 
   pick(piece: Sticker | undefined) { this.chosen = piece; this.corner = [1, 1]; this.show(); this.hooks.changed(); }
@@ -193,7 +195,7 @@ export class Decorator {
     return freePlace([...this.hooks.words().taken, ...others], this.draft.form, size, ratio(kind));
   }
   private make(kind: string): Sticker | undefined {
-    if (this.draft.stickers.length >= MOST) { this.hooks.say(`한 장에 ${MOST}개까지 붙일 수 있어요. 하나를 떼면 더 붙일 수 있어요.`); return undefined; }
+    if (this.draft.stickers.length >= MOST) { this.hooks.refuse(`한 장에 ${MOST}개까지 붙일 수 있어요. 하나를 떼면 더 붙일 수 있어요.`); return undefined; }
     // hands do not stick things on perfectly straight
     const n = this.draft.stickers.length, rot = [-0.12, 0.09, -0.05, 0.14, -0.09, 0.05][n % 6];
     return this.kept({ kind, ...this.free(kind), size: usualSize(this.draft.form), rot });
