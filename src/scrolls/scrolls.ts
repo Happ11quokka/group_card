@@ -94,7 +94,9 @@ export class Scrolls {
     this.layer.append(names, this.wayIn, this.back, ...this.all.map(j => j.box), this.bar); app.append(this.layer);
 
     this.back.onclick = () => this.close(); this.back.onmousedown = e => e.preventDefault();       // keeps the focus in the scroll
-    el(this.bar, '[data-do=close]').onclick = () => this.close();
+    const away = el(this.bar, '[data-do=close]'); away.onclick = () => this.close();
+    // while one is writing, the buttons beside it are hidden: if it took the focus already now, they would come back and push it away from under the pointer
+    away.onmousedown = e => e.preventDefault();
     this.go.onclick = () => this.write();
     this.layer.addEventListener('keydown', e => this.key(e));
     this.layer.addEventListener('wheel', e => {

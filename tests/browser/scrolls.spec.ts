@@ -185,3 +185,8 @@ test('a roll does not call the visitor’s own line an example', async ({ page, 
   await touch(page, isMobile, '땅'); await expect(bar).toHaveText('내 글 말고는 모두 가상의 예시예요'); await expect(open(page)).toHaveAccessibleDescription(/내 글 말고는 모두 가상의 예시예요/);
   await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0); await touch(page, isMobile, '물'); await expect(bar).toHaveText('당기면 앞의 글이 나와요. 모두 가상의 예시예요');
 });
+
+test('one press rolls the paper up, also while one is still writing', async ({ page, isMobile }) => {
+  await whole(page); await touch(page, isMobile, '불'); await button(page, '이어 쓰기').click(); await field(page).fill('저도 그래요'); const away = button(page, '말아 두기');
+  await (isMobile ? away.tap() : away.click()); await expect(open(page)).toHaveCount(0);
+});
