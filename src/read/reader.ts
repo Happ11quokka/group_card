@@ -40,7 +40,7 @@ class Held {
   box = document.createElement('div'); sheet = document.createElement('div');
   w = 1; h = 1; t = 0; goal: 'hand' | 'wall' | 'floor' = 'hand'; fallen = 0;
   /** where a finger has pulled it, and how it leans */
-  pull = { x: 0, y: 0 }; lean = { x: 0, y: 0 }; leanTo = { x: 0, y: 0 }; gripped = false;
+  pull = { x: 0, y: 0 }; lean = { x: 0, y: 0 }; leanTo = { x: 0, y: 0 }; gripped = false; then?: () => void;
   constructor(readonly paper: Paper) {
     this.box.className = 'held'; this.box.setAttribute('aria-hidden', 'true');
     this.sheet.className = `held-sheet${paper.dark ? ' dark' : ''}`; this.box.append(this.sheet);
@@ -109,6 +109,9 @@ export class Reader {
     this.back = undefined; this.scene.changed();
   }
 
+  /** Runs once the paper has reached the hand, at once if it is there; never if it is put back before. */
+  whenHeld(run: () => void) { if (this.held?.t === 1) run(); else if (this.held) this.held.then = run; }
+
   /** A few words under the paper. */
   note(text = '') { const n = el(this.box, '#hand-note'); n.textContent = text; n.hidden = !text; }
 
@@ -149,12 +152,13 @@ export class Reader {
     let moving = false; const { wall } = this.scene;
     for (const held of [this.held, ...this.leaving]) {
       if (!held) continue;
-      const before = held.t; held.t = Math.min(1, Math.max(0, held.t + (held.goal === 'hand' ? dt / LEAVE : held.goal === 'wall' ? -dt / RETURN : 0)));
+      const before = held.t; held.t = Math.min(1, Math.max(0, held.t + Math.max(0, dt) * (held.goal === 'hand' ? 1 / LEAVE : held.goal === 'wall' ? -1 / RETURN : 0)));
       if (held.goal === 'floor') held.fallen = Math.min(1, held.fallen + dt / FALL);
       // springs back softly
       const soft = Math.exp(-dt / 70);
       for (const k of ['x', 'y'] as const) { held.lean[k] = mix(held.leanTo[k], held.lean[k], soft); if (!held.gripped) held.pull[k] *= soft; }
-      if (held.t !== before || held.goal !== 'hand' || Math.hypot(held.pull.x, held.pull.y) > 0.3 || Math.hypot(held.lean.x - held.leanTo.x, held.lean.y - held.leanTo.y) > 0.004) moving = true;
+      if (before < 1 || held.goal !== 'hand' || Math.hypot(held.pull.x, held.pull.y) > 0.3 || Math.hypot(held.lean.x - held.leanTo.x, held.lean.y - held.leanTo.y) > 0.004) moving = true;
+      if (held === this.held && held.t === 1 && held.then) { this.update(this.scene.camera); const { then } = held; held.then = undefined; then(); }
       if (held.goal === 'wall' && held.t <= 0) this.landed(held);
       if (held.goal === 'floor' && held.fallen >= 1) { this.leaving = this.leaving.filter(l => l !== held); held.box.remove(); }
     }

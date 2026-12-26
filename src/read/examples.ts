@@ -132,26 +132,31 @@ export class Examples {
       this.show(panel);
       const done = () => {
         show(); this.onStamp?.(there); this.scene.say(there ? '나도요 도장을 찍었어요.' : '나도요 도장을 취소했어요.');
-        this.reader.note(there && !kept ? '이 브라우저는 저장을 막아 두어서, 도장이 지금만 보여요.' : '');
+        if (this.reader.ref === ref) this.reader.note(there && !kept ? '이 브라우저는 저장을 막아 두어서, 도장이 지금만 보여요.' : '');
       };
       if (calm()) { done(); return; }
       busy = true;
       if (!there) { print.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], 220).onfinish = () => { busy = false; done(); }; return; }
-      print.hidden = false; const a = tool.getBoundingClientRect(), b = print.getBoundingClientRect(); print.hidden = true;
-      const flying = tool.cloneNode() as HTMLElement; flying.classList.add('flying'); flying.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
-      this.scene.app.append(flying); tool.style.visibility = 'hidden';
-      const k = b.width * 1.02 / a.width, dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.bottom - a.bottom + b.height * 0.06;
-      const over = `translate(${dx}px, ${dy - 90}px) scale(${k * 1.06}) rotate(-7deg)`, down = `translate(${dx}px, ${dy}px) scale(${k})`;
-      flying.animate([
-        { transform: 'none', easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: over, offset: 0.42, easing: 'cubic-bezier(.8,0,1,.8)' }, { transform: down, offset: 0.54 },
-        { transform: `${down} scale(1.03, .96)`, offset: 0.6 }, { transform: down, offset: 0.7, easing: 'cubic-bezier(.3,0,.3,1)' }, { transform: 'none' },
-      ], { duration: 880 }).onfinish = () => { flying.remove(); tool.style.visibility = ''; busy = false; };
-      setTimeout(() => {
-        done(); navigator.vibrate?.(18); this.reader.jolt();
+      this.reader.whenHeld(() => this.press(tool, print, () => {
+        done(); navigator.vibrate?.(18); if (this.reader.ref === ref) this.reader.jolt();
         // the ink is still wet
         print.animate([{ filter: 'brightness(.72) saturate(1.4)' }, { filter: 'none' }], { duration: 1500, easing: 'ease-out' });
-      }, 880 * 0.54);
+      }, () => { busy = false; }));
     };
+  }
+
+  /** The wooden stamp goes from its button to the place of the print and back. `hit` = it is down. */
+  private press(tool: HTMLElement, print: HTMLElement, hit: () => void, over: () => void) {
+    print.hidden = false; const a = tool.getBoundingClientRect(), b = print.getBoundingClientRect(); print.hidden = true;
+    const flying = tool.cloneNode() as HTMLElement; flying.classList.add('flying'); flying.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
+    this.scene.app.append(flying); tool.style.visibility = 'hidden';
+    const k = b.width * 1.02 / a.width, dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.bottom - a.bottom + b.height * 0.06;
+    const above = `translate(${dx}px, ${dy - 90}px) scale(${k * 1.06}) rotate(-7deg)`, down = `translate(${dx}px, ${dy}px) scale(${k})`, ms = 880, at = 0.54;
+    flying.animate([
+      { transform: 'none', easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: above, offset: 0.42, easing: 'cubic-bezier(.8,0,1,.8)' }, { transform: down, offset: at },
+      { transform: `${down} scale(1.03, .96)`, offset: 0.6 }, { transform: down, offset: 0.7, easing: 'cubic-bezier(.3,0,.3,1)' }, { transform: 'none' },
+    ], { duration: ms }).onfinish = () => { flying.remove(); tool.style.visibility = ''; over(); };
+    setTimeout(hit, ms * at);
   }
 
   /** Brings the prints on a panel up to date. Call it when its paper is up. */
