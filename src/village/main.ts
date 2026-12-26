@@ -36,8 +36,10 @@ function showDeed() {
     if (button instanceof HTMLAnchorElement) button.href = deed.href!; else { button.type = 'button'; button.addEventListener('click', () => deed.run?.()); } return button;
   }));
   if (held) box.querySelector<HTMLElement>('a, button')?.focus();
-  $('lanterns').hidden = walking || here !== 'yard' || !state; $('hint').hidden ||= here === 'yard';
+  $('lanterns').hidden = walking || here !== 'yard' || !state; $('hint').hidden ||= here === 'yard'; tighten();
 }
+/** Very large letters on a small window: everything a little smaller, so that what is above and below do not meet. */
+function tighten() { page.classList.remove('tight'); page.classList.toggle('tight', page.querySelector('header')!.getBoundingClientRect().bottom + 8 > $('foot').getBoundingClientRect().top); }
 
 // What people have made together: the folding screens and a lantern for every 나도요. All of it is said in words as well.
 let state: State | undefined;
@@ -54,11 +56,13 @@ function made(at: PlaceId) {
   if (at !== 'yard') return '';
   return ` ${state.lines ? `지금까지 모두의 한 줄 ${number(state.lines)}개가 붙었어요.` : '병풍에는 아직 글이 없어요. 첫 한 줄을 기다려요.'} ${state.metoo ? '' : '청사초롱은 아직 켜지지 않았어요. '}${lit(state)}.`;
 }
+const told = (at: PlaceId) => PLACES.find(p => p.id === at)!.told + made(at);
 const full = $<HTMLDialogElement>('full'); $('full-close').onclick = () => full.close(); full.addEventListener('pointerdown', e => { if (e.target === full) full.close(); });
 function know(now: State) {
   state = now; const n = now.screens - 1; $('lanterns').textContent = lit(now);
   $('full-list').replaceChildren(...Array.from({ length: n }, (_, i) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = toWall(n - i); a.textContent = `${n - i}번째 병풍`; li.append(a); return li; }));
   offer('gate', enter, ...n ? [{ label: '다 채운 병풍 보기', ...n > 1 ? { run: () => full.showModal() } : { href: toWall(1) } }] : []); showDeed();
+  if (status.textContent && !walking) status.textContent = told(here);                         // it came late, or has changed since somebody was told
 }
 offer('yard', { label: '함께 쓰는 병풍 보기', href: toWall() });
 
@@ -84,11 +88,11 @@ async function open() {
         $('hint').hidden = true; if (to && $('deed').contains(document.activeElement)) buttons[PLACES.findIndex(p => p.id === to)].focus();              // its button goes away
         show(here, true); if (to) status.textContent = `${PLACES.find(p => p.id === to)!.towards} 가고 있어요.`;
       },
-      stands(at, asked) { $('hint').hidden = true; const moved = at !== here; show(at); if (asked || moved) status.textContent = PLACES.find(p => p.id === at)!.told + made(at); },
+      stands(at, asked) { $('hint').hidden = true; const moved = at !== here; show(at); if (asked || moved) status.textContent = told(at); },
       lost: () => flat('마을 그림이 멈췄어요', '다시 열어 보거나, 쉬운 화면에서 한 줄을 쓸 수 있어요.', true),
     });
   } catch (e) { console.error(e); return flat('마을을 열지 못했어요', '인터넷 연결을 확인하고 다시 열어 주세요. 한 줄 쓰기는 쉬운 화면에서도 할 수 있어요.', true); }
-  const v = village; v.still = calm.on; calm.onChange(() => { v.still = calm.on; }); new ResizeObserver(() => v.resize()).observe(stage);
+  const v = village; v.still = calm.on; calm.onChange(() => { v.still = calm.on; }); new ResizeObserver(() => v.resize()).observe(stage); new ResizeObserver(tighten).observe($('foot'));
   void import('./examples').then(e => e.examples()).then(sheets => v.add(sheets, { place: 'study', press: () => afterPress(read) })).catch(console.error);        // the button leads to the same words
   const things = await import('./stands').then(s => s.stands(v, { yard: () => afterPress(() => leave(toWall())), full: n => afterPress(() => leave(toWall(n))) })).catch(e => { console.error(e); return undefined; });       // without them the buttons still lead there
   const learn = (now: State | undefined, first = false) => { if (!now) return; know(now); things?.show(now, first); };

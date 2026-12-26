@@ -25,7 +25,7 @@ h1 { font-size: 1.25rem; line-height: 1.2; letter-spacing: -.02em; }
 
 .foot { position: fixed; z-index: 2; left: 12px; right: 12px; bottom: var(--foot); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
 .foot > * { pointer-events: auto; }
-.hint { padding: 6px 16px; pointer-events: none; }
+.hint { padding: 6px 16px; pointer-events: none; text-align: center; text-wrap: balance; }
 nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 nav button, .deed > * { min-height: 52px; padding: 8px 20px; border: 0; font: inherit; font-size: 1.125rem; color: inherit; cursor: pointer; }
 nav button[aria-current] { box-shadow: 0 0 0 3px var(--brick) inset, 0 2px 3px #3a241826, 0 6px 16px #3a241833; color: var(--brick); }
@@ -35,6 +35,8 @@ nav button:hover, .deed > :hover { color: var(--brick); }
 .deed > :nth-child(n + 2) { background: var(--hanji) url('/art/wall.webp') center / 420px; color: #1f4fa3; box-shadow: 0 0 0 3px #1f4fa3 inset, 0 2px 3px #3a241826, 0 6px 16px #3a241833; }
 .deed > :first-child:hover { color: #fffaf0; filter: brightness(1.1); }
 :is(a, button):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.tight :is(h1, .write, nav button, .deed > *) { font-size: max(15px, .75rem); padding: 4px 10px; } .tight h1 { padding: 0; } .tight :is(.slip a, .hint) { font-size: max(14px, .6875rem); } .tight .slip { padding: 4px 4px 0 18px; } .tight .hint { padding: 4px 10px; } .tight .foot, .tight nav, .tight .deed { gap: 4px; }
 
 .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 1.25rem; pointer-events: none; }
