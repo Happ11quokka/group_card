@@ -112,6 +112,8 @@ test.describe('with lines', () => {
     await hidden(a); expect(await (await request.get('/api/admin/lines?status=hidden')).json()).not.toMatchObject({ lines: [{ slot: 3 }] }); await decide(request, a.id, 'shown'); expect(at(await one(a))).toEqual([1, 3]);
     await hidden(a); await hidden(b); const [c, d] = await Promise.all([write(request, '빈자리에 온 글'), write(request, '빈자리에 또 온 글')]); expect([c.slot, d.slot].sort()).toEqual([3, 7]);
     await decide(request, a.id, 'shown'); expect(at(await one(a))).toEqual([1, 42]);
+    // taken back by its writer
+    const gone = on(12); expect((await request.delete(`/api/lines/${gone.id}`, { headers: { 'X-Line-Key': gone.key } })).status()).toBe(204); expect((await write(request, '지운 자리에 온 글')).slot).toBe(12);
     // both at once: approved again, and new
     await hidden(a); const [, e] = await Promise.all([decide(request, a.id, 'shown'), write(request, '같은 때 온 글')]); expect(new Set([e.slot, (await one(a)).slot])).toEqual(new Set([42, 43]));
   });
