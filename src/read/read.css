@@ -11,7 +11,8 @@
 .held-line span { display: block; }
 .held-mark { position: absolute; left: 9%; bottom: calc(var(--s) * .085); padding: 3px 8px 4px; border: 1.5px solid currentColor; font-size: 13.5px; line-height: 1.25; opacity: .85; }
 
-.print { position: absolute; right: 6%; bottom: 5.5%; width: calc(var(--s) * .35); aspect-ratio: 512 / 420; rotate: -5deg; background: var(--ink); opacity: .95;
+/* the desk has a .print of its own, the mood seal */
+.held .print { position: absolute; right: 6%; bottom: 5.5%; width: calc(var(--s) * .35); aspect-ratio: 512 / 420; rotate: -5deg; background: var(--ink); opacity: .95;
   -webkit-mask: url('/art/metoo.webp') center / 100% 100%; mask: url('/art/metoo.webp') center / 100% 100%; }
 
 .hand-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px max(18px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 10px; }

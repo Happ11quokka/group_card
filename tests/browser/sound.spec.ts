@@ -39,3 +39,14 @@ test('seal, paper and pin are heard when sound is on', async ({ page }) => {
   await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill('등본 한 장이면 다 되는 새해'); await button(page, '벽으로 가져가기').click(); await expect(page.locator('#say')).toContainText('자리예요'); await page.waitForTimeout(1000);
   await heard(() => button(page, '압정 꽂기').click());
 });
+
+test('the paper of a scroll is heard while it runs, and falls silent with it', async ({ page }) => {
+  await listen(page); await page.route('**/sound/music.mp3', r => r.abort());
+  await page.goto('/'); await button(page, '소리 켜기').click(); await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
+  await expect(page.getByRole('status')).toHaveText(/^여섯 폭 병풍이 모두 보여요/, { timeout: 10_000 });
+  for (const again of [false, true]) {                                      // the first pull may be over before the file has come
+    await button(page, /^하늘 두루마리/).focus(); await page.keyboard.press('Enter');
+    if (again) await expect.poll(() => loud(page), { timeout: 3000, intervals: [60] }).toBeGreaterThan(0.001);
+    await page.waitForTimeout(1500); await expect.poll(() => loud(page), { timeout: 6000 }).toBeLessThan(2e-4); await button(page, '말아 두기').click(); await page.waitForTimeout(1500);
+  }
+});

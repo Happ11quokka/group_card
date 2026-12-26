@@ -60,6 +60,19 @@ test('the camera moves back to the picture, then the tiger moves as paper and co
   await ringed(page); await button(page, '닫기').click(); await expect(button(page, '한 줄 남기기')).toBeVisible();
 });
 
+test('a line on another panel wakes the picture of that panel, and only that one', async ({ page }) => {
+  await pin(page, '방패연'); await button(page, '건너뛰기').click();
+  await expect(status(page)).toHaveText('방패연 그림 한 폭이 보여요.');
+  await page.waitForTimeout(1700);                                         // the own line has taken on the picture, the kite rests for a second at first
+  const b = (await picture(page, /방패연/).boundingBox())!, still = await shot(page);
+  const change = async (box: Box) => colorGap(shrink(await shot(page), box, 30, 20), shrink(still, box, 30, 20));
+  const kite = { x: b.x + b.width * 0.05, y: b.y + b.height * 0.03, width: b.width * 0.9, height: b.height * 0.5 };
+  await expect.poll(() => change(kite), { timeout: 9000, intervals: [150] }).toBeGreaterThan(0.03);
+  expect(await change({ x: b.x, y: b.y + b.height * 0.94, width: b.width, height: b.height * 0.05 })).toBeLessThan(0.012);
+  // desktop: a piece of the pouch is in sight to the left and keeps still while the kite moves
+  if (b.x > 200) expect(await change({ x: b.x - b.width * 0.5, y: b.y + b.height * 0.4, width: b.width * 0.4, height: b.height * 0.4 })).toBeLessThan(0.012);
+});
+
 test('any movement or skipping ends the scene at once and gives the wall back', async ({ page }) => {
   await pin(page); await expect(status(page)).toHaveText('종이들이 그림으로 모이고 있어요.');
   const { width, height } = page.viewportSize()!;
@@ -99,4 +112,36 @@ test('without the clip the scene is complete with the still picture', async ({ p
     const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, 72, 128); return c.toDataURL().split(',')[1];
   });
   expect(similarity(shrink(now, b, 72, 128), readPng(Buffer.from(png, 'base64')))).toBeGreaterThan(0.9);
+});
+
+test('on the whole screen the six pictures move one after the other, from one video that comes only when needed', async ({ page }) => {
+  const clips: string[] = []; page.on('request', r => { if (r.url().includes('/motion/')) clips.push(r.url()); });
+  await page.addInitScript(() => {
+    const seen = new Set<HTMLMediaElement>(), play = HTMLMediaElement.prototype.play; Object.assign(window, { seen });
+    HTMLMediaElement.prototype.play = function () { seen.add(this); return play.call(this); };
+  });
+  await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor(); expect(clips).toEqual([]);
+  await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
+  await expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두/); await expect(live(page)).toContainText('차례로 움직여요');
+  const names = ['새해 해돋이', '까치와 호랑이', '붉은 양', '복주머니', '방패연', '매화와 달항아리'], all = page.getByRole('group', { name: '병풍 여섯 폭' });
+  const measure = () => Promise.all(names.map(async n => (await all.getByRole('button', { name: n }).boundingBox())!));
+  // the pictures are still for the first second, in which the camera arrives
+  let boxes = await measure(); for (let last = ''; last !== JSON.stringify(boxes); boxes = await measure()) { last = JSON.stringify(boxes); await page.waitForTimeout(60); }
+  const part = (b: Box, y: number, h: number): Box => ({ x: b.x + b.width * 0.08, y: b.y + b.height * y, width: b.width * 0.84, height: b.height * h });
+  const still = await shot(page), before = Date.now(), began: (number | undefined)[] = names.map(() => undefined);
+  while (Date.now() - before < 21_000) {
+    const now = await shot(page), t = Date.now() - before;
+    boxes.forEach((b, i) => {
+      const change = (box: Box, w: number, h: number) => {                 // the strongest change of any spot: a petal is small
+        const [a, c] = [shrink(now, box, w, h), shrink(still, box, w, h)]; return Math.max(...Array.from(a.rgb, (v, k) => Math.abs(v - c.rgb[k])));
+      };
+      if (change(part(b, 0.06, 0.8), 12, 22) > 0.2) began[i] ??= t;
+      // nothing spills over from a neighbour; only the petals really fall past the stripes at the bottom
+      if (i < 5) expect(change(part(b, 0.945, 0.02), 6, 1), names[i]).toBeLessThan(0.05);
+    });
+    if (began.every(v => v !== undefined)) break;
+  }
+  test.info().annotations.push({ type: 'movement begins', description: began.join(' ') });
+  expect(began).not.toContain(undefined); expect(began).toEqual([...began].sort((a, b) => a! - b!));
+  expect(clips).toHaveLength(1); expect(await page.evaluate(() => (window as unknown as { seen: Set<unknown> }).seen.size)).toBe(1);
 });

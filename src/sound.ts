@@ -29,7 +29,7 @@ export class Sound {
 
   get on() { return this.wanted; }
 
-  private show() { this.button.querySelector('span')!.textContent = this.wanted ? '소리 끄기' : '소리 켜기'; this.button.classList.toggle('on', this.wanted); }
+  private show() { this.button.querySelector('span')!.textContent = this.button.title = this.wanted ? '소리 끄기' : '소리 켜기'; this.button.classList.toggle('on', this.wanted); }
 
   turn(on: boolean) {
     this.wanted = on; this.show();
@@ -95,7 +95,7 @@ export class Sound {
       this.rolling = { gain, tone }; void this.file('roll').then(b => { if (b) this.endless('roll', b, tone); else this.rolling = undefined; });
     }
     // fast paper is louder and brighter
-    const v = Math.min(1, Math.max(0, speed)); this.fade(this.rolling.gain, LEVEL.roll * v ** 0.7, 0.04); this.rolling.tone.frequency.setTargetAtTime(1400 + 9000 * v, this.ctx.currentTime, 0.05);
+    const v = speed < 0.015 ? 0 : Math.min(1, speed); this.fade(this.rolling.gain, LEVEL.roll * v ** 0.7, 0.04); this.rolling.tone.frequency.setTargetAtTime(1400 + 9000 * v, this.ctx.currentTime, 0.05);
     clearTimeout(this.still); this.still = window.setTimeout(() => this.fade(this.rolling?.gain, 0, 0.07), 90);
   }
 }

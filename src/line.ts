@@ -48,8 +48,14 @@ export const paperOf = (key: PaperKey) => PAPERS.find(p => p.key === key)!;
 /** Size on the wall in panel units, and how many letters fit. Postcards (120) come with their own ticket. */
 export const FORMS: Partial<Record<LineForm, { w: number; h: number; letters: number }>> = {
   memo: { w: 1.12, h: 1.12, letters: 40 },
+  // hangs on one of the four scrolls (src/scrolls), never on a panel, so it has no size there
+  scroll: { w: 0, h: 0, letters: 60 },
 };
 export const formOf = (key: LineForm) => FORMS[key] ?? FORMS.memo!;
+
+/** A finished line out of a draft. `at` also decides how its paper looks. */
+export const lineFrom = (draft: Draft, spot: Spot, at: number): Line =>
+  ({ ...draft, mind: draft.mind!, text: tidy(draft.text), id: `${at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, spot, at });
 
 const splitter = 'Segmenter' in Intl ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : undefined;
 /** Letters as people count them: one emoji is one letter. */

@@ -67,7 +67,7 @@ export class Reveal {
     const { scene } = this, panel = scene.panels.findIndex(p => p.key === line.spot.panel); if (panel < 0) return;
     if (this.line && this.line !== line) this.merge();
     this.line = line; this.panel = panel; this.clock = 0; this.soak = 1; this.ring.className = 'ring';
-    this.motion.sleep(); this.motion.prepare(panel);
+    this.motion.sleep(); this.motion.prepare();
     this.box.hidden = false; scene.app.classList.add('revealing'); this.box.classList.remove('done');
     this.note = kept === undefined ? '' : kept ? '이 한 줄은 이 브라우저에만 저장돼요.' : '이 브라우저는 저장을 막아 두어서 지금만 보여요.';
     this.tell(kept === undefined ? '' : '붙였어요.', this.note); this.words.classList.add('slip');
@@ -84,6 +84,8 @@ export class Reveal {
     el(this.words, 'span').textContent = text; el(this.words, 'small').textContent = small;
   }
 
+  /** true from the pin to the finished picture */
+  get playing() { return !!this.beat && this.beat !== 'end'; }
   private get caption() { return `내 한 줄이 ‘${this.scene.panels[this.panel].title}’ 그림의 한 조각이 됐어요.`; }
   private found() {
     this.words.classList.remove('slip');
@@ -146,7 +148,7 @@ export class Reveal {
     else if (beat === 'back') { if (t > TIME.start * 0.7) this.tell(''); if (!scene.camera.flying) this.enter('quiet'); }
     else if (beat === 'quiet' && t > TIME.quiet) { this.found(); this.enter('found'); }
     else if (beat === 'found' && t > TIME.found) {
-      if (this.wake()) { this.enter('alive'); scene.say(scene.panels[this.panel].motion!.alt); } else this.end();
+      if (this.wake()) { this.enter('alive'); scene.say(scene.panels[this.panel].motion.alt); } else this.end();
     } else if (beat === 'alive' && (this.motion.passes || this.motion.broken || (!this.motion.running && t > TIME.alive))) this.end();
     return (!!beat && beat !== 'end') || this.soak !== to;
   }

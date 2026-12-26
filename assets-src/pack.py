@@ -96,6 +96,72 @@ a = np.array(im).astype(np.float32); k = np.clip((a[..., :1] - a[..., 2:] - 60) 
 im = Image.fromarray(np.uint8(a * (1 - k) + np.array([226, 206, 184]) * k))
 im.crop((w // 10, h // 10, w // 10 + int(h * .88 * 4 / 3), h // 10 + int(h * .88))).resize((1200, 900), Image.LANCZOS).save(art / 'mat.webp', quality=78, method=6)
 
+# ---- paper rolls: hanging cord, walnut board with brass brackets, roll, bar, silk and the four topic pictures
+def trim(name):
+    """cut out, without the stray label: nothing in these pictures reaches into the corner"""
+    a = np.array(Image.open(raw / f'{name}.png').convert('RGBA')); a[:a.shape[0] // 6, :a.shape[1] // 14, 3] = 0
+    ys, xs = np.where(a[..., 3] > 60); return Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+
+# The cord came out steeper than on real Korean scrolls: only the part between nail and rings is pressed flat.
+im = trim('t12-head-a'); W, H = im.size
+al = np.array(im)[..., 3] > 60; wide = np.array([np.ptp(np.flatnonzero(r)) if r.any() else 0 for r in al])
+nail = next(y for y in range(H) if al[y].sum() < 0.6 * al[:H // 12].sum(1).max() and y > H * .04)       # below the ball of the nail
+ring = int(H * .80)
+cord = im.crop((0, nail, W, ring)).resize((W, round((ring - nail) * .46)), Image.LANCZOS)
+flat = Image.new('RGBA', (W, nail + cord.height + H - ring), (0, 0, 0, 0))
+flat.paste(cord, (0, nail)); flat.paste(im.crop((0, ring, W, H)), (0, nail + cord.height)); flat.alpha_composite(im.crop((0, 0, W, nail)))
+a = np.array(flat.resize((1000, round(flat.height * 1000 / W)), Image.LANCZOS)).astype(np.float32)
+wood = np.clip((a[..., 0] - a[..., 1] - 25) / 30, 0, 1)[..., None] * (np.arange(a.shape[0]) > a.shape[0] * .8)[:, None, None]
+a[..., :3] *= 1 - wood * np.array([.36, .34, .30])                            # reddish pine to walnut, like the board
+bleed(Image.fromarray(np.uint8(np.clip(a, 0, 255))), 4).save(art / 'scroll-head.webp', quality=88, method=6, exact=True)
+
+# The holder is taken apart: board, roll and bar move and are layered differently on the page. One unit = 4.98 px (a hundredth of the paper's width).
+src = Image.open(raw / 'scroll-holder.png').convert('RGB'); X0, X1, U = 373, 1054, 4.98
+def rounded(im, r, scale=4):
+    from PIL import ImageDraw
+    m = Image.new('L', (im.width * scale, im.height * scale), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, m.width - 1, m.height - 1), r * scale, fill=255)
+    im = im.convert('RGBA'); im.putalpha(m.resize(im.size, Image.LANCZOS)); return im
+H = round(163 * U); board = src.crop((X0, 1000, X1, 1000 + H))
+m = np.ones((H, 570), np.float32); m[:, :34] *= np.linspace(0, 1, 34); m[:, -34:] *= np.linspace(1, 0, 34)
+wood = src.crop((540, 378, 880, 512)).resize((570, H), Image.LANCZOS); board.paste(wood, (434 - X0, 0), Image.fromarray(np.uint8(m * 255)))   # clean wood where the paper was
+foot = src.crop((X0, 2735, X1, 2784)); m = Image.new('L', foot.size, 255); m.paste(Image.fromarray(np.uint8(np.linspace(0, 255, 20)[:, None].repeat(foot.width, 1))), (0, 0)); board.paste(foot, (0, H - foot.height), m)
+for x0, x1 in ((X0, 461), (973, X1)):                                         # the brackets with their shadows; their middle is 87 units below the upper edge
+    part = src.crop((x0, 540, x1, 800)); m = np.ones((260, x1 - x0), np.float32); r = np.linspace(0, 1, 16); m[:16] *= r[:, None]; m[-16:] *= r[::-1, None]
+    board.paste(part, (x0 - X0, round(87 * U) - (708 - 540)), Image.fromarray(np.uint8(m * 255)))
+bleed(rounded(board, 10), 4).save(art / 'roll-board.webp', quality=80, method=6, exact=True)
+
+im = src.crop((452, 580, 982, 838)); a = np.array(im).astype(np.float32); cream = (a[..., 2] > 96) & (a[..., 0] - a[..., 2] < 78)
+al = np.zeros(a.shape[:2], np.float32)
+left = np.array([np.flatnonzero(r[:60])[0] if r[:60].any() else 14 for r in cream]); right = np.array([470 + np.flatnonzero(r[470:])[-1] if r[470:].any() else 515 for r in cream])
+smooth = lambda v: np.convolve(np.pad(np.array([np.median(np.pad(v, 12, 'edge')[i:i + 25]) for i in range(len(v))]), 8, 'edge'), np.ones(17) / 17, 'valid')
+for y, (l, r) in enumerate(zip(smooth(left), smooth(right))): al[y] = np.clip(np.arange(a.shape[1]) - l, 0, 1) * np.clip(r - np.arange(a.shape[1]), 0, 1)
+im = Image.fromarray(np.uint8(np.dstack([a, al * 255]))); im = im.crop(im.getbbox()); print('roll', im.size)
+bleed(im, 4).save(art / 'roll-paper.webp', quality=82, method=6, exact=True)
+bleed(rounded(src.crop((415, 2658, 1014, 2693)), 13), 3).save(art / 'roll-bar.webp', quality=86, method=6, exact=True)
+rounded(src.crop((X0, 548, X1, 868)), 10).resize((408, 192), Image.LANCZOS).save(art / 'roll-small.webp', quality=82, method=6)
+
+# loose end of the strip: the lower edge of a deckled sheet, in the colour of the strip
+im = cutout(raw / 'sheet-deckle.png'); w, h = im.size; im = im.crop((int(w * .03), h - int(w * .07), int(w * .97), h)); im = im.resize((900, round(im.height * 900 / im.width)), Image.LANCZOS)
+a = np.array(im).astype(np.float32); solid = a[..., 3] > 230; a[..., :3] += np.array([242, 233, 214]) - np.median(a[:20][a[:20, :, 3] > 230][..., :3], 0)
+a[:14, :, 3] = 255; bleed(Image.fromarray(np.uint8(np.clip(a, 0, 255))), 4).save(art / 'roll-end.webp', quality=80, method=6, exact=True); print('end', im.size)
+
+for name, box in (('blue', 560),):
+    im = Image.open(raw / f't12-silk-{name}.png').convert('RGB'); w, h = im.size; im = im.crop((w // 10, h // 10, w - w // 10, h - h // 10)).resize((box, box), Image.LANCZOS)
+    im.save(art / f'scroll-silk-{name}.webp', quality=74, method=6)
+# Paper of the strip: folded over at the middle, so that it repeats downwards without a seam, also while the roll turns.
+im = Image.open(raw / 'tex-wall.png').convert('RGB'); w, h = im.size; im = im.crop((w // 10, h // 10, w - w // 10, h - h // 4)).resize((640, 512), Image.LANCZOS)
+a = np.array(im).astype(np.float32); low = np.array(im.filter(ImageFilter.GaussianBlur(60))).astype(np.float32)
+im = Image.fromarray(np.uint8(np.clip((a - low) * 1.25 + np.array([242, 233, 214]), 0, 255)))                # even light, colour of undyed hanji
+paper = Image.new('RGB', (640, 1024)); paper.paste(im, (0, 0)); paper.paste(im.transpose(Image.FLIP_TOP_BOTTOM), (0, 512))
+paper.save(art / 'scroll-paper.webp', quality=66, method=6)
+T = (640, 500); topics = Image.new('RGB', (T[0] * 2, T[1] * 2))      # order is used by src/data/scrolls.ts
+for i, name in enumerate(['sky-a', 'earth-b', 'water-b', 'fire-b']):
+    im = Image.open(raw / f't12-{name}.png').convert('RGB'); w, h = im.size; th = round(w * T[1] / T[0])
+    a = np.array(im); a[:h // 14, :w // 16] = a[h // 14:h // 14 * 2, :w // 16]                            # label in the corner: plain ground instead
+    im = Image.fromarray(a); th = min(h, th); tw = th * T[0] // T[1]
+    topics.paste(im.crop(((w - tw) // 2, h - th, (w - tw) // 2 + tw, h)).resize(T, Image.LANCZOS), (i % 2 * T[0], i // 2 * T[1]))
+topics.save(art / 'scroll-topics.webp', quality=84, method=6)
+
 # ---- "나도요": the print (only its shape counts, the page inks it) and the wooden stamp, once with indigo and once with white ink
 a = np.array(Image.open(raw / 'stamp-pouch-a.png').convert('RGBA')); a[:a.shape[0] // 12, :a.shape[1] // 12, 3] = 0       # stray label
 ys, xs = np.where(a[..., 3] > 150); one = Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1, 3])
