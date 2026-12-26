@@ -1,0 +1,9 @@
+/* The way to where the government takes proposals: a quiet part below one's own line. Nothing here may look like the government's own. */
+.onward { margin-top: 1.5rem; padding-top: .75rem; border-top: 1px solid #2a242866; } .done:not([hidden]) ~ #mine > .onward { display: none; }     /* not twice below each other */
+#mine-propose { padding-top: 0; border: 0; margin-top: .75rem; }
+.onward button { display: block; width: 100%; margin-top: .75rem; }
+.outside { display: inline-grid; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 4px; } .outside:hover { color: var(--brick); }
+.proposed p:empty { margin: 0; } .sheet .proposed label { margin-top: .75rem; font-size: 1.125rem; }
+.proposed textarea { display: block; width: 100%; margin-top: .25rem; padding: .625rem .875rem; border: 0; border-radius: 0; font: inherit; font-size: 1.25rem; background: #f8c14a; color: inherit; resize: vertical; }
+.proposed label + .outside { margin-top: .5rem; }
+.copying { position: fixed; top: 0; left: 0; width: 2em; height: 2em; opacity: 0; font-size: 16px; pointer-events: none; }

@@ -1,6 +1,7 @@
 // The easy page: write one line, see what became of it, and read what everybody can read. No 3D here.
 import { CLOSED, type OwnLine } from '../shared/api';
 import { getState, keepUnsent, remembers, unanswered } from '../shared/client';
+import { proposal, proposalNotes, whatItDoes } from '../propose';
 import { All } from './all';
 import { Form } from './form';
 import { Mine } from './mine';
@@ -8,7 +9,8 @@ import { Mine } from './mine';
 const el = (id: string) => document.getElementById(id)!;
 /** the line that the page says it has put up */
 let up: OwnLine | undefined;
-function show(line: OwnLine | undefined) { up = line; el('done').hidden = !line; el('write').hidden = !!line; el('done-words').textContent = line?.text ?? ''; }
+function show(line: OwnLine | undefined) { up = line; el('done').hidden = !line; el('write').hidden = !!line; el('done-words').textContent = line?.text ?? ''; showProposal(line); }
+function showProposal(line: OwnLine | undefined) { const { button, answer } = proposal(line?.text ?? '', 'done-words'); el('done-propose').replaceChildren(...line ? proposalNotes(whatItDoes(), button, answer) : []); }
 
 const state = getState().catch(() => undefined);                                // without an answer the page goes on; the server says no by itself
 const form = new Form((line, kept) => {
