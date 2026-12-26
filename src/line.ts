@@ -1,8 +1,7 @@
 // A line: what a visitor leaves on the wall. This is the shape that is stored, so later forms
-// (postcard, photo sticker, scroll) and mentions fill in fields that already exist here.
+// (postcard, photo sticker, scroll) and mentions fill in fields that already exist here. The server and the pages without 3D
+// use it too, so it does not import anything of the wall or the examples.
 import type { Rgb } from './layout';
-import { KNOWN } from './data/samples';
-import { topicList } from './topics';
 
 export type Mind = '불편' | '제안' | '바람';
 export type LineForm = 'memo' | 'postcard' | 'photo' | 'scroll';
@@ -63,10 +62,6 @@ export const FORMS: Partial<Record<LineForm, { name: string; w: number; h: numbe
 const ROOM = 2 * Math.max(...Object.values(FORMS).map(f => f.letters));
 export const formOf = (key: LineForm) => FORMS[key] ?? FORMS.memo!;
 
-/** A finished line out of a draft. `at` also decides how its paper looks. */
-export const lineFrom = (draft: Draft, spot: Spot, at: number): Line =>
-  ({ ...draft, photo: draft.form === 'photo' ? draft.photo : undefined, mind: draft.mind!, text: tidy(draft.text), topics: topicList(tidy(draft.text), KNOWN), id: `${at.toString(36)}-${Math.random().toString(36).slice(2, 8)}`, spot, at });
-
 /** What a line is called where there have to be words: a photo may hang without any. */
 export const titleOf = (line: Pick<Draft, 'text'>) => line.text || '사진 스티커';
 
@@ -79,5 +74,7 @@ export function capped(text: string, before = '') {
   const all = letters(text), most = Math.max(ROOM, letters(before).length); return all.length > most ? all.slice(0, most).join('') : text;
 }
 
-/** A line is one line: no line breaks, no runs of spaces, nothing invisible. */
-export const tidy = (text: string) => text.replace(/[\u200b\u2060\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+/** Takes no room or turns the reading direction of what follows: control characters, zero-width and bidi marks, the Hangul filler. Not the joiner inside emoji. */
+const UNSEEN = /[^\P{Cc}\s]|[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\u3164\uffa0\ufeff]/gu;
+/** A line is one line: no line breaks, no runs of spaces, nothing invisible, no towers of accents over a letter. */
+export const tidy = (text: string) => text.normalize('NFC').replace(UNSEEN, '').replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim();

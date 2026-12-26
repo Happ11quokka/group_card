@@ -26,14 +26,15 @@ const SWITCHES = ['--headless', '--remote-debugging-port=0', '--no-startup-windo
 interface Mine {
   /** `test.use({ ownServer: {} })`: every test gets a server and an empty database for itself, with these settings. Needed by all that write. */
   ownServer: Settings | undefined;
-  /** the server of this test; `restart` only with `ownServer` */
+  /** the server of this test; `restart` and `everything` only with `ownServer` */
   server: Server;
 }
+const common = () => { throw new Error('this server belongs to all tests: test.use({ ownServer: {} })'); };
 export const test = base.extend<Mine, { browser: Browser }>({
   ownServer: [undefined, { option: true }],
   server: async ({ ownServer: settings }, use, info) => {
     if (settings) await ownServer(settings, use);
-    else await use({ url: info.project.use.baseURL!, restart: () => { throw new Error('this server belongs to all tests: test.use({ ownServer: {} })'); } });
+    else await use({ url: info.project.use.baseURL!, restart: common, everything: common });
   },
   baseURL: async ({ server }, use) => use(server.url),
   storageState: async ({ baseURL }, use) => use({ cookies: [], origins: [{ origin: baseURL!, localStorage: [{ name: 'saehae-hanjul:intro', value: '1' }] }] }),

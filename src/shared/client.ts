@@ -1,5 +1,5 @@
 // The only way from the pages to the server, and what this browser remembers about its own public lines.
-import type { Failure, NewLine, OwnLine, Page, PublicLine, Query, Reason, State } from './api';
+import type { AdminLine, AdminPage, Failure, NewLine, OwnLine, Page, PublicLine, Query, Reason, State, Status } from './api';
 
 export class Refused extends Error {
   constructor(readonly failure: Failure, readonly status: number) { super(failure.message); }
@@ -83,3 +83,8 @@ export async function metoo(id: string, on: boolean): Promise<number> {
   return metoo;
 }
 export const report = (id: string, reason: Reason) => ask<void>(`lines/${id}/report`, { method: 'POST', body: { reason }, headers: me() });
+
+export const signIn = (password: string) => ask<void>('admin/login', { method: 'POST', body: { password } });
+export const signOut = () => ask<void>('admin/logout', { method: 'POST' });
+export const getReview = (status: Status, before?: string) => ask<AdminPage>(`admin/lines?${new URLSearchParams({ status, ...before && { before } })}`);
+export const decide = (id: string, status: 'shown' | 'hidden') => ask<AdminLine>(`admin/lines/${id}`, { method: 'POST', body: { status } });

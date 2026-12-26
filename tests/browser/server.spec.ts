@@ -23,7 +23,7 @@ test.describe('with a server of its own', () => {
   test.use({ ownServer: { OPEN_FROM: '2020-01-01T00:00:00+09:00', OPEN_UNTIL: '2999-01-01T00:00:00+09:00' } });
   test('lines are taken only between the two times that are set, without another build', async ({ server, request }) => {
     const state = async () => (await request.get('/api/state')).json();
-    expect(await state()).toEqual({ open: true, from: Date.parse('2019-12-31T15:00Z'), until: Date.parse('2998-12-31T15:00Z') });
+    expect(await state()).toEqual({ open: true, from: Date.parse('2019-12-31T15:00Z'), until: Date.parse('2998-12-31T15:00Z'), lines: 0 });
     await server.restart({ OPEN_UNTIL: '2020-02-01T00:00:00+09:00' }); expect(await state()).toMatchObject({ open: false, closed: 'after' });
     await server.restart({ OPEN_FROM: '2998-01-01T00:00:00+09:00', OPEN_UNTIL: '2999-01-01T00:00:00+09:00' }); expect(await state()).toMatchObject({ open: false, closed: 'before' });
   });
