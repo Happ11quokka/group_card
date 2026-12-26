@@ -6,15 +6,17 @@ import {
 import { luminance, PANEL, rng, type Sheet } from '../layout';
 import type { Camera } from '../camera';
 import { InkSheet, type Composed, type InkBlock } from './ink';
+import type { Mind } from '../line';
+import { chooseStickers, setAside, type Stuck } from './sticking';
 import { findRooms, isCovered, letterSize, shareLines, type Written } from './writing';
 import { BORDER, FOV, PITCH, pose, squeezed, TALL, type Arrangement } from '../screen';
 import { boardFragment, boardVertex, paperFragment, paperVertex, wallFragment, wallVertex } from './shaders';
 
 /** cells of public/art/sheets.webp, see assets-src/pack.py */
 const PAPER = { deckle: 0, cut: 1, fold: 2, dogear: 3, ruled: 4, grid: 5, torn: 6, stitched: 7 };
-const PIN = { none: -1, wood: 0, brass: 1, tape: 2 };
+const PIN = { none: -1, wood: 0, brass: 1, red: 2, tape: 3 };
 
-export interface Art { sheets: Texture; pins: Texture; wall: Texture; silk: Texture }
+export interface Art { sheets: Texture; pins: Texture; wall: Texture; silk: Texture; stickers: Texture }
 
 const loader = new TextureLoader();
 export async function loadTexture(url: string): Promise<Texture> {
@@ -24,9 +26,9 @@ export async function loadTexture(url: string): Promise<Texture> {
 }
 
 export async function loadArt(base: string): Promise<Art> {
-  const [sheets, pins, wall, silk] = await Promise.all(['sheets', 'pins', 'wall', 'silk'].map(n => loadTexture(`${base}art/${n}.webp`)));
+  const [sheets, pins, wall, silk, stickers] = await Promise.all(['sheets', 'pins', 'wall', 'silk', 'stickers'].map(n => loadTexture(`${base}art/${n}.webp`)));
   for (const t of [wall, silk]) t.wrapS = t.wrapT = MirroredRepeatWrapping;
-  return { sheets, pins, wall, silk };
+  return { sheets, pins, wall, silk, stickers };
 }
 
 export type Uniforms = Record<string, { value: unknown }>;
@@ -50,7 +52,7 @@ export function paperMesh(attributes: Record<string, Float32Array>, count: numbe
 }
 
 /** An example as it hangs: which line and where on its sheet, how much room its words take, on which kind of paper and in whose hand (see HANDS). */
-export interface Note extends Written { words: { w: number; h: number }; paper: number; hand: number }
+export interface Note extends Written { words: { w: number; h: number }; paper: number; hand: number; stuck?: Stuck }
 const handOf = (line: number) => [0, 0, 1, 1, 2][line % 5];
 
 interface PanelMesh { group: Group; uniforms: Uniforms; sheets?: Mesh<InstancedBufferGeometry> }
@@ -73,7 +75,7 @@ export class Wall {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     this.renderer.sortObjects = true;
     this.shared = {
-      uSheets: { value: art.sheets }, uPins: { value: art.pins }, uWall: { value: art.wall }, uSilk: { value: art.silk },
+      uSheets: { value: art.sheets }, uPins: { value: art.pins }, uWall: { value: art.wall }, uSilk: { value: art.silk }, uStickers: { value: art.stickers },
       uFar: { value: 0 }, uFold: { value: 0 }, uPanel: { value: new Vector2(PANEL.w, PANEL.h) }, uBorder: { value: BORDER },
       uRows: { value: this.rows }, uRoom: { value: this.room },
     };
@@ -133,13 +135,13 @@ export class Wall {
   }
 
   /** Puts up the sheets of a panel, in the given order. Returns which line went where. Every panel gets the same lines and words. */
-  hang(panel: number, sheets: Sheet[], lines: string[], words: string[], seed: number): Note[] {
+  hang(panel: number, sheets: Sheet[], lines: string[], words: string[], seed: number, mind: (line: number) => Mind): Note[] {
     const { ink, lines: composed, words: tiny, blocks } = this.letters ??= this.write(lines, words), { group, uniforms } = this.panels[panel];
-    const random = rng(seed), rooms = findRooms(sheets);
-    const written = shareLines(sheets, rooms, composed, seed), noteOn = new Map(written.map(w => [w.sheet, w]));
+    const random = rng(seed), { rooms, spots } = setAside(sheets, findRooms(sheets), seed);
+    const written = shareLines(sheets, rooms, composed, seed), stuck = chooseStickers(sheets, spots, written, mind, seed), noteOn = new Map(written.map(w => [w.sheet, w]));
 
     const n = sheets.length, at = (size: number) => new Float32Array(n * size);
-    const papers: number[] = [], place = at(4), form = at(4), tint = at(4), inkUv = at(4), inkBox = at(4), pin = at(4);
+    const papers: number[] = [], place = at(4), form = at(4), tint = at(4), inkUv = at(4), inkBox = at(4), pin = at(4), sticker = at(4).fill(-1);
     sheets.forEach((s, i) => {
       const note = noteOn.get(i), room = rooms[i];
       let text = note && composed[note.line][note.shape];
@@ -149,7 +151,8 @@ export class Wall {
       const paper = papers[i] = pickPaper(s, random());
       const p = random(), px = (random() - 0.5) * s.w * 0.16, py = s.h * 0.42;
       const bare = s.backing || Math.min(s.w, s.h) < 0.42 || isCovered(sheets, i, px, py, 0.05);
-      const kind = bare ? PIN.none : p < 0.42 ? PIN.wood : p < 0.74 ? PIN.brass : p < 0.94 ? PIN.tape : PIN.none;
+      const red = Math.min(...s.color) > 0.62 ? PIN.brass : PIN.red;      // no red dot on white paper
+      const kind = bare ? PIN.none : p < 0.38 ? PIN.wood : p < 0.62 ? PIN.brass : p < 0.74 ? red : p < 0.94 ? PIN.tape : PIN.none;
       place.set([s.x, s.y, s.w, s.h], i * 4);
       form.set([s.rot, s.curl, paper, s.seed], i * 4);
       tint.set([...s.color, luminance(s.color) < 0.46 ? 1 : 0], i * 4);
@@ -161,12 +164,14 @@ export class Wall {
       pin.set([kind, px, kind === PIN.tape ? s.h * 0.485 : py, (random() - 0.5) * (kind === PIN.tape ? 0.3 : 3)], i * 4);
     });
 
-    const mesh = paperMesh({ iPlace: place, iForm: form, iTint: tint, iInk: inkUv, iInkBox: inkBox, iPin: pin }, n, { ...uniforms, uInk: { value: ink.texture } });
+    for (const t of stuck) sticker.set([t.x, t.y, t.size, t.cell + (t.turn / (2 * Math.PI) % 1 + 1) % 1 * 0.999], t.sheet * 4);
+
+    const mesh = paperMesh({ iStick: sticker, iPlace: place, iForm: form, iTint: tint, iInk: inkUv, iInkBox: inkBox, iPin: pin }, n, { ...uniforms, uInk: { value: ink.texture } });
     mesh.renderOrder = 2; this.panels[panel].sheets = mesh;
     group.add(mesh);
     return written.map(w => {
       const c = composed[w.line][w.shape];
-      return { ...w, words: { w: c.w * w.size, h: c.h * w.size }, paper: papers[w.sheet], hand: handOf(w.line) };
+      return { ...w, words: { w: c.w * w.size, h: c.h * w.size }, paper: papers[w.sheet], hand: handOf(w.line), stuck: stuck.find(t => t.sheet === w.sheet) };
     });
   }
 

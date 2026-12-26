@@ -6,6 +6,7 @@ import { PANEL, type Sheet } from './layout';
 import type { Camera } from './camera';
 import type { PanelInfo } from './data/panels';
 import type { SampleLine } from './data/samples';
+import { DRAWN } from './pieces';
 import { outline, project } from './screen';
 import type { Note } from './wall/wall';
 
@@ -78,6 +79,7 @@ export class TextLayer {
     this.items = written.map(note => {
       const { sheet, line, size } = note, s = sheets[sheet], li = document.createElement('li'), button = document.createElement('button');
       button.type = 'button'; button.tabIndex = -1; button.textContent = lines[line].text; li.append(button);
+      if (note.stuck) li.dataset.sticker = DRAWN[note.stuck.cell].name;
       button.onclick = () => this.onRead?.(this.at, note, button);
       li.style.cssText = `left:${(s.x - s.w / 2) * PX}px;top:${(PANEL.h - s.y - s.h / 2) * PX}px;width:${s.w * PX}px;height:${s.h * PX}px;font-size:${size * PX}px`;
       const again = seen.has(line); seen.add(line);

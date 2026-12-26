@@ -5,6 +5,8 @@ import { luminance, type Sheet } from '../layout';
 import { closest, exampleRef, readExample, type LineRef } from '../ref';
 import type { StampStore } from '../store';
 import type { Hung, TextLayer } from '../textLayer';
+import { cellStyle, DRAWN } from '../pieces';
+import type { Stuck } from '../wall/sticking';
 import { HANDS, wrap } from '../wall/ink';
 import { INK, isDark, printPlace, type Prints } from '../wall/prints';
 import type { Note } from '../wall/wall';
@@ -88,7 +90,7 @@ export class Examples {
     this.reader.take({
       ref: this.ref(f), name: '가상의 예시 글', text: `${line.mind}: ${line.text}${this.stamped(this.ref(f)).length ? '. 나도요 도장을 찍은 글이에요.' : ''}`,
       panel, x, y, w, h, rot, color: sheet.color, dark: isDark(sheet), sheet: note.paper,
-      write: (on, w, h) => this.write(on, w, h, line.text, note.hand, sheet), off: gone => { this.scene.wall.takeOff(panel, note.sheet, sheet, gone); this.gone[panel] = gone ? note : undefined; this.show(panel); },
+      write: (on, w, h) => { this.write(on, w, h, line.text, note.hand, sheet); if (note.stuck) this.stick(on, w, h, note.stuck); }, off: gone => { this.scene.wall.takeOff(panel, note.sheet, sheet, gone); this.gone[panel] = gone ? note : undefined; this.show(panel); },
     }, back);
   }
 
@@ -104,6 +106,14 @@ export class Examples {
     mark.className = 'held-mark'; mark.textContent = '가상의 예시 글';
     const blue = (s.seed * 5.7) % 1 >= 0.72 && luminance(s.color) >= 0.62;       // as in the paper shader
     on.style.color = isDark(s) ? COLOR.light : blue ? COLOR.blue : COLOR.dark; on.append(p, mark);
+  }
+
+  /** Its sticker: between the label and the place of the stamp, or at the upper corner of a narrow paper. */
+  private stick(on: HTMLElement, w: number, h: number, stuck: Stuck) {
+    const s = Math.min(w, h), from = w * 0.09 + 112, to = w * 0.94 - s * 0.35, gap = to - from, below = gap > 58, size = below ? Math.min(gap + 8, s * 0.3) : s * 0.22;
+    const i = document.createElement('i'); i.className = 'sticker held-sticker'; i.style.cssText = `${cellStyle(DRAWN[stuck.cell].kind)};width:${size}px;rotate:${-stuck.turn}rad;`
+      + (below ? `left:${(from + to - size) / 2}px;top:${h - size * 1.04}px` : `left:${w * 0.97 - size / 2}px;top:${-size / 2}px`);
+    on.append(i);
   }
 
   // ---- stamps

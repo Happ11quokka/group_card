@@ -5,7 +5,8 @@ import { formOf, paperOf, type Line } from '../line';
 import type { Taken } from '../placing';
 import type { LineStore } from '../store';
 import type { Reader } from '../read/reader';
-import { drawFace, OWN_SHEET, paintFace } from '../wall/face';
+import { MARGIN, tall } from '../pieces';
+import { drawFace, paintFace, planOf } from '../wall/face';
 import { OwnNote } from '../wall/ownNote';
 import { project } from '../screen';
 import { el, toPanel, type Scene } from './scene';
@@ -56,7 +57,7 @@ export class Mine {
   private panelOf(line: Line) { return this.scene.panels.findIndex(p => p.key === line.spot.panel); }
   private hang(line: Line): OwnNote {
     const { wall, art } = this.scene, { x, y, rot } = line.spot;
-    const note = new OwnNote(wall, this.panelOf(line), drawFace(line, art), paperOf(line.paper).color, formOf(line.form), seedOf(line));
+    const note = new OwnNote(wall, this.panelOf(line), drawFace(line, art), paperOf(line.paper).color, formOf(line.form), planOf(line.form).sheet, seedOf(line));
     note.hang(x, y, rot); return note;
   }
 
@@ -81,6 +82,7 @@ export class Mine {
   adopt(line: Line, note: OwnNote) {
     const li = document.createElement('li'), button = document.createElement('button');
     button.type = 'button'; button.textContent = line.text; button.setAttribute('aria-label', `${line.mind}: ${line.text}`);
+    const stuck = line.stickers.map(p => this.scene.art.pictures.of(p.kind)?.name).filter(Boolean); if (stuck.length) button.setAttribute('aria-description', `꾸민 것: ${stuck.join(', ')}`);
     button.onclick = () => this.show(line, button);
     li.append(button); this.list.append(li);
     note.order = 3 + this.notes.size * 0.01;
@@ -98,8 +100,11 @@ export class Mine {
     const { camera, approach, art } = this.scene, panel = this.panelOf(line), { x, y, rot } = line.spot, size = formOf(line.form), paper = paperOf(line.paper);
     if (back) approach(panel, { x, y }, Math.min(camera.view.h, camera.nearHeight * 1.3), 900);
     this.reader.take({
-      ref: line.id, name: '내가 붙인 한 줄', text: `${line.mind}: ${line.text}`, panel, x, y, rot, ...size, color: paper.color, dark: paper.dark, sheet: OWN_SHEET,
-      write: (on, w) => on.append(paintFace(line, art, Math.round(w * Math.min(3, Math.max(2, devicePixelRatio))))),
+      ref: line.id, name: '내가 붙인 한 줄', text: `${line.mind}: ${line.text}`, panel, x, y, rot, w: size.w, h: size.h, color: paper.color, dark: paper.dark, sheet: planOf(line.form).sheet,
+      write: (on, w) => {
+        const face = paintFace(line, art, Math.round(w * Math.min(3, Math.max(2, devicePixelRatio))));      // larger than the paper, pieces may stick out
+        face.style.cssText = `position:absolute;left:${-MARGIN * w}px;top:${-MARGIN * w}px;width:${(1 + 2 * MARGIN) * w}px;height:${(tall(line.form) + 2 * MARGIN) * w}px`; on.append(face);
+      },
       off: gone => { const n = this.notes.get(line.id)?.note; if (n) n.fade = gone ? 0 : 1; },
     }, back);
   }

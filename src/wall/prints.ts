@@ -23,7 +23,8 @@ export function printPlace(sheets: Sheet[], note: Note): Print {
     let hidden = 0; for (const dx of [-0.42, 0, 0.42]) for (const dy of [-0.42, 0, 0.42]) if (isCovered(sheets, note.sheet, x + dx * w, y + dy * h)) hidden++;
     const over = (a: number, aw: number, b: number, bw: number) => Math.max(0, Math.min(a + aw / 2, b + bw / 2) - Math.max(a - aw / 2, b - bw / 2));
     const words = over(x, w, tb.x, tb.w) * over(y, h, tb.y, tb.h) / (w * h);
-    const v = hidden * 0.6 + words * 2 + (1 - i / N) * 0.25 + (j / N) * 0.35;
+    const t = note.stuck, sticker = t ? over(x, w, t.x, t.size) * over(y, h, t.y, t.size) / (w * h) : 0;
+    const v = hidden * 0.6 + words * 2 + sticker * 1.5 + (1 - i / N) * 0.25 + (j / N) * 0.35;
     if (v < least) { least = v; best = { x, y }; }
   }
   const c = Math.cos(s.rot), q = Math.sin(s.rot);

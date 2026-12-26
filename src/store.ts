@@ -32,7 +32,8 @@ class Kept<T> {
 const isLine = (l: unknown): l is Line => {
   const o = l as Line;
   return !!o && typeof o.id === 'string' && typeof o.text === 'string' && typeof o.spot?.panel === 'string'
-    && [o.spot.x, o.spot.y, o.spot.rot, o.at].every(Number.isFinite);
+    && [o.spot.x, o.spot.y, o.spot.rot, o.at].every(Number.isFinite)
+    && Array.isArray(o.stickers);
 };
 
 export class LineStore extends Kept<Line> {

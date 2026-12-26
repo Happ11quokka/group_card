@@ -25,7 +25,7 @@ export class WritingFlow {
 
   constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore, reader: Reader) {
     this.mine = new Mine(scene, store, reader);
-    this.desk = new Desk(scene.app, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), scroll: i => this.leaveFor(i), calm: scene.calm, say: scene.say, sealed: () => this.onNoise?.('seal') });
+    this.desk = new Desk(scene.app, scene.art, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), scroll: i => this.leaveFor(i), calm: scene.calm, say: scene.say, sealed: () => this.onNoise?.('seal') });
     this.carry = new Carry(scene, {
       back: () => { this.carry.stop(); this.write(); },
       allow: () => !this.stopped(),
@@ -49,7 +49,7 @@ export class WritingFlow {
   onScroll(listener: (topic: number, draft: Draft) => void) { this.toScroll = listener; }
 
   private leaveFor(topic: number) {
-    const words = this.draft; this.draft = { ...newDraft(), paper: words.paper };
+    const words = this.draft; this.draft = { ...newDraft(), paper: words.paper, form: words.form, stickers: words.stickers };     // a roll takes words only
     this.desk.close(); this.finish(); this.toScroll(topic, words);
   }
 

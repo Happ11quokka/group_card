@@ -4,7 +4,6 @@ import { DataTexture, LinearFilter, Mesh, NoColorSpace, PlaneGeometry, RedFormat
 import { PANEL, type Rgb } from '../layout';
 import type { Size } from '../placing';
 import { guideFragment, guideVertex, outlineFragment } from './shaders';
-import { OWN_SHEET } from './face';
 import { paperMesh, type Wall } from './wall';
 
 const BRASS = 1;
@@ -16,8 +15,8 @@ export class OwnNote {
   private knobs = { uLift: { value: 1 }, uPinIn: { value: 0 }, uSoak: { value: 0 }, uFade: { value: 1 } };
   private mesh;
 
-  constructor(private wall: Wall, panel: number, face: Texture, color: Rgb, readonly size: Size, seed: number) {
-    this.form.set([0, 0.25, OWN_SHEET, seed]);
+  constructor(private wall: Wall, panel: number, face: Texture, color: Rgb, readonly size: Size, sheet: number, seed: number) {
+    this.form.set([0, 0.25, sheet, seed]);
     const pin = new Float32Array([BRASS, 0, size.h * 0.43, 0.4]);
     this.mesh = paperMesh({ iPlace: this.place, iForm: this.form, iTint: new Float32Array([...color, 0]), iInk: new Float32Array(4), iInkBox: new Float32Array([0, 0, 1, 1]), iPin: pin },
       1, { ...wall.panels[panel].uniforms, ...this.knobs, uFace: { value: face } }, true);

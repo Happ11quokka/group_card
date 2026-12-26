@@ -113,12 +113,16 @@ test('choosing the scroll at the desk leads to the same place, with the words al
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
   await button(page, '한 줄 남기기').click(); await button(page, /^제안/).click();
   await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill(MINE);
-  await button(page, '모양').click(); await button(page, /^두루마리/).click(); await button(page, /^물/).click();
+  await button(page, /꾸미기$/).click(); await button(page, '복주머니').click();
+  await button(page, /종이$/).click(); await button(page, /^두루마리, 60자까지/).click(); await expect(page.getByText('두루마리에는 글만 옮겨요.')).toBeVisible();
+  await button(page, /^물/).click();
   await expect(open(page)).toHaveAccessibleName(/물/); await expect(field(page)).toHaveValue(MINE); await expect(field(page)).toBeInViewport();
   await button(page, '제안 낙관 찍고 잇기').click(); await expect(lines(page).last()).toContainText(MINE);
-  // the desk is empty again and a note as before
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saehae-hanjul:lines')!).lines[0].stickers)).toEqual([]);
+  // no words on the desk any more; the sticker is still on its note
   await button(page, '말아 두기').click(); await expect(button(page, '한 줄 남기기')).toBeFocused();
   await button(page, '한 줄 남기기').click(); await expect(page.getByRole('textbox', { name: '한 줄 쓰기' })).toHaveValue('');
+  await expect(button(page, /^복주머니, /)).toHaveCount(1);
 });
 
 test('a seal can be pressed when there is only little room, as above a phone keyboard', async ({ page, isMobile }) => {

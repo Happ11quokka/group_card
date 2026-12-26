@@ -31,7 +31,7 @@ await Promise.all([['pc', 1440, 900, 1, false], ['phone', 390, 844, 2, true]].ma
   await button('제안 낙관 찍고 잇기').click(); await shot('7-written', 1300);
   await button('말아 두기').click(); await shot('8-closing', 230); await page.waitForTimeout(1500);
   for (const [i, n] of ['하늘', '물', '불'].entries()) { await touchScroll(n); await shot(`9-open-${i + 1}`, 1500); await page.keyboard.press('End'); await shot(`9-end-${i + 1}`, 1300); await button('말아 두기').click(); await page.waitForTimeout(1500); }
-  await button('한 줄 남기기').click(); await button('모양').click(); await shot('10-forms', 500); await button(/^두루마리/).click(); await shot('10-topics', 500);
+  await button('한 줄 남기기').click(); await button(/종이$/).click(); await shot('10-forms', 500); await button(/^두루마리/).click(); await shot('10-topics', 500);
 }));
 await browser.close();
 if (errors.length) { console.log(errors.join('\n')); process.exitCode = 1; }

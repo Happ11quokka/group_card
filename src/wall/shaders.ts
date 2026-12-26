@@ -1,5 +1,6 @@
 // All colours are plain sRGB numbers from texture to screen (no colour space conversion anywhere),
 // so that averages on screen can be compared directly with the painting.
+import { MARGIN } from '../pieces';
 
 /** Paper: one instanced quad per sheet, drawn back to front. The quad is larger than the paper; the rest holds its shadow. */
 export const paperVertex = /* glsl */`
@@ -9,6 +10,10 @@ attribute vec4 iTint;     // own colour, 1 = written on in white
 attribute vec4 iInk;      // place of the writing in the ink texture
 attribute vec4 iInkBox;   // centre and half size of the writing, in units
 attribute vec4 iPin;      // kind (-1 none), x, y, turn
+#ifndef OWN
+attribute vec4 iStick;    // a sticker: centre, size, cell of the sticker texture (-1 none) + turn (0..1 = whole circle)
+varying vec4 vStick;
+#endif
 
 varying vec2 vCell; varying vec2 vLocal; varying vec2 vWorld;
 varying vec4 vForm; varying vec4 vTint; varying vec4 vInk; varying vec4 vInkBox; varying vec4 vPin; varying vec2 vSize;
@@ -27,11 +32,15 @@ void main() {
   float shake = late > 0. ? uKnock.w * exp(-away * .75 - late * 9.) * sin(late * 42.) : 0.;
   float c = cos(iForm.x + shake * .035), s = sin(iForm.x + shake * .035);
   vWorld = iPlace.xy + mat2(c, s, -s, c) * vLocal * (1. + shake * .06);
+#ifndef OWN
+  vStick = iStick;
+#endif
   vForm = iForm; vTint = iTint; vInk = iInk; vInkBox = iInkBox; vPin = iPin; vSize = iPlace.zw;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(vWorld, 0., 1.);
 }`;
 
 export const paperFragment = /* glsl */`
+#define MARGIN ${MARGIN.toFixed(3)}
 uniform sampler2D uSheets, uInk, uPins, uPainting;
 uniform float uFar;                                          // 0 reading distance .. 1 whole picture
 uniform vec2 uPanel;
@@ -40,10 +49,12 @@ uniform sampler2D uMotion;                                   // the same paintin
 uniform vec4 uMotionCrop; uniform float uAlive;
 uniform vec2 uLight;                                         // light at the left and right edge of a folded panel
 #ifdef OWN                                                   // the visitor's own paper, drawn one by one
-uniform sampler2D uFace;                                     // words and seal
+uniform sampler2D uFace;                                     // pieces, words and seal; larger than the paper by MARGIN
 uniform float uLift, uPinIn, uSoak, uFade;                   // 1 = in the hand, 1 = pin is in, 1 = part of the picture, 1 = there
 #else
 const float uLift = 0., uPinIn = 1., uSoak = 1.;
+uniform sampler2D uStickers;                                 // 6 x 4 cells
+varying vec4 vStick;
 #endif
 
 varying vec2 vCell; varying vec2 vLocal; varying vec2 vWorld;
@@ -104,9 +115,9 @@ void main() {
   // ---- writing
   float ink = .92 * (1. - .86 * smoothstep(.35, .85, uFar) * uSoak);
 #ifdef OWN
-  vec2 on = vLocal / vSize + .5;
-  vec4 face = texture2D(uFace, clamp(on, 0., 1.), -.6) * step(max(abs(on.x - .5), abs(on.y - .5)), .5) * ink * mix(1., grain, .6);
-  col = face.rgb + col * (1. - face.a);
+  vec2 on = vLocal / (vSize + 2. * MARGIN * vSize.x) + .5;
+  vec4 face = texture2D(uFace, clamp(on, 0., 1.), -.6) * step(max(abs(on.x - .5), abs(on.y - .5)), .5) * ink;
+  face.rgb *= mix(1., mix(1., grain, .6), sheet.a);
 #else
   vec2 q = (vLocal - vInkBox.xy) / vInkBox.zw;
   vec2 inkUv = vInk.xy + vInk.zw * (clamp(q, -1., 1.) * .5 + .5);
@@ -120,16 +131,30 @@ void main() {
   // ---- result, premultiplied: shadow, then paper
   float a = sheet.a;
   vec4 result = vec4(col * a, a + shade * (1. - a));
+#ifdef OWN
+  result = face + result * (1. - face.a);                    // pieces may stick out over the edge
+#else
+  if (vStick.w > -.5) {
+    float cell = floor(vStick.w), way = (vStick.w - cell) * 6.28319; vec2 s = turn(vLocal - vStick.xy, way) / vStick.z, inside = step(abs(s), vec2(.5));
+    vec2 grid = vec2(6., 4.), corner = vec2(mod(cell, 6.), 3. - floor(cell / 6.));
+    vec2 under = s - turn(vec2(.008, -.014), vForm.x + way) / vStick.z;
+    float ps = texture2D(uStickers, (corner + clamp(under + .5, .01, .99)) / grid, 1.5).a * .36;
+    result.rgb *= 1. - ps; result.a = max(result.a, ps);
+    vec4 stick = texture2D(uStickers, (corner + clamp(s + .5, .01, .99)) / grid, -.4) * inside.x * inside.y;
+    stick.a *= 1. - .8 * k;
+    result = vec4(mix(stick.rgb, paint, k * .8) * stick.a, stick.a) + result * (1. - stick.a);
+  }
+#endif
 
   // ---- pin or tape
   if (vPin.x > -.5) {
-    float high = 1. - uPinIn, size = (vPin.x > 1.5 ? .40 : .125) * (1. + high * 1.7);
+    float high = 1. - uPinIn, size = (vPin.x > 2.5 ? .40 : .125) * (1. + high * 1.7);
     vec2 p = turn(vLocal - vPin.yz, vPin.w) / size;
-    vec2 d = turn(vec2(.022, -.032) * (1. + high * 9.), vForm.x + vPin.w) / size * (vPin.x > 1.5 ? .25 : 1.);
-    float ps = prop(vPin.x, p - d, 2.5 + high * 2.).a * (vPin.x > 1.5 ? .12 : .42) * (1. - high * high);
+    vec2 d = turn(vec2(.022, -.032) * (1. + high * 9.), vForm.x + vPin.w) / size * (vPin.x > 2.5 ? .25 : 1.);
+    float ps = prop(vPin.x, p - d, 2.5 + high * 2.).a * (vPin.x > 2.5 ? .12 : .42) * (1. - high * high);
     result.rgb *= 1. - ps; result.a = max(result.a, ps);
     vec4 pin = prop(vPin.x, p, 0.);
-    if (vPin.x > 1.5) { pin.rgb = mix(pin.rgb, own, .12); pin.a *= .9; }
+    if (vPin.x > 2.5) { pin.rgb = mix(pin.rgb, own, .12); pin.a *= .9; }
     pin.rgb = mix(pin.rgb, paint, k * .75);
     pin.a *= smoothstep(1., .75, high);
     result = vec4(pin.rgb * pin.a, pin.a) + result * (1. - pin.a);

@@ -3,7 +3,7 @@
 import type { Scene } from '../compose/scene';
 import { formOf, paperOf, type Line } from '../line';
 import { BORDER, PITCH, TALL } from '../screen';
-import { OWN_SHEET, paintFace } from '../wall/face';
+import { paintFace, planOf } from '../wall/face';
 
 /** 4:5, the tallest shape that chats and feeds show without cutting it */
 export const SIZE = { w: 1080, h: 1350 };
@@ -13,13 +13,15 @@ const font = (px: number) => `700 ${px}px 'Gowun Batang', serif`;
 
 const load = async (name: string) => { const i = new Image(); i.src = `${import.meta.env.BASE_URL}art/${name}.webp`; await i.decode(); return i; };
 
-/** The paper alone, with its deckle edge and its words. The sheet fills the middle 80 % of its cell in sheets.webp. */
+/** The paper alone, `w` x `h` large in the middle of the canvas, with its deckle edge, words and pieces. The sheet fills the middle 80 % of its cell in sheets.webp. */
 function paper(line: Line, art: Scene['art'], w: number, h: number): HTMLCanvasElement {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!, cell = art.sheets.naturalWidth / 4, W = c.width = Math.round(w * 1.25), H = c.height = Math.round(h * 1.25);
-  const skin = () => g.drawImage(art.sheets, OWN_SHEET % 4 * cell, Math.floor(OWN_SHEET / 4) * cell, cell, cell, 0, 0, W, H);
-  skin(); g.globalCompositeOperation = 'multiply'; const { color } = paperOf(line.paper), light = Math.min(1.1, 1 / Math.max(...color)); g.fillStyle = `rgb(${color.map(v => Math.round(v * 255 * light)).join(' ')})`; g.fillRect(0, 0, W, H);
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, cell = art.sheets.naturalWidth / 4, { sheet } = planOf(line.form), face = paintFace(line, art, Math.round(w));
+  const W = c.width = Math.ceil(Math.max(face.width, w * 1.25)), H = c.height = Math.ceil(Math.max(face.height, h * 1.25));
+  const skin = () => g.drawImage(art.sheets, sheet % 4 * cell, Math.floor(sheet / 4) * cell, cell, cell, W / 2 - w * 0.625, H / 2 - h * 0.625, w * 1.25, h * 1.25);
+  skin(); g.globalCompositeOperation = 'multiply';
+  const { color } = paperOf(line.paper), light = Math.min(1.1, 1 / Math.max(...color)); g.fillStyle = `rgb(${color.map(v => Math.round(v * 255 * light)).join(' ')})`; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'destination-in'; skin();
-  g.globalCompositeOperation = 'source-over'; g.drawImage(paintFace(line, art, Math.round(w)), (W - w) / 2, (H - h) / 2, w, h);
+  g.globalCompositeOperation = 'source-over'; g.drawImage(face, (W - face.width) / 2, (H - face.height) / 2);
   return c;
 }
 
@@ -41,8 +43,9 @@ export async function sharePicture(scene: Scene, line: Line): Promise<HTMLCanvas
   // where the own line hangs in it
   const { x, y } = line.spot, size = formOf(line.form), at = { x: left + (x + BORDER) * unit, y: PAINTING.y + h - (y + BORDER) * unit };
   // the paper covers the lower left corner; should the line hang just there, it moves up and the title goes down
-  const wide = size.w >= size.h ? 486 : 486 * size.w / size.h, high = wide * size.h / size.w, top = at.x - left < 250 && at.y > SIZE.h - high - 190;
-  const mid = { x: 54 + 486 / 2, y: top ? 78 + high / 2 : SIZE.h - 98 - high / 2 }, pin = { x: mid.x + 6, y: mid.y - high * 0.43 };
+  // up to 120 letters stand on a postcard: it is held larger
+  const wide = line.form === 'memo' ? 486 : 640, high = wide * size.h / size.w, top = at.x < 54 + wide + 70 && at.y > SIZE.h - high - 190;
+  const mid = { x: 54 + wide / 2, y: top ? 78 + high / 2 : SIZE.h - 98 - high / 2 }, pin = { x: mid.x + 6, y: mid.y - high * 0.43 };
 
   // name of the campaign, written from top to bottom as on a scroll
   g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
