@@ -7,8 +7,9 @@ const LINE = { form: 'memo', paper: 'white', topics: [], stickers: [], mind: '�
 
 /** Whatever lies on top of the wall: nothing covers anything else, nothing sticks out of the window. Only the note about the examples may be a line of the title. */
 const clashes = (page: Page) => page.evaluate(() => {
-  const all = [...document.querySelectorAll<HTMLElement>('.title, .demo > *, .example, .tip, .hint, .walk, .means, .tools button, .chip, .roll-in, .lamp p, .lamp button, .hand-links > *, .hand-row button, .reveal p, .reveal button')]
-    .filter(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('[hidden]')).map(e => {
+  const KNOWN = '.title, .demo > *, .example, .tip, .hint, .walk, .means, .tools button, .chip, .roll-in, .lamp p, .lamp button, .hand-links > *, .hand-row button, .reveal p, .reveal button', seen = (e: Element) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('[hidden]');
+  const all = [...document.querySelectorAll<HTMLElement>(KNOWN)]
+    .filter(seen).map(e => {
       // of a line of words only the words count, not the empty room beside them
       const range = document.createRange(); range.selectNodeContents(e); const r = (e.tagName === 'P' ? range : e).getBoundingClientRect(); return { e, name: `${e.className || e.id || e.parentElement!.className} “${(e.textContent ?? '').trim().slice(0, 14)}”`, r };
     });
@@ -21,7 +22,12 @@ const clashes = (page: Page) => page.evaluate(() => {
     if (line && title && line.r.right <= title.r.right && line.r.bottom <= title.r.bottom) return;
     found.push(`${a.name} and ${b.name}`);
   }));
-  return found;
+  // a slip that came later and that KNOWN does not name: it has a ground of its own and lies over the wall. The scrolls belong to the pictures, and the paper in the hand covers them on purpose
+  const wall = '.stage, .panels, .scrolls, .hand, .hand-shade', strange = [...document.querySelectorAll<HTMLElement>('#app *')].filter(e => {
+    if (!seen(e) || e.closest(`${KNOWN}, ${wall}`) || e.querySelector(KNOWN)) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && (s.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$|^transparent$/.test(s.backgroundColor));
+  }).map(e => `${e.id || e.className || `${e.tagName} in ${e.parentElement!.id || e.parentElement!.className}`} is not measured here: name it in KNOWN`);
+  return found.concat(strange);
 });
 
 for (const [width, height, letters = '100%'] of SIZES) test(`nothing covers anything else in a window of ${width} x ${height}, letters ${letters}`, async ({ page, isMobile }) => {
