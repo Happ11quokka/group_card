@@ -19,8 +19,10 @@ for (const [where, ready, first] of [['/wall/', '#app[data-panels=ready][data-li
 
   test(`${where} has all six on the slip about the work, with where the first comes from`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto(where); await page.locator(ready).waitFor(); await button(page, /작품 안내|안내$/).first().click();
-    const slip = page.getByRole('dialog', { name: '작품 안내' }); await expect(slip.getByRole('heading', { name: '여섯 그림의 뜻' })).toBeVisible(); await expect(slip).toContainText('‘일월오봉도’에서 가져왔어요');
+    const slip = page.getByRole('dialog', { name: '작품 안내' }); await expect(slip.getByRole('definition')).toHaveCount(0); await slip.getByText('여섯 그림의 뜻 보기').click(); await expect(slip).toContainText('‘일월오봉도’에서 가져왔어요');
     await expect(slip.getByRole('term')).toHaveText(SIX.map(([title, word]) => `${title} ${word}`)); await expect(slip.getByRole('definition')).toHaveText(SIX.map(s => s[2]));
+    // folded up again the next time, so that the way out is in sight
+    await slip.getByRole('button', { name: '닫기' }).click(); await button(page, /작품 안내|안내$/).first().click(); await expect(slip.getByRole('definition')).toHaveCount(0); await expect(slip.getByRole('button', { name: '닫기' })).toBeInViewport({ ratio: 1 });
   });
 }
 

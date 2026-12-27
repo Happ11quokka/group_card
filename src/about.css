@@ -6,7 +6,7 @@
 .about h2 { font-size: 1.4375rem; line-height: 1.3; }
 .about h3 { margin-top: 10px; font-size: 1.0625rem; color: var(--brick-ink); }
 .about p { font-size: 1.0625rem; text-wrap: pretty; }
-.about .six { font-size: 1.0625rem; } .about .six dt { margin-top: 8px; } .about .six b { margin-left: 6px; color: var(--brick-ink); }
+.about .six { font-size: 1.0625rem; } .about summary { min-height: 44px; padding: 10px 0; color: var(--brick-ink); font-weight: 700; cursor: pointer; } .about summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; } .about .six dt { margin-top: 8px; } .about .six b { margin-left: 6px; color: var(--brick-ink); }
 .about a { display: inline-block; padding: 10px 0; color: inherit; text-underline-offset: 4px; }
 .about-still { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1.0625rem; cursor: pointer; }
 .about-still input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -16,3 +16,5 @@
 .about-still input:disabled ~ * { opacity: .6; cursor: default; }
 .about-still input:focus-visible + i, .about a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .about .main { width: 100%; margin-top: 10px; }
+/* on a small phone all of it, with the way out, is seen without scrolling as long as nothing is unfolded */
+@media (max-height: 700px) { .about { padding: 20px 22px 14px; } .about h3 { margin-top: 5px; } .about :is(p, .six) { line-height: 1.38; } .about summary { padding-block: 9px; } .about .main { margin-top: 4px; } }

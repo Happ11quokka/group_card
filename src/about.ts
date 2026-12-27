@@ -9,9 +9,9 @@ import { PANELS } from './data/panels';
 const LICENSES = `<a href="${import.meta.env.BASE_URL}licenses.html" target="_blank" rel="noopener">글꼴과 라이선스 보기</a>`;
 /** the same six pictures hang in the demo and on the public wall */
 const SIX = `
-  <h3>여섯 그림의 뜻</h3>
+  <details class="six"><summary>여섯 그림의 뜻 보기</summary>
   <p>첫 그림은 조선 시대에 임금의 자리 뒤에 두던 ‘일월오봉도’에서 가져왔어요. 그 자리를 이제 우리의 한 줄이 채워요.</p>
-  <dl class="six">${PANELS.map(({ title, means }) => `<dt>${title} <b>${means.word}</b></dt><dd>${means.says}</dd>`).join('')}</dl>`;
+  <dl>${PANELS.map(({ title, means }) => `<dt>${title} <b>${means.word}</b></dt><dd>${means.says}</dd>`).join('')}</dl></details>`;
 /** what there is to say in the demo */
 const DEMO = `
   <h3>벽에 붙은 글</h3>
@@ -40,7 +40,7 @@ export class About {
     const { box } = this;
     box.className = 'about'; box.innerHTML = html(words); box.setAttribute('aria-label', '작품 안내'); app.append(box);
     const check = el<HTMLInputElement>(box, '#still');
-    opener.onclick = () => { check.checked = calm.on; check.disabled = calm.given; box.showModal(); box.scrollTop = 0; el(box, '#about-close').focus({ preventScroll: true }); };
+    opener.onclick = () => { check.checked = calm.on; check.disabled = calm.given; for (const d of box.querySelectorAll('details')) d.open = false; box.showModal(); box.scrollTop = 0; el(box, '#about-close').focus({ preventScroll: true }); };
     check.onchange = () => calm.turn(check.checked);
     el(box, '#about-close').onclick = () => box.close();
     // a touch beside the slip closes it as well; Escape is meant for the slip alone, not for a paper in the hand behind it
