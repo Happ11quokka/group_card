@@ -155,7 +155,8 @@ test('from the distance of one panel each of the six is its painting, still made
   await open(page); await ready(page);
   await page.getByRole('button', { name: '그림 보기' }).click();
   await onePanel(page, '까치와 호랑이');
-  await page.getByRole('button', { name: /^앞 그림/ }).click();
+  // the slip with what it stands for lies over the lower edge (means.spec.ts); here the paper itself is compared
+  await page.addStyleTag({ content: '#means { visibility: hidden }' }); await page.getByRole('button', { name: /^앞 그림/ }).click();
   const { width, height } = page.viewportSize()!;
   for (const [i, { key, title, alt }] of PANELS.entries()) {
     if (i) await page.getByRole('button', { name: /^다음 그림/ }).click();

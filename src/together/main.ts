@@ -95,7 +95,7 @@ async function start() {
     toggle.textContent = far > 0.6 ? '가까이 보기' : '그림 보기';
     zoomIn.disabled = view.h <= camera.closestHeight * 1.001; zoomOut.disabled = view.h >= camera.fitHeight * 0.999;
     $('walk').hidden = far < 0.6 || whole; stage.classList.toggle('whole', whole); advise(far, whole);
-    $('here').textContent = PANELS[at].title;
+    $('here').textContent = PANELS[at].title; const { word, says } = PANELS[at].means, means = $('means'); means.hidden = $('walk').hidden || texts.absent.has(at); if (means.firstElementChild!.textContent !== word) { means.firstElementChild!.textContent = word; means.lastElementChild!.textContent = says; }
     const n = lines.hung[at].written.length, list = `${PANELS[at].title} 그림에 붙은 한 줄${n ? ` ${n}개. 화살표로 옆 종이로 가고 엔터로 크게 읽어요.` : ', 아직 없음'}`; if ($('notes').ariaLabel !== list) $('notes').ariaLabel = list;
     // not `disabled`, that would take the keyboard focus away at the ends of the row
     for (const [b, i, no, way] of [[prev, at - 1, '앞 그림 없음', '앞 그림'], [next, at + 1, '다음 그림 없음', '다음 그림']] as const) { b.setAttribute('aria-disabled', String(!PANELS[i])); b.setAttribute('aria-label', PANELS[i] ? `${way}, ${PANELS[i].title}` : no); }
