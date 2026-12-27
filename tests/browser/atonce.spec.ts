@@ -21,6 +21,14 @@ test('what is written on the easy page is there for everybody at once, and gone 
   await mine(page).getByRole('button', { name: '지우기' }).click(); await button(page, '네, 지울게요').click(); await expect(all(page)).toHaveCount(0); await reader.reload(); await expect(all(reader)).toHaveCount(0); await other.close();
 });
 
+test('a line that is taken back does not come back with a slow answer', async ({ page }) => {
+  await page.goto('/write/'); await expect(page.getByText('아직 모두에게 보이는 글이 없어요')).toBeVisible(); let late = () => {}; const held = new Promise<void>(go => { late = go; });
+  await page.route(/\/api\/lines\?/, async r => { const answer = await r.fetch(); await held; await r.fulfill({ response: answer }); });
+  const asked = page.waitForRequest(/\/api\/lines\?/); await text(page).fill('곧 지울 글'); await button(page, '붙이기').click(); await asked; await page.waitForTimeout(300);
+  await mine(page).getByRole('button', { name: '지우기' }).click(); await button(page, '네, 지울게요').click(); await expect(page.getByText('지웠어요. 이제 아무에게도 보이지 않아요.')).toBeVisible();
+  const came = page.waitForResponse(/\/api\/lines\?/); late(); await came; await page.waitForTimeout(200); await expect(all(page)).toHaveCount(0); await expect(page.locator('#lines-note')).toContainText('아직 모두에게 보이는 글이 없어요');
+});
+
 test('a new line does not disturb a search', async ({ page, request }) => {
   await write(request, '주차장이 좁아요'); await page.goto('/write/?q=주차장'); await expect(all(page)).toHaveCount(1);
   await text(page).fill('의자가 모자라요'); await button(page, '붙이기').click(); await expect(done(page)).toContainText('이제 모두에게 보여요.'); await expect(all(page)).toHaveText([/주차장이 좁아요/]);
@@ -43,6 +51,12 @@ test('the admin finds the newest lines, no pile to approve, and hides all of one
   await expect(page.getByText('한 기기에서 온 글 3개를 숨겼어요.')).toBeVisible(); await expect(cards(page)).toHaveText([/다른 사람의 글/]); expect((await (await request.get('/api/lines')).json()).total).toBe(1);
   // one of them after all
   await button(page, '가린 글').click(); await cards(page).filter({ hasText: '광고 1' }).getByRole('button', { name: '승인' }).click(); await expect(cards(page).filter({ hasText: '광고 1' })).toContainText('모두에게 보여요'); expect((await (await request.get('/api/lines')).json()).total).toBe(2);
+});
+
+test('a line that slipped in between two servers has its pile, and that one goes when it is empty', async ({ page, request }) => {
+  await write(request, '보이는 글 하나'); let left = 1; await page.route(/status=waiting/, async r => { const answer = await r.fetch(); await r.fulfill(answer.ok() ? { json: { ...await answer.json(), waiting: left } } : { response: answer }); });
+  await enter(page); await expect(button(page, /^확인할 글/)).toHaveAttribute('aria-pressed', 'true'); left = 0; await button(page, '새 글이 있는지 보기').click();
+  await expect(button(page, /^확인할 글/)).toBeHidden(); await expect(button(page, '보이는 글')).toHaveAttribute('aria-pressed', 'true'); await expect(cards(page)).toHaveText([/보이는 글 하나/]);
 });
 
 test('a report still hides a line at once, and the admin sees that first', async ({ page, request }) => {

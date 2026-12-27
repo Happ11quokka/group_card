@@ -82,7 +82,7 @@ const list = new List<AdminLine>(el('lines'), el<HTMLButtonElement>('more'), asy
   let of = now, page = await getReview(of, before); if (first && page.reported && of === now) page = await getReview(of = mark('reported'));
   reviewFirst = page.reviewFirst; el('waiting').parentElement!.hidden = !reviewFirst && !page.waiting;
   // nothing waits: what is new is among what everybody sees
-  if (first && !reviewFirst && of === now && of === 'waiting' && !page.waiting) page = await getReview(of = mark('shown'));
+  if (!before && !reviewFirst && of === now && of === 'waiting' && !page.waiting) page = await getReview(of = mark('shown'));
   first = false; login.hidden = true; desk.hidden = false; el('retry').hidden = true;
   if (of !== now) return page;                                       // another pile has been asked for meanwhile, and what is said is about that one
   there = of; count(page.waiting, page.reported); wrong.textContent = ''; el('trouble').hidden = true; el('lines-wrong').textContent = ''; if (!before) el('nothing').textContent = page.lines.length ? '' : NOTHING[of]; return page;
