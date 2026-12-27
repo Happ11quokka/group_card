@@ -1,0 +1,16 @@
+/* The finished picture, whole, so that even a screenshot of it is worth sending. */
+.share { position: fixed; inset: 0; z-index: 12; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: max(14px, env(safe-area-inset-top)) 14px var(--foot); background: #2a1810e6; color: #fff6e6; overflow: auto; }
+.share[open] { display: grid; justify-items: center; align-content: center; gap: 12px; }
+.share::backdrop { background: none; }
+.share img { display: block; max-width: 100%; max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); width: auto; height: auto; box-shadow: 0 14px 44px #0008; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.share p { font-size: 15.5px; line-height: 1.45; text-align: center; }
+.share:has(#share-photo:not([hidden])) img { max-height: calc(100vh - 214px); max-height: calc(100dvh - 214px); }
+.share #share-photo { text-wrap: balance; word-break: keep-all; }
+.share #share-words:empty { display: none; }
+.share-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.share :is(.plain, .main):focus-visible { outline-color: #fff6e6; }
+/* a phone held sideways: the picture has the whole height, words and buttons stand beside it */
+@media (max-height: 480px) and (orientation: landscape) {
+  .share[open] { grid-template: 1fr auto auto auto 1fr / auto minmax(0, 300px); justify-content: center; align-content: center; column-gap: 26px; }
+  .share img { grid-row: 1 / -1; } .share #share-photo { grid-row: 2; } .share #share-words { grid-row: 3; } .share-buttons { grid-row: 4; } .share img, .share:has(#share-photo:not([hidden])) img { max-height: calc(100vh - 30px); max-height: calc(100dvh - 30px); }
+}

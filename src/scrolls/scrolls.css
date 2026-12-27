@@ -1,0 +1,120 @@
+/* Paper rolls. All measures in hundredths of the paper's width (--k = one of them, in pixels); the main ones are in scrolls.ts as well. */
+.scrolls { position: fixed; inset: 0; z-index: 1; overflow: clip; pointer-events: none; }
+.scrolls.open { z-index: 6; }
+.scrolls.settled { pointer-events: auto; }
+#app[aria-busy='true'] .scrolls { visibility: hidden; } .no3d .scrolls { display: none; }
+.unrolled:has(.settled) :is(.tools, .hint, .tip, .example, .chip, .card) { visibility: hidden; }
+
+.jokja { position: absolute; left: calc(var(--k) * -68); top: 0; width: calc(var(--k) * 136); transform-origin: 50% 0; outline: 0; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: none; }
+.jokja > * { position: absolute; }
+.scrolls.open .jokja.front { z-index: 2; will-change: transform; }
+.settled .front { cursor: grab; } .settled .front.held { cursor: grabbing; }
+
+/* nail, cord, brass rings and rod; the walnut board with its brackets */
+.j-head { z-index: 1; left: calc(var(--k) * -3); top: 0; width: calc(var(--k) * 142); aspect-ratio: 4; background: url('/art/scroll-head.webp') 0 0 / 100% 100%; filter: drop-shadow(calc(var(--k) * .5) calc(var(--k) * 1) calc(var(--k) * .7) #2a181066); }
+.j-board { left: 0; top: calc(var(--k) * 31); width: 100%; height: calc(var(--k) * 163); border-radius: calc(var(--k) * 2); background: url('/art/roll-board.webp') 0 0 / 100% 100%; box-shadow: calc(var(--k) * 2) calc(var(--k) * 3) calc(var(--k) * 7) #2a18106b; }
+/* picture and name on indigo silk */
+.j-sign { left: calc(var(--k) * 16); top: calc(var(--k) * 39); width: calc(var(--k) * 104); height: calc(var(--k) * 54); display: grid; grid-template-columns: 64.5fr 36fr; align-items: center; padding: calc(var(--k) * 1.8); background: url('/art/scroll-silk-blue.webp') center / calc(var(--k) * 70);
+  box-shadow: calc(var(--k) * .4) calc(var(--k) * .8) calc(var(--k) * 1.6) #140a0699; }
+.j-picture { height: 100%; background: url('/art/scroll-topics.webp') calc(var(--col) * 100%) calc(var(--row) * 100%) / 200% 200%; }
+.j-sign h2 { text-align: center; font-size: calc(var(--k) * 15.5); line-height: 1.1; color: #f8efdc; }
+.j-sign small { display: block; margin-top: .25em; font-size: calc(var(--k) * 6.3); line-height: 1.25; color: #dfe4ea; }
+
+/* the strip runs from behind the roll under the bar and hangs below the board */
+.j-window { left: calc(var(--k) * 18); top: calc(var(--k) * 118); width: calc(var(--k) * 100); overflow: clip; box-shadow: calc(var(--k) * 1) calc(var(--k) * 1.5) calc(var(--k) * 3.4) #1a0c0673; background: #f2e9d6; }
+.j-strip { position: absolute; left: 0; right: 0; bottom: 0; background: #f2e9d6 url('/art/scroll-paper.webp') center bottom / 100%; }
+.j-tip { left: calc(var(--k) * 18); top: 0; width: calc(var(--k) * 100); aspect-ratio: 900 / 67; background: url('/art/roll-end.webp') 0 0 / 100% 100%; filter: drop-shadow(calc(var(--k) * .9) calc(var(--k) * 1.3) calc(var(--k) * 1) #1a0c0666); }
+.j-bar { left: calc(var(--k) * 8); top: calc(var(--k) * 183); width: calc(var(--k) * 120); height: calc(var(--k) * 6); background: url('/art/roll-bar.webp') 0 0 / 100% 100%; filter: drop-shadow(calc(var(--k) * .5) calc(var(--k) * 1.2) calc(var(--k) * .9) #1a0c0680); }
+
+/* the roll (--r = half its thickness, --turn = how far its paper has run) */
+.j-roll { left: calc(var(--k) * 15.6); top: 0; width: calc(var(--k) * 104.8); height: 0; }
+.j-roll::after { content: ''; position: absolute; left: 2.4%; right: 2.4%; top: calc(var(--r) * 2 - 1px); height: calc(var(--k) * 9); background: linear-gradient(#2a18108c, #2a181038 35%, #2a181000); }
+.j-body { position: absolute; z-index: 1; inset: 0 0 auto; height: calc(var(--r) * 2); background: url('/art/roll-paper.webp') 0 0 / 100% 100%; }
+/* round: light from above, dark underneath */
+.j-body::before { content: ''; position: absolute; z-index: 1; inset: 0 .4%; background: linear-gradient(#2a181038, #fff8ec66 20%, #fff0 46%, #2a18101f 74%, #2a181066); }
+/* its fibres go round with it */
+.j-body::after { content: ''; position: absolute; inset: 0 2.4%; background: url('/art/scroll-paper.webp') 0 var(--turn) / 100%; mix-blend-mode: multiply; opacity: .9; -webkit-mask: linear-gradient(#0000, #000 30% 80%, #0006); mask: linear-gradient(#0000, #000 30% 80%, #0006); }
+
+/* ---- the thread */
+.j-thread, .j-end { position: relative; padding-inline: calc(var(--k) * 6.5); }
+.j-first { padding: calc(var(--k) * 58) calc(var(--k) * 6.5) 0; font: 400 calc(var(--k) * 5.6)/1.2 'Nanum Pen Script', serif; color: #8c5a48; }
+.j-thread { list-style: none; padding-top: calc(var(--k) * 3); }
+.j-thread li { position: relative; padding-bottom: calc(var(--k) * 9); font-size: calc(var(--k) * 6.4); line-height: 1.24; overflow-wrap: anywhere; text-wrap: pretty; color: #262026; }
+/* everyone writes a little further in or out, and presses the brush differently */
+.j-thread li:nth-child(3n + 2) { padding-left: calc(var(--k) * 6); } .j-thread li:nth-child(3n) { padding-right: calc(var(--k) * 6); }
+.j-thread li:nth-child(4n + 2) { color: #24365f; } .j-thread li:nth-child(5n + 4) { color: #3c2c28; }
+.j-thread li[data-hand='1'] { font-size: calc(var(--k) * 8); line-height: 1.06; } .j-thread li[data-hand='2'] { font-size: calc(var(--k) * 5.6); line-height: 1.42; }
+.j-print { display: inline-block; width: calc(var(--k) * 6.6); height: calc(var(--k) * 6.6); vertical-align: -.18em; background: url('/art/seals.webp') calc(var(--cell) * 50%) 0 / 300% 100%; }
+.tail { white-space: nowrap; }
+.j-thread li[data-hand='0'] { letter-spacing: -.05em; word-spacing: -.08em; }
+.j-thread .j-print { margin-left: .15em; transform: rotate(-3deg); }
+.own .j-topic { all: unset; cursor: pointer; text-decoration: underline .06em; text-underline-offset: .14em; } .own .j-topic:focus-visible { outline: 3px solid var(--ink); }
+.own button:not(.j-topic) { min-height: 40px; padding: 0 10px 0 0; border: 0; background: none; font: 700 14.5px/1 'Gowun Batang', serif; color: #7a2a1c; text-decoration: underline 1px; text-underline-offset: 4px; cursor: pointer; vertical-align: middle; }
+.fresh .j-print { animation: j-stamp .34s .12s both cubic-bezier(.6, 0, .9, .4); }
+@keyframes j-stamp { from { transform: rotate(6deg) scale(2.1); opacity: 0; } 70% { opacity: 1; } to { transform: rotate(-3deg); } }
+
+/* ---- its blank end */
+.j-end { min-height: calc(var(--k) * 30); padding-block: calc(var(--k) * 2.5) calc(var(--k) * 2); }
+.j-write { position: relative; }
+.j-write .marks { position: absolute; inset: 0; }
+.j-end textarea { position: relative; display: block; width: 100%; min-height: 2.2em; border: 0; border-bottom: 2px dashed #2a242866; outline: 0; padding: 0; background: none; resize: none; overflow: hidden; color: #221b24; caret-color: var(--brick); touch-action: auto; }
+.j-end :is(textarea, .marks) { font: 400 calc(var(--k) * 8)/1.1 'Nanum Pen Script', 'Gowun Batang', serif; word-break: keep-all; overflow-wrap: anywhere; letter-spacing: 0; }
+.j-end textarea { user-select: text; -webkit-user-select: text; }
+.j-end textarea::placeholder { color: #221b24; opacity: .55; }
+.j-end textarea:focus-visible { border-bottom: 3px solid var(--brick); margin-bottom: -1px; }
+.j-count { font-size: 13.5px; line-height: 1.5; margin-top: 4px; }
+.j-count.over { color: #8c2213; text-decoration: underline 2px; text-underline-offset: 3px; }
+.j-notice { white-space: pre-line; font-size: 15.5px; line-height: 1.4; color: #8c2213; }
+.j-seals { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: 2px; }
+.j-seals p { flex: 1; font-size: 14px; line-height: 1.35; }
+.j-seals button { border: 0; background: none; padding: 0; width: 52px; height: 52px; display: grid; place-items: center; cursor: pointer; }
+.j-seals .j-print { width: 42px; height: 42px; opacity: .8; transition: transform .15s, opacity .15s; }
+.j-seals button:is(:hover, .chosen) .j-print { opacity: 1; transform: rotate(-3deg) scale(1.08); }
+.j-seals .chosen { box-shadow: inset 0 -3px 0 var(--brick); }
+.j-seals button:active .j-print { transform: scale(.94); }
+:is(.j-seals, .own) button:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+/* ---- on the wall */
+.scroll-names button { position: absolute; border: 0; padding: 0; background: none; color: inherit; font: inherit; }
+.scroll-names button:focus-visible { outline: 4px solid var(--brick); outline-offset: 5px; }
+.scroll-names span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 3px; white-space: nowrap; font-size: clamp(11.5px, .95vw, 15px); }
+/* no room for more than the name; what it is about stands on the scroll */
+.scroll-names b { font-size: 1.24em; }
+.scroll-names.narrow span { font-size: 0; } .scroll-names.narrow b { font-size: 13px; }
+.stage.on-scroll { cursor: grab; }
+.scrolls:not(.open) .peek { --tilt: 1.2deg; }
+.scrolls:not(.open) .jokja { transition: --tilt .35s cubic-bezier(.3, 1.6, .5, 1); }
+.greet .jokja:not(.front) { animation: greet 1.1s .25s cubic-bezier(.4, 0, .3, 1); }
+.greet .jokja:nth-of-type(2) { animation-delay: .36s; } .greet .jokja:nth-of-type(3) { animation-delay: .47s; } .greet .jokja:nth-of-type(4) { animation-delay: .58s; }
+@keyframes greet { 0%, 100% { --tilt: 0deg; } 22% { --tilt: 1.6deg; } 48% { --tilt: -1deg; } 74% { --tilt: .5deg; } }
+/* turns a scroll on its nail; registered, so that it can be animated */
+@property --tilt { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+.scroll-back { position: absolute; z-index: 1; inset: 0; opacity: 0; visibility: hidden; background: linear-gradient(#2a181080, #2a1810b3); }
+.open .scroll-back { visibility: visible; }
+.scroll-bar { position: absolute; z-index: 3; left: 50%; bottom: 0; transform: translate(-50%, 110%); visibility: hidden; width: min(100%, 560px); padding: 10px 14px max(12px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; transition: transform .3s cubic-bezier(.2, .8, .3, 1), visibility 0s .3s;
+  background: var(--hanji) url('/art/wall.webp') center / 420px; box-shadow: 0 1px 0 #fff8 inset, 0 -8px 26px #2a181059; }
+.settled .scroll-bar { transform: translateX(-50%); visibility: visible; transition-delay: 0s; }
+.scroll-word { flex: 1; font-size: 14px; line-height: 1.35; }
+.typing [data-do='write'] { display: none; } .scrolls.tight .scroll-bar { visibility: hidden; }
+@media (max-width: 839.9px) { .unrolled:has(.settled) .title { visibility: hidden; } }
+
+/* ---- the way in: a small roll that hangs from the upper edge of the screen */
+.roll-in { position: absolute; top: 0; left: 332px; --w: 148px; width: var(--w); height: calc(var(--w) * .92); padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; pointer-events: auto; touch-action: none; }
+.in-roll { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 408 / 192; background: url('/art/roll-small.webp') 0 0 / 100% 100%; filter: drop-shadow(1px 3px 4px #2a18107a); }
+.in-strip { position: absolute; left: 13.6%; width: 73%; top: calc(var(--w) * .41); height: calc(var(--w) * .45); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 1px; background: #f2e9d6 url('/art/scroll-paper.webp') center bottom / 100%; box-shadow: 2px 3px 6px #2a181066;
+  transform: translateY(var(--pull, 0px)); transition: transform .16s cubic-bezier(.3, .8, .4, 1); }
+.in-strip::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 30px; background: inherit; }
+.in-tip { position: absolute; left: 0; top: 100%; margin-top: -1px; width: 100%; aspect-ratio: 900 / 67; background: url('/art/roll-end.webp') 0 0 / 100% 100%; }
+.in-strip b { font: 400 calc(var(--w) * .2)/.95 'Nanum Pen Script', 'Gowun Batang', serif; text-align: center; }
+.roll-in:hover { --pull: 7px; }
+.roll-in:focus-visible { outline: 3px solid var(--brick); outline-offset: -2px; }
+:is(.writing, .reading, .revealing, .unrolled) .roll-in { visibility: hidden; }
+#app:not([aria-busy='true']) .in-strip { animation: slip 1.1s 1.6s cubic-bezier(.3, .8, .4, 1); }
+@keyframes slip { 0%, 100% { translate: 0 0; } 35%, 60% { translate: 0 12px; } }
+@media (max-width: 839.9px) and (max-height: 480px) { .roll-in { left: calc(var(--edge) + 262px); } }
+@media (max-width: 839.9px) and (min-height: 480.1px) {
+  .roll-in { left: auto; right: 10px; --w: 108px; }
+  #app:has(.roll-in:not([hidden])) .chip { top: 104px; }
+}
+@media (max-width: 379.9px), (max-height: 480px) { .roll-in { --w: 90px; } }
+@media (max-width: 379.9px) { .roll-in { right: 4px; } }

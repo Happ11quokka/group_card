@@ -1,0 +1,34 @@
+/* A topic is lit: the room is dark, its papers shine. */
+.lamp { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; padding: 0 var(--edge) var(--foot); display: grid; justify-items: center; gap: 10px; pointer-events: none; }
+.lamp::before { content: ''; position: absolute; z-index: -1; inset: -46px 0 0; background: linear-gradient(#1a0f0a00, #1a0f0acc 60%); }
+.lamp p { font-size: 17px; line-height: 1.35; color: #fff3dc; text-shadow: 0 1px 2px #1a0f0acc, 0 0 12px #1a0f0a; text-align: center; }
+.lamp b { font: 400 30px/1 'Nanum Pen Script', 'Gowun Batang', serif; color: #ffd591; margin-right: 2px; }
+.lamp-buttons { display: flex; gap: 8px; pointer-events: auto; }
+.lamp button:focus-visible { outline-color: #fff6e6; }
+.lit :is(.tools, .walk, .hint, .tip, .chip, .roll-in) { visibility: hidden; }
+/* that all of this is invented stays readable above the shade */
+.lit .example { z-index: 4; }
+/* the row of the lamp needs the whole width: the note hangs below the title meanwhile */
+@media (min-width: 840px) and (max-width: 1239.9px) { .lit .example { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 92px); } }
+@media (min-width: 840px) and (max-width: 1239.9px) and (max-height: 480px) { .lit .example { top: calc(max(14px, env(safe-area-inset-top)) + 46px); } }
+:is(.reading, .writing, .revealing) .lamp { visibility: hidden; }
+.panels span { transition: color .8s; } .lit .panels span { color: #f3e6cf; }
+.scrolls .jokja, .scroll-names { transition: filter .8s, opacity .8s; } .lit .scrolls:not(.open) .jokja { filter: brightness(.36); } .lit .scroll-names { opacity: .25; }
+@media (min-width: 840px), (max-height: 480px) { .lamp { display: flex; justify-content: center; align-items: center; gap: 20px; min-height: calc(50px + var(--foot)); } }
+
+/* a topic on the paper in the hand */
+.tag { position: absolute; z-index: 1; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+.tag:not(:empty) { text-decoration: underline .06em; text-underline-offset: .16em; }
+.tag:hover { background: color-mix(in srgb, #ffd27a 34%, transparent); }
+
+/* on the desk */
+.marks u { text-decoration: underline .05em var(--pen); text-underline-offset: .1em; text-decoration-skip-ink: none; }
+.add-topic { position: relative; pointer-events: auto; padding: 0; border: 0; background: none; color: inherit; font: 400 21px/18px 'Nanum Pen Script', serif; opacity: .85; text-decoration: underline 1px; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.add-topic::after { content: ''; position: absolute; inset: -14px -8px; }
+/* a small memo has no room for it beside the seal, but at the top */
+[data-form='memo'] .small .paper-foot { top: 4.5%; flex-direction: column-reverse; justify-content: space-between; align-items: flex-start; }
+:is(.decorating, .stuck) .add-topic { visibility: hidden; }
+.desk-go { position: relative; }
+.topic-row { position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.topic-row button { flex: none; min-height: 46px; padding: 0 13px; border: 0; background: #fff6e6; color: var(--ink); font: 400 21px/1 'Nanum Pen Script', 'Gowun Batang', serif; cursor: pointer; box-shadow: 0 1px 3px #2a181040; }
+.tagging .desk-go > button { visibility: hidden; }
