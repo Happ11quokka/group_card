@@ -1,9 +1,6 @@
 # 배포
 
-> **지금 운영 주소에는 1단계(마지막 커밋 `e706cf5`)가 올라가 있고, 아래는 그 배포의 기록이다.** `village` 브랜치는 Postgres와 `SECRET`이 필요한 서버라서(`docs/phase2.md`) 이 순서로 운영 서비스에 올리면 안 된다. 테스트 주소는 #20, 교체는 #31에서 정한다.
->
-> `village`의 `tools/alive.mjs`는 새 서버를 점검한다. 지금 운영 주소는 1단계의 점검 도구로 본다:
-> `mkdir 빈폴더 && git archive e706cf5 tools/alive.mjs public | tar -x -C 빈폴더 && node 빈폴더/tools/alive.mjs`
+> **운영 주소에는 2026-12-27부터 2단계가 올라가 있다.** Railway의 `web`과 `Postgres`, 볼륨은 모두 싱가포르에 있다. 1단계로 되돌리려면 `web` → Deployments에서 `Phase 2`보다 앞의 배포(`e706cf5`)로 Rollback 한다. 아래 "(운영, 1단계의 기록)"은 기록으로만 남긴다. 그 순서로 올리지 않는다.
 
 - 주소: https://saehae-hanjul.up.railway.app (로그인 없이 열림)
 - Railway 프로젝트 `saehae-hanjul`, 서비스 `web`, 환경 `production`. 다른 Railway 프로젝트와 연결되어 있지 않다.
@@ -22,15 +19,15 @@
   - `CONTACT`: 개인정보 안내에 적을 전용 메일 주소.
   - `STORED_IN`: 글을 두는 지역. 볼륨이 정말 그 지역에 있는지 확인하고 적는다.
 
-## 운영 주소를 2단계로 교체하기 (#31)
+## 운영 주소를 2단계로 교체하기 (#31, 2026-12-27에 끝남)
 
 **제작자가 테스트 주소를 휴대폰으로 확인하고 승인한 뒤에만 한다.** 주소는 그대로이고, 문제가 생기면 1단계 배포로 되돌린다.
 
-1. 운영 프로젝트 `saehae-hanjul`에 Postgres를 더하고 `web`과 함께 싱가포르에 둔다. **볼륨의 지역이 바뀐 것까지** 확인한다(테스트에서는 몇 시간 걸렸다).
+1. 운영 프로젝트 `saehae-hanjul`에 Postgres를 더하고 `web`과 함께 싱가포르에 둔다. **볼륨의 지역이 바뀐 것까지** 확인한다(테스트에서는 몇 시간, 운영에서는 몇 분 걸렸다).
 2. `web`의 Variables: `DATABASE_URL`, 새 `SECRET`(테스트 것을 쓰지 않는다), `STORED_IN=싱가포르`, `CONTACT`. `ADMIN_PASSWORD`는 제작자가 직접 넣는다. 검색에 나오게 하려면 `SEARCHABLE=1`.
 3. `village`의 커밋을 `tools/deploy-test.sh`와 같은 방식으로(깃에서 꺼낸 빈 폴더, 프로젝트 번호로 지정) 운영 `web`에 올린다. `.env.production`은 이미 운영 주소다.
 4. `node tools/alive.mjs`로 확인한다. `/api/state`가 `"open":true`이고, 서버 기록에 `no address in X-Real-IP`가 없어야 한다.
-5. 글 하나를 써서 승인하고, 다른 기기에서 보이는지 본 뒤 지운다.
+5. 글 하나를 써서 다른 기기에서 바로 보이는지 본 뒤 지운다.
 6. **되돌리기:** Railway의 `web` → Deployments에서 1단계(`e706cf5`) 배포를 골라 Rollback. 1단계는 데이터베이스를 쓰지 않아서 그대로 돈다. 받은 글은 데이터베이스에 남는다.
 
 ## 다시 배포하기 (운영, 1단계의 기록)

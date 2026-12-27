@@ -1,7 +1,7 @@
 // What everybody can read, newest first, and a search in it. The search stands in the address, so that it is still there after a reload and
 // on the way back from another page.
 import { MINDS, tidy, type Mind } from '../line';
-import type { PublicLine, State } from '../shared/api';
+import type { OwnLine, PublicLine, State } from '../shared/api';
 import { getLines, Refused } from '../shared/client';
 import { agree } from './agree';
 import { placed } from './card';
@@ -12,15 +12,17 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 export class All {
   private box = el('lines'); private note = el('lines-note'); private retry = el<HTMLButtonElement>('lines-retry'); private form = el<HTMLFormElement>('find'); private words = el<HTMLInputElement>('find-words');
   private reset = el<HTMLButtonElement>('find-reset'); private minds = [...this.form.querySelectorAll<HTMLInputElement>('[name=mind]')];
-  private q = ''; private mind: Mind | undefined; private total: number | undefined; private open = true;
+  private q = ''; private mind: Mind | undefined; private total: number | undefined; private open = true; private begin: () => Promise<unknown>;
+  /** taken back while this page is open: an answer that was on its way may still have them */
+  private dropped = new Set<string>();
 
   /** `state`: whether anything can be written, which matters while there is nothing to read */
   constructor(state: Promise<State | undefined>) {
     const list = new List<PublicLine>(this.box, el<HTMLButtonElement>('lines-more'), async before => {
-      const { q, mind } = this, page = await getLines({ q, mind, before });
+      const { q, mind } = this, there = await getLines({ q, mind, before }), lines = there.lines.filter(l => !this.dropped.has(l.id)), page = { ...there, lines, total: there.total - there.lines.length + lines.length };
       if (q === this.q && mind === this.mind) { this.total = page.total; this.retry.hidden = true; this.tell(); } return page;       // else it answers an earlier search
     }, line => { const li = placed(line); agree(li, line, () => this.less()); return li; }, (e, at = this.note) => { at.textContent = e instanceof Refused ? e.message : '글을 불러오지 못했어요.'; if (at === this.note) this.retry.hidden = false; });
-    this.retry.onclick = () => void list.begin();
+    this.begin = () => list.begin(); this.retry.onclick = () => void list.begin();
     void state.then(now => { this.open = now?.open ?? true; this.tell(); });
 
     const look = () => {
@@ -36,8 +38,10 @@ export class All {
     void look();
   }
 
+  /** It was just put up. A search that somebody has made stays as it is. */
+  add(line: OwnLine) { if (line.status === 'shown' && !this.q && !this.mind) void this.begin(); }
   /** It was taken back: nobody can read it any more, so neither can this page. */
-  drop(id: string) { const li = this.box.querySelector(`[data-id="${id}"]`); if (li) { li.remove(); this.less(); } }
+  drop(id: string) { this.dropped.add(id); const li = this.box.querySelector(`[data-id="${id}"]`); if (li) { li.remove(); this.less(); } }
   private less() { if (this.total) this.total--; this.tell(); }
 
   private tell() {

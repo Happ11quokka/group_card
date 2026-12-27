@@ -30,7 +30,7 @@ function tell(c: Context, e: unknown) {
 }
 
 export function api({ db, config, counts }: Parts) {
-  const app = new Hono().basePath('/api'), lines = openLines(db, config.secret), writing = openWriting(db, config);
+  const app = new Hono().basePath('/api'), lines = openLines(db, config.secret, config.reviewFirst), writing = openWriting(db, config);
   app.use(async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); });
   app.use(bodyLimit({ maxSize: 32 * 1024, onError: c => refuse(c, { error: 'invalid', message: '보낸 내용이 너무 길어요.' }) }));
 

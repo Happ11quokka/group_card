@@ -67,7 +67,7 @@ test('nothing sticks out or lies on anything else, also with letters twice as la
 
 test('says on the wall itself whose it is, that nobody settles complaints here, and what made the pictures', async ({ page }) => {
   await open(page); const about = page.getByRole('dialog', { name: '작품 안내' }); await button(page, '작품 안내').click();
-  for (const words of ['개인이 만든 공모전 출품작이에요. 민원을 접수하는 곳이 아니에요.', '운영자가 확인한 글만 보여요. 확인 중인 내 글은 나에게만 보여요.', '생성형 AI로 만들었어요.']) await expect(about).toContainText(words);
+  for (const words of ['개인이 만든 공모전 출품작이에요. 민원을 접수하는 곳이 아니에요.', '자동 검사를 통과한 글만 보여요. 신고가 들어온 글은 운영자가 볼 때까지 가려요.', '생성형 AI로 만들었어요.']) await expect(about).toContainText(words);
   await expect(about.getByRole('link', { name: '글꼴과 라이선스 보기' })).toHaveAttribute('href', '/licenses.html'); await expect(about.getByRole('link', { name: '개인정보 안내' })).toHaveAttribute('href', '/privacy/');
   await about.getByRole('button', { name: '닫기' }).click(); await expect(about).toBeHidden(); await expect(button(page, '작품 안내')).toBeFocused();
 });
