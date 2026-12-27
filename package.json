@@ -9,7 +9,8 @@
     "start": "node dist-server/main.mjs",
     "typecheck": "tsc",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:look": "playwright test about ease fit means together wall"
   },
   "dependencies": {
     "@fontsource/gaegu": "^6.0.0",
