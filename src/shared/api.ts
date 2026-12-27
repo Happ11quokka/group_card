@@ -2,7 +2,7 @@
 // The table at the end names every address.
 import type { Mind, PaperKey, Sticker } from '../line';
 
-/** waiting: only its writer sees it. shown: everybody does. hidden: reported or refused, only its writer is told. */
+/** waiting: only its writer sees it, which happens only while the admin approves every line (REVIEW_FIRST). shown: everybody does. hidden: reported or refused, only its writer is told. */
 export type Status = 'waiting' | 'shown' | 'hidden';
 export type PublicForm = 'memo' | 'postcard';
 
@@ -88,12 +88,12 @@ export type Problem = 'text' | 'closed' | 'too-many' | 'missing' | 'not-allowed'
 export interface Failure { error: Problem; message: string; marks?: { from: number; to: number }[]; /** with `too-many`: seconds until there is room again */ wait?: number }
 
 /** `reports`: newest first, kept after the decision. `reported`: hidden by one of them, and the admin has not decided yet */
-export interface AdminLine extends OwnLine { reported: boolean; /** the state of the line this one answers. The admin reads its words (`replyText`) whatever that is; nobody else does */ front?: Status; /** how many lines of the same device wait, this one too if it does */ alike: number; reports: { reason: Reason; at: number }[] }
+export interface AdminLine extends OwnLine { reported: boolean; /** the state of the line this one answers. The admin reads its words (`replyText`) whatever that is; nobody else does */ front?: Status; /** how many lines of the same device can be hidden with it at once: those that wait, and without `reviewFirst` also the shown ones; this one too if it does */ alike: number; reports: { reason: Reason; at: number }[] }
 /** what the admin looks through: the lines of one state, or those that a report has hidden and that are not decided yet */
 export type Pile = Status | 'reported';
 /** newest first, as in `Page`; `waiting` and `reported`: how many of these are not looked at yet, whichever list this is */
-export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number; reported: number }
-/** how many waiting lines of one device were hidden */
+export interface AdminPage { lines: AdminLine[]; next?: string; waiting: number; reported: number; /** new lines wait for the admin; else everybody sees them at once */ reviewFirst: boolean }
+/** how many lines of one device were hidden */
 export interface Alike { hidden: number }
 /** `paused`: the switch, also when lines are not taken for another reason. `why`: what is missing before they can be, in plain Korean */
 export interface AdminState extends Taking { paused: boolean; why?: string }
@@ -114,7 +114,7 @@ export interface AdminState extends Taking { paused: boolean; why?: string }
   POST   /api/admin/logout                                  204
   GET    /api/admin/lines?status&before                     AdminPage of a Pile, the waiting ones without `status`
   POST   /api/admin/lines/:id      { status: 'shown' | 'hidden' }   AdminLine
-  POST   /api/admin/lines/:id/alike                         Alike: hides all waiting lines of the device this line came from
+  POST   /api/admin/lines/:id/alike                         Alike: hides all lines of the device this line came from, with `reviewFirst` only the waiting ones
   GET    /api/admin/writing                                 AdminState
   POST   /api/admin/writing        { on?: boolean, lastDay?: '2027-02-07' }   AdminState, at once; `closed` while `why` stands in the way
   Below /api/admin `not-allowed` means: sign in (again), and `closed`: this server has no password for the admin.

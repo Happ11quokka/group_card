@@ -1,7 +1,9 @@
 // The lines: the one module that reads and writes their table, and that knows what may happen to a line and who may see it.
 //
-//   (new) ── add ──> waiting ── decide ──> shown <── decide ──> hidden        any of them ── takeBack ──> (gone)
-//                                          shown ── report ──> hidden, until the admin decides
+//   (new) ── add ──> shown <── decide ──> hidden        any of them ── takeBack ──> (gone)
+//                    shown ── report ──> hidden, until the admin decides
+//
+// With `reviewFirst` a new line is `waiting` instead, until the admin decides. Without it nothing waits: what did is shown by `release`.
 //
 // Only a line that has never been reported is hidden by a report: one that is shown although there are reports was shown again by the
 // admin, who has seen them, and that stands.
@@ -23,10 +25,10 @@ const ROW = `l.id, l.text, l.mind, l.paper, l.form, l.stickers, l.status, l.repo
 
 const forAll = (r: Row): PublicLine => ({ id: r.id, text: r.text, mind: r.mind ?? undefined, paper: r.paper, form: r.form, stickers: r.stickers, replyTo: r.reply_to ?? undefined, replyText: r.reply_text ?? undefined, ...(r.place === null ? {} : { screen: Math.floor(r.place / PER_SCREEN) + 1, slot: r.place % PER_SCREEN }), metoo: r.metoo, at: r.at });
 const forWriter = (r: Row): OwnLine => ({ ...forAll(r), status: r.status });
-/** With what was said against them, newest first, the words they answer even when nobody else can read those any more, and how many lines of the same device wait. Which device it is stays here. */
-async function forAdmin(q: Queries, rows: Row[]): Promise<AdminLine[]> {
+/** With what was said against them, newest first, the words they answer even when nobody else can read those any more, and how many lines of the same device `hideAlike` would hide. Which device it is stays here. */
+async function forAdmin(q: Queries, rows: Row[], alike: string): Promise<AdminLine[]> {
   const all = await q.query<{ line_id: string; reason: Reason; at: number }>('select line_id, reason, at from reports where line_id = any($1::text[]) order by at desc', [rows.map(r => r.id)]);
-  const wait = await q.query<{ id: string; n: number }>(`select l.id, count(*) as n from lines l join lines o on o.device_hash = l.device_hash and o.status = 'waiting' where l.id = any($1::text[]) group by l.id`, [rows.map(r => r.id)]);
+  const wait = await q.query<{ id: string; n: number }>(`select l.id, count(*) as n from lines l join lines o on o.device_hash = l.device_hash and o.status in (${alike}) where l.id = any($1::text[]) group by l.id`, [rows.map(r => r.id)]);
   const fronts = await q.query<{ id: string; text: string; status: Status }>('select l.id, p.text, p.status from lines l join lines p on p.id = l.reply_to where l.id = any($1::text[])', [rows.map(r => r.id)]), front = (r: Row) => { const p = fronts.find(f => f.id === r.id); return p && { replyText: p.text, front: p.status }; };
   return rows.map(r => ({ ...forWriter(r), ...front(r), reported: r.reported, alike: wait.find(w => w.id === r.id)?.n ?? 0, reports: all.filter(o => o.line_id === r.id).map(({ reason, at }) => ({ reason, at })) }));
 }
@@ -63,7 +65,10 @@ function fitting({ q = '', mind }: Search, values: unknown[]) {
 /** no such position in a list */
 export class Nowhere extends Error {}
 
-export function openLines(db: Db, secret: string) {
+/** `reviewFirst`: as in the settings of the server */
+export function openLines(db: Db, secret: string, reviewFirst: boolean) {
+  /** What goes when all lines of a device are hidden at once: those nobody has looked at yet. Without a review these are among the shown ones. */
+  const alike = reviewFirst ? `'waiting'` : `'waiting', 'shown'`, described = (q: Queries, rows: Row[]) => forAdmin(q, rows, alike);
   const hash = (what: 'key' | 'device' | `on ${string}`, number: string) => createHmac('sha256', secret).update(`${what}:${number.toLowerCase()}`).digest('base64url');
   const byKey = async (q: Queries, key: string) => (await q.query<Row>(`select ${ROW} from lines l where l.key_hash = $1`, [hash('key', key)]))[0];
   async function count(pile: Pile, search: Search = {}) {
@@ -89,12 +94,15 @@ export function openLines(db: Db, secret: string) {
     async add(line: NewLine, device: string): Promise<{ line: OwnLine; fresh: boolean }> {
       return db.transaction(async q => {
         await placing(q);
-        const [made] = await q.query<Row>(`insert into lines as l (id, key_hash, device_hash, text, mind, paper, form, stickers, reply_to, at, place)
-          values ($1, $2, $3, $4, $5, $6, $7, $8, (select id from lines where id = $9 for key share), $10, ${FREE}) on conflict (key_hash) do nothing returning ${ROW}`,
-        [randomBytes(9).toString('base64url'), hash('key', line.key), hash('device', device), tidy(line.text), line.mind ?? null, line.paper, line.form, JSON.stringify(line.stickers), line.replyTo ?? null, Date.now()]);
+        const [made] = await q.query<Row>(`insert into lines as l (id, key_hash, device_hash, text, mind, paper, form, stickers, reply_to, at, status, place)
+          values ($1, $2, $3, $4, $5, $6, $7, $8, (select id from lines where id = $9 for key share), $10, $11, ${FREE}) on conflict (key_hash) do nothing returning ${ROW}`,
+        [randomBytes(9).toString('base64url'), hash('key', line.key), hash('device', device), tidy(line.text), line.mind ?? null, line.paper, line.form, JSON.stringify(line.stickers), line.replyTo ?? null, Date.now(), reviewFirst ? 'waiting' : 'shown']);
         return { line: forWriter(made ?? await byKey(q, line.key)), fresh: !!made };
       });
     },
+
+    /** Nobody has to approve lines any more: those that still wait are shown, each on the place it has. How many. */
+    async release(): Promise<number> { return (await db.query(`update lines set status = 'shown' where status = 'waiting' returning id`)).length; },
 
     /** One line, for whoever may see it: a shown one for everybody, any of them for its writer. */
     async one(id: string, key?: string): Promise<PublicLine | OwnLine | undefined> {
@@ -165,22 +173,22 @@ export function openLines(db: Db, secret: string) {
 
     /** For the admin. */
     async review(pile: Pile, before: string | undefined, limit: number): Promise<AdminPage> {
-      const { rows, next } = await some(pile, before, limit); return { lines: await forAdmin(db, rows), next, waiting: await count('waiting'), reported: await count('reported') };
+      const { rows, next } = await some(pile, before, limit); return { lines: await described(db, rows), next, waiting: await count('waiting'), reported: await count('reported'), reviewFirst };
     },
     /** The admin lets everybody see a line, or nobody. undefined: it is gone. */
     async decide(id: string, to: 'shown' | 'hidden'): Promise<AdminLine | undefined> {
       return db.transaction(async q => {
-        if (to === 'hidden') { const [r] = await q.query<Row>(`update lines as l set status = 'hidden', reported = false where l.id = $1 returning ${ROW}`, [id]); return r && (await forAdmin(q, [r]))[0]; }
+        if (to === 'hidden') { const [r] = await q.query<Row>(`update lines as l set status = 'hidden', reported = false where l.id = $1 returning ${ROW}`, [id]); return r && (await described(q, [r]))[0]; }
         // back to where it was, if nobody has taken that place meanwhile
         await placing(q); const [r] = await q.query<Row>(`update lines as l set status = 'shown', reported = false, place = case
           when l.place is not null and not exists (select 1 from lines t where t.place = l.place and t.status <> 'hidden' and t.id <> l.id) then l.place else ${FREE} end where l.id = $1 returning ${ROW}`, [id]);
-        return r && (await forAdmin(q, [r]))[0];
+        return r && (await described(q, [r]))[0];
       });
     },
-    /** All lines that wait from the device this line came from are hidden at once: how many. undefined: the line is gone, and with it the way to its device. */
+    /** All lines from the device this line came from are hidden at once, with `reviewFirst` only those that wait: how many. undefined: the line is gone, and with it the way to its device. */
     async hideAlike(id: string): Promise<number | undefined> {
       const [line] = await db.query<{ device_hash: string }>('select device_hash from lines where id = $1', [id]); if (!line) return undefined;
-      return (await db.query(`update lines set status = 'hidden' where status = 'waiting' and device_hash = $1 returning id`, [line.device_hash])).length;
+      return (await db.query(`update lines set status = 'hidden' where status in (${alike}) and device_hash = $1 returning id`, [line.device_hash])).length;
     },
   };
 }

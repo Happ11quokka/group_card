@@ -1,4 +1,4 @@
-// For the admin, mostly on a phone: every new line with two big buttons. A line stays where it is after a decision, so that the other
+// For the admin, mostly on a phone: every line with two big buttons. New ones wait here only when the server is told so (REVIEW_FIRST). A line stays where it is after a decision, so that the other
 // button takes a wrong tap back.
 import type { AdminLine, AdminState, Pile } from '../shared/api';
 import { decide, getReview, getWriting, hideAlike, Refused, setWriting, signIn, signOut } from '../shared/client';
@@ -11,7 +11,7 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const wrong = el('wrong'), say = el('say'), login = el<HTMLFormElement>('login'), password = el<HTMLInputElement>('password'), desk = el('desk'), tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-list]')];
 const NOTHING: Record<Pile, string> = { waiting: '확인할 글이 없어요.', reported: '신고된 글이 없어요.', shown: '보이는 글이 없어요.', hidden: '가린 글이 없어요.' };
 /** `now`: the pile that is asked for; `there`: the one whose lines stand in the list */
-let now: Pile = 'waiting', there: Pile | undefined, waiting = 0, reported = 0;
+let now: Pile = 'waiting', there: Pile | undefined, waiting = 0, reported = 0, reviewFirst = false;
 /** whoever comes in sees what was reported, if there is anything, and else what is new */
 let first = true;
 
@@ -62,24 +62,27 @@ function item(line: AdminLine): HTMLElement {
     }); });
     b.dataset.to = to; b.ariaPressed = String(!open && status === to); b.setAttribute('aria-describedby', words.id); return b;
   });
-  row.append(...buttons); li.append(row); if (line.alike > Number(status === 'waiting')) li.append(together(line, run)); return li;
+  row.append(...buttons); li.append(row); if (line.alike > Number(status === 'waiting' || !reviewFirst && status === 'shown')) li.append(together(line, run)); return li;
 }
 
-/** Somebody has sent many: all that still wait from that device go with one press, after one question. */
+/** Somebody has sent many: all from that device go with one press, after one question; with `reviewFirst` only those that still wait. */
 function together({ id, alike }: AdminLine, run: (b: HTMLButtonElement, work: () => Promise<void>) => Promise<void>) {
-  const box = document.createElement('div'), n = alike.toLocaleString('ko'); box.className = 'row alike';
-  const first = button(`이 글과 같은 기기에서 온 확인할 글 ${n}개 모두 숨기기`, () => {
+  const box = document.createElement('div'), n = alike.toLocaleString('ko'), from = `이 글과 같은 기기에서 온 ${reviewFirst ? '확인할 ' : ''}글 ${n}개`; box.className = 'row alike';
+  const first = button(`${from} 모두 숨기기`, () => {
     const sure = document.createElement('p'), stay = button('그만두기', () => { box.replaceChildren(first); first.focus(); }), yes = button('네, 모두 숨길게요', () => void run(yes, async () => {
       const gone = `한 기기에서 온 글 ${(await hideAlike(id)).toLocaleString('ko')}개를 숨겼어요.`; await list.begin(); tabs.find(t => t.dataset.list === now)!.focus(); el('nothing').textContent = `${gone} ${el('nothing').textContent}`;
     }));
     // the question is heard with the button that does no harm, and a second press on the same key does not answer it
-    sure.id = `sure-${id}`; sure.textContent = `이 글과 같은 기기에서 온 확인할 글 ${n}개를 모두 숨길까요? ‘가린 글’에서 하나씩 다시 승인할 수 있어요.`; yes.className = 'yes'; stay.setAttribute('aria-describedby', sure.id); box.replaceChildren(sure, yes, stay); stay.focus();
+    sure.id = `sure-${id}`; sure.textContent = `${from}를 모두 숨길까요? ‘가린 글’에서 하나씩 다시 승인할 수 있어요.`; yes.className = 'yes'; stay.setAttribute('aria-describedby', sure.id); box.replaceChildren(sure, yes, stay); stay.focus();
   });
   box.append(first); return box;
 }
 
 const list = new List<AdminLine>(el('lines'), el<HTMLButtonElement>('more'), async before => {
   let of = now, page = await getReview(of, before); if (first && page.reported && of === now) page = await getReview(of = mark('reported'));
+  reviewFirst = page.reviewFirst; el('waiting').parentElement!.hidden = !reviewFirst && !page.waiting;
+  // nothing waits: what is new is among what everybody sees
+  if (first && !reviewFirst && of === now && of === 'waiting' && !page.waiting) page = await getReview(of = mark('shown'));
   first = false; login.hidden = true; desk.hidden = false; el('retry').hidden = true;
   if (of !== now) return page;                                       // another pile has been asked for meanwhile, and what is said is about that one
   there = of; count(page.waiting, page.reported); wrong.textContent = ''; el('trouble').hidden = true; el('lines-wrong').textContent = ''; if (!before) el('nothing').textContent = page.lines.length ? '' : NOTHING[of]; return page;
@@ -107,7 +110,7 @@ function mark(pile: Pile) { now = pile; for (const t of tabs) t.ariaPressed = St
 /** Lines of another pile do not stay below the name of this one while it is on its way. */
 function show(pile: Pile) { mark(pile); if (there !== pile) { empty(); el('trouble').hidden = true; el('nothing').textContent = '글을 불러오고 있어요.'; } return list.begin(); }
 for (const t of tabs) t.onclick = () => void show(t.dataset.list as Pile);
-el('look').onclick = async () => { const [came] = await Promise.all([list.begin(), look()]); if (came) say.textContent = `새로 봤어요. 확인할 글은 ${waiting}개예요.${reported ? ` 신고된 글이 ${reported}개 있어요.` : ''}`; };
+el('look').onclick = async () => { const [came] = await Promise.all([list.begin(), look()]); if (came) say.textContent = `새로 봤어요.${reviewFirst || waiting ? ` 확인할 글은 ${waiting}개예요.` : ''}${reported ? ` 신고된 글이 ${reported}개 있어요.` : ''}`; };
 
 login.onsubmit = async e => {
   e.preventDefault(); wrong.textContent = '';

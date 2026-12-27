@@ -19,6 +19,8 @@ export interface Config {
   contact?: string; storedIn?: string;
   /** the header in which the proxy in front of the server says who is asking; without it the connection itself says so */
   addressHeader?: string;
+  /** A new line is seen by nobody but its writer until the admin approves it. Otherwise everybody sees it as soon as it has passed the automatic check. */
+  reviewFirst: boolean;
   /** search engines may list the public pages */
   searchable: boolean;
 }
@@ -64,9 +66,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
 
   // a database that starts again together with this server needs a moment
   const patience = Number(given('DATABASE_PATIENCE') ?? 60); if (!(patience >= 0 && patience <= 600)) wrong.push('DATABASE_PATIENCE가 0에서 600 사이의 초가 아니에요.');
+  const reviewFirst = given('REVIEW_FIRST') ?? '0'; if (!/^[01]$/.test(reviewFirst)) wrong.push('REVIEW_FIRST는 1(운영자가 승인한 글만 보임)이나 0이에요.');
   const searchable = given('SEARCHABLE') ?? '0'; if (!/^[01]$/.test(searchable)) wrong.push('SEARCHABLE은 1(검색에 나와도 됨)이나 0이에요.');
 
   if (wrong.length) throw new Misconfigured(wrong);
   return { port, host: given('HOST'), database: url ? { url, patience: patience * 1000 } : { folder: given('DATABASE_FOLDER') }, secret, adminPassword: given('ADMIN_PASSWORD'), secure: !trying,
-    season: { from, until }, contact, storedIn: given('STORED_IN'), addressHeader, searchable: searchable === '1' };
+    season: { from, until }, contact, storedIn: given('STORED_IN'), addressHeader, reviewFirst: reviewFirst === '1', searchable: searchable === '1' };
 }

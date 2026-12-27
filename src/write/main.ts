@@ -22,7 +22,7 @@ function showProposal(line: OwnLine | undefined) { const { button, answer } = pr
 
 const state = getState().catch(() => undefined);                                // without an answer the page goes on; the server says no by itself
 const form = new Form((line, kept) => {
-  const lost = unanswered(); show(line); mine.add(line); el('done-kept').textContent = kept ? '' : '이 브라우저는 저장을 막아 두었어요. 이 페이지를 닫으면 나중에 이 글을 지울 수 없어요.';
+  const lost = unanswered(); show(line); mine.add(line); all.add(line); el('done-kept').textContent = kept ? '' : '이 브라우저는 저장을 막아 두었어요. 이 페이지를 닫으면 나중에 이 글을 지울 수 없어요.';
   el('done').focus({ preventScroll: true }); el('done').scrollIntoView({ block: 'nearest' }); if (lost) void mine.look();
 });
 const all = new All(state), mine = new Mine(line => {
@@ -30,7 +30,7 @@ const all = new All(state), mine = new Mine(line => {
 }, line => {
   if (!form.holds(line)) return false;
   // the words in the box are up already: said here too
-  const here = el('write').contains(document.activeElement); keepUnsent({ text: '' }); show(line); if (here) el('done').focus({ preventScroll: true }); return true;
+  const here = el('write').contains(document.activeElement); keepUnsent({ text: '' }); show(line); all.add(line); if (here) el('done').focus({ preventScroll: true }); return true;
 }, (lines, gone) => {
   // what is said here about lines has to be true of them now: one may have been decided about, or taken back in another window
   for (const id of gone) all.drop(id); if (!up) return; const now = lines.find(l => l.id === up!.id); if (now) { if (now.status !== up.status) show(now); return; }

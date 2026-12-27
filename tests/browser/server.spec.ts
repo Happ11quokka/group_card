@@ -15,7 +15,7 @@ test('the public server does not start without its settings, and says why', asyn
   expect(await without({ NODE_ENV: '' })).toContain('DATABASE_URL이 없어요');                          // whoever forgets to say what this is gets no toy database
   // a database that does not answer; the password in its address is not repeated
   const lost = await without({ DATABASE_URL: 'postgres://somebody:hush-hush@127.0.0.1:1/wall', DATABASE_PATIENCE: '1' }); expect(lost).toContain('데이터베이스를 열지 못해'); expect(lost).not.toContain('hush');
-  const all = await without({ SECRET: 'short', OPEN_FROM: '2027-01-01', CONTACT: 'nobody', SEARCHABLE: 'yes', DATABASE_PATIENCE: '-1' }); for (const name of ['DATABASE_URL', 'SECRET', 'OPEN_FROM', 'CONTACT', 'SEARCHABLE', 'DATABASE_PATIENCE']) expect(all).toContain(name);
+  const all = await without({ SECRET: 'short', OPEN_FROM: '2027-01-01', CONTACT: 'nobody', REVIEW_FIRST: 'no', SEARCHABLE: 'yes', DATABASE_PATIENCE: '-1' }); for (const name of ['DATABASE_URL', 'SECRET', 'OPEN_FROM', 'CONTACT', 'REVIEW_FIRST', 'SEARCHABLE', 'DATABASE_PATIENCE']) expect(all).toContain(name);
 });
 
 test('a database that does not answer yet is asked again for a while before the server gives up', async () => {
