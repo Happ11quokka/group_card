@@ -1,10 +1,10 @@
 // The written side of a visitor's own paper: pieces, words and mood seal, drawn once into a small picture that the
 // paper shader lays over the sheet. The desk shows the same thing with ordinary HTML for words and seal, so both
-// take every measure from here, and both draw what lies below the words with `drawPieces`.
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace } from 'three';
+// take every measure from here, and both draw what lies below the words with `drawPieces`. Nothing of 3D is in here: the admin's page paints
+// papers as well. As a texture for the wall it is in faceTexture.ts.
 import { formOf, letters, MINDS, paperOf, tidy, type Draft, type LineForm, type Sticker } from '../line';
 import { halfBox, MARGIN, PHOTO_KIND, tall, type Box } from '../pieces';
-import { HANDS } from './ink';
+import { HANDS } from './hands';
 import { KNOWN } from '../data/samples';
 import { topicsIn } from '../topics';
 import { paint, Pictures, RIM } from './pictures';
@@ -223,14 +223,4 @@ export function paintFace(draft: Draft, art: FaceArt, px: number): HTMLCanvasEle
     g.restore();
   }
   return c;
-}
-
-/** `sharp`: 1 = as sharp as one can see on the wall, 0.5 = a quarter of the memory. In the hand a line is painted anew anyway. */
-export function drawFace(draft: Draft, art: FaceArt, sharp = 1): CanvasTexture {
-  const c = paintFace(draft, art, planOf(draft.form).px * sharp);
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = NoColorSpace; tex.premultiplyAlpha = true; tex.anisotropy = 4;
-  tex.minFilter = LinearMipmapLinearFilter; tex.magFilter = LinearFilter;
-  tex.onUpdate = () => { c.width = c.height = 0; };          // it is on the graphics chip now; phones allow little memory for canvases
-  return tex;
 }

@@ -14,9 +14,9 @@
 .intro-dusk, .intro-glare { position: absolute; inset: 0; pointer-events: none; }
 .intro-dusk { background: #2a140a; opacity: .34; }
 .intro-glare { background: radial-gradient(circle at var(--x) var(--y), #fff8e2 0, #ffecbdd9 26%, #ffdb9466 60%, #ffcf7a26 100%); opacity: 0; }
-.intro-wait { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 18px; opacity: 0; }
+.intro-wait { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 1.125rem; opacity: 0; }
 .intro-buttons { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: var(--foot); display: flex; gap: 8px; }
 .intro-buttons button { min-height: 46px; }
 /* the name of the campaign is there from the first moment and stays when the door is gone */
-.arriving .title { z-index: 11; }
-.arriving :is(.tools, .example, .chip, .walk, .hint, .tip, .loading) { visibility: hidden; }
+.arriving .top { z-index: 11; }
+.arriving :is(.dock, .example, .side, .loading) { visibility: hidden; }

@@ -15,7 +15,7 @@ const line = (id: string, text: string, panel: string, x: number, y: number, mor
 
 async function open(page: Page, lines: object[] = []) {
   await page.addInitScript(lines => { if (lines.length && !localStorage.getItem('saehae-hanjul:lines')) localStorage.setItem('saehae-hanjul:lines', JSON.stringify({ version: 1, lines })); }, lines);
-  await page.goto('/'); await expect(page.locator('#app[data-panels=ready]')).toBeVisible({ timeout: 20_000 });
+  await page.goto('/demo/'); await expect(page.locator('#app[data-panels=ready]')).toBeVisible({ timeout: 20_000 });
 }
 async function rest(page: Page) {
   let last = await page.screenshot({ scale: 'css' });
@@ -46,22 +46,23 @@ async function standBetween(page: Page, a: () => Promise<Box>, b: () => Promise<
 }
 
 test('touching a topic lights its papers on all panels, and everything comes back just as easily', async ({ page, isMobile }) => {
-  await open(page); const before = await rest(page), front = await example(page, FRONT), other = await example(page, '키오스크 옆에 사람 한 명').catch(() => undefined);
+  // the hint in the lower strip goes for good once one has done what it says; here it is about the papers
+  await open(page); await page.addStyleTag({ content: '#tip { visibility: hidden }' }); const before = await rest(page), front = await example(page, FRONT), other = await example(page, '키오스크 옆에 사람 한 명').catch(() => undefined);
   await press(page, isMobile, middle(await example(page, ANSWER)));
   await expect(hand(page)).toHaveAccessibleDescription(`불편: ${ANSWER} #주차`);
   const tag = button(page, '#주차 이야기 모아 보기'); await expect(tag).toHaveText('#주차'); await expect.poll(async () => (await tag.boundingBox())!.height).toBeGreaterThanOrEqual(43); await tag.click();
   // a sign of life on the wall, and the camera stays here: near by one can look as long as one needs
   await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true });
-  await expect(hand(page)).toBeHidden(); await expect(lamp(page)).toContainText('#주차'); await expect(live(page)).toContainText('#주차 이야기가 적힌 종이만 빛나요. 여섯 폭 모두에 있어요.');
+  await expect(hand(page)).toBeHidden(); await expect(lamp(page)).toContainText('#주차'); await expect(live(page)).toContainText('#주차 이야기가 적힌 종이만 빛나요. 여섯 그림 모두에 있어요.');
   // near by: these papers are bright, the others dark
   const near = await rest(page);
   expect(brightness(near, front)).toBeGreaterThan(brightness(before, front) * 0.85);
   if (other) expect(brightness(near, other) / brightness(before, other)).toBeLessThan(brightness(near, front) / brightness(before, front) * 0.8);
   // left alone, the camera follows the light to the whole screen; every panel has lights, most of it is dark
   await press(page, isMobile, middle(await example(page, ANSWER))); await tag.click();
-  await expect(page.locator('#status')).toContainText('여섯 폭 병풍이 모두 보여요', { timeout: 8000 }); const far = await rest(page);
+  await expect(page.locator('#status')).toContainText('여섯 그림이 모두 보여요', { timeout: 8000 }); const far = await rest(page);
   for (const name of ['새해 해돋이', '까치와 호랑이', '붉은 양', '복주머니', '방패연', '매화와 달항아리']) {
-    const b = (await button(page, `${name} 폭으로 들어가기`).boundingBox())!, cells = shrink(far, b, 40, 70).rgb; let lit = 0, dark = 0;
+    const b = (await button(page, `${name} 그림으로 가기`).boundingBox())!, cells = shrink(far, b, 40, 70).rgb; let lit = 0, dark = 0;
     for (let i = 0; i < 2800; i++) { const v = cells[i * 3]; if (v > 0.75 && cells[i * 3 + 1] > 0.5) lit++; if (v < 0.42) dark++; }
     expect(lit, name).toBeGreaterThan(4); expect(dark, name).toBeGreaterThan(1300);
   }
@@ -69,7 +70,7 @@ test('touching a topic lights its papers on all panels, and everything comes bac
   await button(page, '하나씩 읽기').click(); await expect(live(page)).toContainText(/그림|: /); await expect(page.locator('#status')).toContainText('읽을 수 있는 거리', { timeout: 6000 });
   await expect(page.locator('#notes li[data-lit] button').first()).toHaveAccessibleName(/\(#주차\)$/);
   await expect(page.locator('#notes li:not([aria-hidden]):not([data-lit])')).toHaveCount(0);
-  await button(page, '병풍 전체').click(); await expect(page.locator('#status')).toContainText('여섯 폭 병풍이 모두 보여요', { timeout: 6000 });
+  await button(page, '모두 보기').click(); await expect(page.locator('#status')).toContainText('여섯 그림이 모두 보여요', { timeout: 6000 });
   await button(page, '원래대로').click(); await expect(lamp(page)).toBeHidden(); await expect(page.locator('#status')).toContainText('읽을 수 있는 거리', { timeout: 6000 });
   const all = { x: 0, y: 0, width: before.width, height: before.height }, after = await rest(page);
   expect(colorGap(shrink(before, all, 40, 40), shrink(after, all, 40, 40))).toBeLessThan(0.02);
@@ -91,13 +92,13 @@ test('answers a paper: written at the desk, tied with red thread, found again af
   await open(page); await press(page, isMobile, middle(await example(page, FRONT)));
   await button(page, '이어 쓰기').click(); const desk = page.getByRole('dialog', { name: '이어 쓰기' });
   await expect(desk).toHaveAccessibleDescription(new RegExp(FRONT)); await expect(page.locator('#answering')).toContainText(FRONT);
-  await button(page, /^바람/).click(); await button(page, '바람 낙관. 바꾸기').waitFor(); await button(page, '하양').click();
+  await button(page, /^바람/).click(); await button(page, '바람 도장. 바꾸기').waitFor(); await button(page, '하양').click();
   const text = page.getByRole('textbox', { name: '한 줄 쓰기' }); await text.fill('버스에서 내리면 바로 앞이래요');
   // the topic is offered while it is typed
   await button(page, '#주제 달기').click(); await expect(text).toHaveValue(/앞이래요 #$/); await text.press('End'); await text.pressSequentially('주'); await button(page, '#주차').click();
   await expect(text).toHaveValue('버스에서 내리면 바로 앞이래요 #주차 '); await expect(page.locator('#line-marks u')).toHaveText('#주차');
-  await button(page, '벽으로 가져가기').click(); await expect(page.getByText(/붉은 실로 이어져요/).first()).toBeVisible();
-  await button(page, '압정 꽂기').click(); await expect(page.getByText(/^붙였어요\./).first()).toBeVisible();
+  await button(page, '붙일 자리 보기').click(); await expect(page.getByText(/붉은 실로 이어져요/).first()).toBeVisible();
+  await button(page, '여기에 붙이기').click(); await expect(page.getByText(/^붙였어요\./).first()).toBeVisible();
   await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { deltaY: 0, bubbles: true, cancelable: true });
   const check = async () => {
     const own = mine(page); await expect(own).toHaveAccessibleName('바람: 버스에서 내리면 바로 앞이래요 #주차'); await expect(own).toHaveAccessibleDescription(new RegExp(`‘${FRONT}’에 이어 쓴 글`));
@@ -144,22 +145,22 @@ test('an answer stays when the paper it points at is gone', async ({ page }) => 
 test('answers and follows a thread with the keyboard alone', async ({ page }) => {
   await open(page, [line('own-a', '함께 걸어요 #주차', 'tiger', 5.2, 10.8)]);
   await button(page, /함께 걸어요/).press('Enter'); await expect(hand(page)).toBeVisible(); await page.keyboard.press('@');
-  await expect(page.locator('#answering')).toContainText('함께 걸어요'); await button(page, /^제안/).press('Enter'); await button(page, '제안 낙관. 바꾸기').waitFor();
+  await expect(page.locator('#answering')).toContainText('함께 걸어요'); await button(page, /^제안/).press('Enter'); await button(page, '제안 도장. 바꾸기').waitFor();
   const text = page.getByRole('textbox', { name: '한 줄 쓰기' }); await text.fill('좋아요 #주'); await text.press('End'); await expect(button(page, '#주차')).toBeVisible();
-  await text.pressSequentially('차'); await text.press('Enter'); await expect(button(page, '벽으로 가져가기')).toBeFocused(); await page.keyboard.press('Enter');
-  await expect(button(page, '압정 꽂기')).toBeFocused(); await page.waitForTimeout(1000); await page.keyboard.press('Enter');
+  await text.pressSequentially('차'); await text.press('Enter'); await expect(button(page, '붙일 자리 보기')).toBeFocused(); await page.keyboard.press('Enter');
+  await expect(button(page, '여기에 붙이기')).toBeFocused(); await page.waitForTimeout(1000); await page.keyboard.press('Enter');
   await button(page, '건너뛰기').press('Enter'); await button(page, '닫기').press('Enter'); await button(page, '글 읽기').press('Enter');
   await button(page, '제안: 좋아요 #주차').press('Enter'); await button(page, /^앞글로 가기/).press('Enter');
   await expect(hand(page)).toHaveAccessibleDescription(/함께 걸어요/, { timeout: 6000 });
   // the line can also be untied before it goes up
-  await page.keyboard.press('@'); await button(page, '실 풀기').press('Enter'); await expect(page.locator('#answering')).toBeHidden();
+  await page.keyboard.press('@'); await button(page, '잇지 않기').press('Enter'); await expect(page.locator('#answering')).toBeHidden();
 });
 
 test('a topic on a roll leads to the one paper on the wall that is about it', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, [line('own-1', '꽃길 따라 가는 길 #꽃길', 'tiger', 6.4, 9.6), line('roll-22', '저도 가요 #꽃길', 'scroll-sky', 0, 0, { form: 'scroll' }), line('roll-333', '하늘 보러 가요 #하늘길', 'scroll-sky', 0, 0, { form: 'scroll' })]);
   const light = async (topic: string) => {
-    await button(page, '그림 보기').click(); await button(page, '병풍 전체').click(); const roll = (await button(page, /^하늘 두루마리/).boundingBox())!;
+    await button(page, '그림 보기').click(); await button(page, '모두 보기').click(); const roll = (await button(page, /^하늘 두루마리/).boundingBox())!;
     await press(page, isMobile, { x: roll.x + roll.width / 2, y: roll.y + roll.height * 0.8 }); await page.keyboard.press('End'); await button(page, `#${topic} 이야기 모아 보기`).click(); await expect(lamp(page)).toContainText(`#${topic}`);
   };
   await light('꽃길'); await expect(lamp(page)).toContainText('빛나고 있어요'); await expect(live(page)).toContainText('까치와 호랑이 그림에 있어요');

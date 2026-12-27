@@ -7,3 +7,5 @@ playwright-report
 assets-src/raw
 assets-src/jobs
 assets-src/*.log
+dist-server
+.data

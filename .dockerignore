@@ -1,9 +1,12 @@
 node_modules
 dist
+dist-server
+.data
+.env
+.env.local
 .git
 .claude
 assets-src
-tests
 test-results
 playwright-report
 docs

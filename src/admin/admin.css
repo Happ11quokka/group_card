@@ -1,0 +1,23 @@
+@import '../write/write.css';
+@import '../skin.css';
+
+body { grid-template-columns: minmax(0, 1fr); }                /* or the field for a date makes the sheet wider than a small phone */
+.sheet input { display: block; width: 100%; min-height: 3.25rem; margin-top: .5rem; padding: .5rem 1rem; border: 0; border-radius: 0; background: #fffaf0; color: inherit; font: inherit; font-size: 1.25rem; box-shadow: 0 0 0 2px #2a242899 inset; }
+.sheet .lists { margin-top: 1rem; } .sheet .lists button { flex: 1 1 auto; padding-inline: .625rem; }
+/* the switch stays small beside the lines that wait, and says in colour as well when nobody can write */
+.sheet .taking { margin-top: 1rem; padding: .75rem 1rem 0; background: #fffaf0; box-shadow: 0 0 0 2px #2a242899 inset; } .taking:has([data-open=false]) { box-shadow: 0 0 0 2px var(--brick) inset; }
+.sheet .taking p { margin-top: 0; } .sheet .taking > .wide { margin-top: .5rem; }
+.taking summary { display: flex; align-items: center; min-height: 2.75rem; font-size: 1.0625rem; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; } .taking summary::-webkit-details-marker { display: none; }
+.taking summary:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.taking form { padding-bottom: 1rem; } .sheet .taking label { margin-top: 0; font-size: 1.125rem; }
+.decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr)); gap: .625rem; margin-top: .75rem; }
+.sheet .decide button { min-height: 3.75rem; font-size: 1.25rem; }
+.sheet .decide [data-to=shown][aria-pressed=true] { background: #1c5c40; } .sheet .decide [data-to=hidden][aria-pressed=true] { background: var(--brick); }
+/* what was reported is the first thing to look at */
+#reported:not(:empty) { display: inline-block; margin-left: .375rem; padding: 0 .5rem; background: var(--brick); color: #fff6e6; }
+.sheet .card .why { margin-top: .5rem; padding-left: .75rem; border-left: 4px solid var(--brick); font-size: 1.125rem; }
+/* what was pressed is on its way */
+.card[aria-busy=true] :is(.decide, .alike) button { opacity: .7; cursor: default; }
+.alike button { font-size: 1.0625rem; } .alike button:only-child { width: 100%; }
+/* the paper as others will see it; stickers may stick out by a fifth of its width */
+.looks-paper { position: relative; width: min(70%, 16rem); margin: 1.75rem auto; }

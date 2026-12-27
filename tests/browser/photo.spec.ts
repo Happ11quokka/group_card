@@ -19,11 +19,11 @@ const album = (page: Page) => page.evaluate(() => new Promise<{ key: string; typ
 }));
 
 async function desk(page: Page, form: string | RegExp = /^사진/) {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/demo/');
   await button(page, '한 줄 남기기').click(); await button(page, /^바람/).click(); await button(page, form).click();
 }
 async function pin(page: Page) {
-  await button(page, '벽으로 가져가기').click(); await button(page, '압정 꽂기').click();
+  await button(page, '붙일 자리 보기').click(); await button(page, '여기에 붙이기').click();
   await expect(page.getByText(/^붙였어요\./).first()).toBeAttached();
 }
 const look = async (page: Page) => { await page.waitForTimeout(80); return readPng(await page.screenshot({ scale: 'css' })); };
@@ -34,7 +34,7 @@ test('a photo becomes a sticker, stays on the device and is there again after a 
   page.context().on('request', r => asked.push({ method: r.method(), url: r.url(), body: !!r.postDataBuffer() })); page.on('websocket', w => asked.push({ method: 'WS', url: w.url(), body: true }));
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', e => console.error('policy', e.violatedDirective, e.blockedURI)));
   page.on('console', m => { if (m.type() === 'error') broken.push(m.text()); });
-  const answer = page.waitForResponse(r => new URL(r.url()).pathname === '/'); await desk(page);
+  const answer = page.waitForResponse(r => new URL(r.url()).pathname === '/demo/'); await desk(page);
   expect((await answer).headers()['content-security-policy']).toContain("connect-src 'self'");          // the policy of the public server is on
   // the notice comes first, the model only with the wish to choose a photo
   await expect(page.getByText('얼굴이나 개인정보가 없는 사진을 써 주세요. 사진은 기기 밖으로 나가지 않아요.')).toBeVisible();
@@ -102,7 +102,7 @@ test('a cut-out that has probably gone wrong is not passed off as a good one', a
 test('a red thread passes behind a photo sticker, not across it', async ({ page }) => {
   // hung right between two examples that are tied together; its photo is gone, so there is one pale empty print to look at
   await page.addInitScript(() => localStorage.setItem('saehae-hanjul:lines', JSON.stringify({ version: 1, lines: [{ id: 'p', form: 'photo', photo: 'gone-whole', paper: 'yellow', text: '', topics: [], stickers: [], mind: '바람', spot: { panel: 'tiger', x: 5.7, y: 10.4, rot: 0 }, at: 1798270000000 }] })));
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor();
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/demo/'); await page.locator('#app[data-panels=ready]').waitFor();
   await button(page, '내 한 줄', false).first().click(); await button(page, '제자리로').click(); await page.mouse.move(1, 1); await page.waitForTimeout(400);
   const p = await look(page), b = (await mine(page).boundingBox())!, red = (x0: number, x1: number, y0: number, y1: number) => { let n = 0; for (let y = Math.round(b.y + b.height * y0); y < b.y + b.height * y1; y++) for (let x = Math.round(b.x + b.width * x0); x < b.x + b.width * x1; x++) { const i = (y * p.width + x) * 3; if (p.rgb[i] > 0.5 && p.rgb[i + 1] < 0.3 && p.rgb[i + 2] < 0.3) n++; } return n; };
   expect(b.width).toBeGreaterThan(80); expect(red(0.14, 0.86, 0.12, 0.7)).toBe(0);
@@ -111,7 +111,7 @@ test('a red thread passes behind a photo sticker, not across it', async ({ page 
 test('no room, no picture, no photo at all: plain words', async ({ page }) => {
   await page.route(/\.onnx$/, r => r.abort());
   await page.addInitScript(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
-  await desk(page); await button(page, '벽으로 가져가기').click();
+  await desk(page); await button(page, '붙일 자리 보기').click();
   await expect(page.locator('#desk-notice')).toHaveText('붙일 사진을 먼저 골라 주세요.'); await expect(file(page)).toBeFocused();
   await file(page).setInputFiles({ name: 'list.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await expect(state(page)).toContainText('사진으로 열 수 없어요');
   await file(page).setInputFiles({ name: 'IMG_1.HEIC', mimeType: 'image/heic', buffer: Buffer.from('hello') }); await expect(state(page)).toContainText('아이폰 사진 형식');

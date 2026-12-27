@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { colorGap, contrast, readPng, relief, shrink, similarity, type Box, type Picture } from './pixels';
+import { colorGap, contrast, painting, relief, settledShot, shrink, similarity, type Box } from './pixels';
 
 /**
  * The zoomed-out view was accepted on 2026-12-26 with a measured similarity of 0.97 on both screen sizes.
@@ -16,9 +16,12 @@ const box = async (page: Page): Promise<Box> => (await picture(page).boundingBox
 /** These tests are about the still paintings; the moving ones are in reveal.spec.ts. */
 async function open(page: Page) {
   await page.route('**/motion/*', r => r.abort());
-  await page.goto('/');
+  await page.goto('/demo/');
   await expect(status(page)).toHaveText('한 줄을 읽을 수 있는 거리예요.');
 }
+
+/** The wall is there. The button alone would not do: before the style sheet has come it counts as visible already. */
+async function up(page: Page) { await expect(page.locator('#app')).not.toHaveAttribute('aria-busy', { timeout: 25_000 }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible(); }
 
 /** Notes completely on screen and not under the title or the buttons. */
 const notesInView = (page: Page) => page.getByRole('list', { name: /벽에 붙은 한 줄/ }).evaluate(list => {
@@ -29,27 +32,6 @@ const notesInView = (page: Page) => page.getByRole('list', { name: /벽에 붙�
     return [{ text: li.textContent!, letter: parseFloat(getComputedStyle(li).fontSize) * scale, x: r.x, y: r.y, width: r.width, height: r.height }];
   });
 });
-
-/** Waits until two frames in a row look the same, then returns the screen in CSS pixels. */
-async function settledShot(page: Page): Promise<Picture> {
-  let last = await page.screenshot({ scale: 'css' });
-  for (let i = 0; i < 40; i++) {
-    const next = await page.screenshot({ scale: 'css' });
-    if (next.equals(last)) return readPng(next);
-    last = next;
-  }
-  throw new Error('The wall never came to rest');
-}
-
-async function painting(page: Page, w: number, h: number, key = 'tiger'): Promise<Picture> {
-  const data = await page.evaluate(async ([w, h, key]) => {
-    const img = new Image(); img.src = `/art/panel-${key}.webp`; await img.decode();
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, w, h);
-    return c.toDataURL('image/png').split(',')[1];
-  }, [w, h, key] as const);
-  return readPng(Buffer.from(data, 'base64'));
-}
 
 async function wheel(page: Page, x: number, y: number, amount: number) {
   await page.getByRole('group', { name: /종이 벽/ }).dispatchEvent('wheel', { clientX: x, clientY: y, deltaY: amount, bubbles: true, cancelable: true });
@@ -149,7 +131,7 @@ test('colours blend into the painting step by step on the way out', async ({ pag
     const full = await painting(page, 720, 1280), k = 720 / b.width;
     gaps.push(colorGap(shrink(shot, { x: x0, y: y0, width: w * cell, height: h * cell }, w, h),
       shrink(full, { x: (x0 - b.x) * k, y: (y0 - b.y) * k, width: w * cell * k, height: h * cell * k }, w, h)));
-    if ((await status(page).textContent())!.includes('한 폭이 보여요')) break;
+    if ((await status(page).textContent())!.includes('그림이 다 보여요')) break;
     await page.getByRole('button', { name: '축소' }).click();
   }
   test.info().annotations.push({ type: 'colour gap', description: gaps.map(g => g.toFixed(3)).join(' > ') });
@@ -164,19 +146,19 @@ const PANELS = [
   { key: 'kite', title: '방패연', alt: /방패연/ }, { key: 'maehwa', title: '매화와 달항아리', alt: /달항아리.*매화/ },
 ];
 const ready = (page: Page) => page.locator('#app[data-panels=ready]').waitFor();
-const panelButton = (page: Page, title: string) => page.getByRole('button', { name: `${title} 폭으로 들어가기` });
-const onePanel = (page: Page, title: string) => expect(status(page)).toHaveText(`${title} 그림 한 폭이 보여요.`);
-const wholeScreen = (page: Page) => expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두 보여요/);
+const panelButton = (page: Page, title: string) => page.getByRole('button', { name: `${title} 그림으로 가기` });
+const onePanel = (page: Page, title: string) => expect(status(page)).toHaveText(`${title} 그림이 다 보여요.`);
+const wholeScreen = (page: Page) => expect(status(page)).toHaveText(/^여섯 그림이 모두 보여요/);
 
 test('from the distance of one panel each of the six is its painting, still made of paper', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page); await ready(page);
   await page.getByRole('button', { name: '그림 보기' }).click();
   await onePanel(page, '까치와 호랑이');
-  await page.getByRole('button', { name: /^앞 폭/ }).click();
+  await page.getByRole('button', { name: /^앞 그림/ }).click();
   const { width, height } = page.viewportSize()!;
   for (const [i, { key, title, alt }] of PANELS.entries()) {
-    if (i) await page.getByRole('button', { name: /^다음 폭/ }).click();
+    if (i) await page.getByRole('button', { name: /^다음 그림/ }).click();
     await onePanel(page, title);
     const shot = await settledShot(page), b = (await page.getByRole('img', { name: alt }).boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0);
@@ -200,7 +182,7 @@ test('the whole folding screen shows all six pictures, in one row or in two rows
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page); await ready(page);
   await page.getByRole('button', { name: '그림 보기' }).click();
-  await page.getByRole('button', { name: '병풍 전체' }).click();
+  await page.getByRole('button', { name: '모두 보기' }).click();
   await wholeScreen(page);
   await expect(page.getByRole('button', { name: '축소' })).toBeDisabled();
   const shot = await settledShot(page), { width, height } = page.viewportSize()!, tops: number[] = [];
@@ -223,17 +205,17 @@ test('zooms on from the notes to one panel to the whole screen without a break',
   for (let i = 0; i < 60; i++) {
     const text = (await status(page).textContent())!; if (stages.at(-1) !== text) stages.push(text);
     sizes.push((await box(page)).height);
-    if (/^여섯 폭/.test(text) && await page.getByRole('button', { name: '축소' }).isDisabled()) break;
+    if (/^여섯 그림/.test(text) && await page.getByRole('button', { name: '축소' }).isDisabled()) break;
     await wheel(page, width / 2, height / 2, 40); await page.waitForTimeout(40);
   }
-  expect(stages).toEqual(['한 줄을 읽을 수 있는 거리예요.', '종이들이 그림으로 모이고 있어요.', '까치와 호랑이 그림 한 폭이 보여요.', '병풍이 펼쳐지고 있어요.', expect.stringMatching(/^여섯 폭/)]);
+  expect(stages).toEqual(['한 줄을 읽을 수 있는 거리예요.', '종이들이 그림으로 모이고 있어요.', '까치와 호랑이 그림이 다 보여요.', '그림들이 펼쳐지고 있어요.', expect.stringMatching(/^여섯 그림/)]);
   for (let i = 1; i < sizes.length; i++) { expect(sizes[i]).toBeLessThan(sizes[i - 1] * 1.001); expect(sizes[i]).toBeGreaterThan(sizes[i - 1] * 0.88); }
 });
 
 test('touching a panel of the folding screen goes there', async ({ page, isMobile }) => {
   await open(page); await ready(page);
   await page.getByRole('button', { name: '그림 보기' }).click(); await onePanel(page, '까치와 호랑이');
-  await page.getByRole('button', { name: '병풍 전체' }).click(); await wholeScreen(page); await settledShot(page);
+  await page.getByRole('button', { name: '모두 보기' }).click(); await wholeScreen(page); await settledShot(page);
   const b = (await panelButton(page, '방패연').boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
   if (isMobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   await onePanel(page, '방패연');
@@ -252,7 +234,7 @@ test('walks through the panels with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('PageDown');                             // stays at reading distance
   await expect(page.getByRole('img', { name: /붉은 양/ })).toHaveCount(1);
   await expect(status(page)).toHaveText('한 줄을 읽을 수 있는 거리예요.');
-  while (!/^여섯 폭/.test((await status(page).textContent())!)) { await page.keyboard.press('-'); await page.waitForTimeout(40); }
+  while (!/^여섯 그림/.test((await status(page).textContent())!)) { await page.keyboard.press('-'); await page.waitForTimeout(40); }
   await page.keyboard.press('Tab'); await expect(panelButton(page, '새해 해돋이')).toBeFocused();
   for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
   await expect(panelButton(page, '매화와 달항아리')).toBeFocused();
@@ -264,7 +246,7 @@ test('walks through the panels with the keyboard alone', async ({ page }) => {
 test('returns from the picture to the notes', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: '그림 보기' }).click();
-  await expect(status(page)).toHaveText('까치와 호랑이 그림 한 폭이 보여요.');
+  await expect(status(page)).toHaveText('까치와 호랑이 그림이 다 보여요.');
   await page.getByRole('button', { name: '글 읽기' }).click();
   await expect(status(page)).toHaveText('한 줄을 읽을 수 있는 거리예요.');
 });
@@ -278,35 +260,35 @@ test('loads nothing from other servers', async ({ page, baseURL }) => {
 
 test('a picture that does not come at first is asked for again; one that stays away is left out, and what one has written stays', async ({ page }) => {
   let asked = 0; await page.route('**/art/panel-sheep.webp', r => asked++ ? r.continue() : r.abort()); await page.route('**/art/panel-maehwa.webp', r => r.abort());
-  await page.goto('/'); await page.getByRole('button', { name: '한 줄 남기기' }).click();
+  await page.goto('/demo/'); await page.getByRole('button', { name: '한 줄 남기기' }).click();
   const words = page.getByRole('textbox', { name: '한 줄 쓰기' }); await words.fill('기다림이 짧은 새해');
   await expect(page.locator('#app')).toHaveAttribute('data-panels', 'ready', { timeout: 30_000 }); expect(asked).toBe(2);
   await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); await expect(words).toHaveValue('기다림이 짧은 새해');
-  await page.getByRole('button', { name: '접어 두기' }).click(); await page.getByRole('button', { name: '그림 보기' }).click(); await page.getByRole('button', { name: /^다음 폭/ }).click();
-  await expect(status(page)).toHaveText('붉은 양 그림 한 폭이 보여요.'); await expect.poll(() => page.locator('#notes li').count()).toBeGreaterThan(50);
+  await page.getByRole('button', { name: '닫기' }).click(); await page.getByRole('button', { name: '그림 보기' }).click(); await page.getByRole('button', { name: /^다음 그림/ }).click();
+  await expect(status(page)).toHaveText('붉은 양 그림이 다 보여요.'); await expect.poll(() => page.locator('#notes li').count()).toBeGreaterThan(50);
   // what is not there is not called visible
   const gone = '매화와 달항아리 그림은 불러오지 못했어요. 페이지를 다시 열면 보일 수 있어요.', note = page.locator('#absent'); await expect(note).toBeHidden();
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^다음 폭/ }).click();
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^다음 그림/ }).click();
   await expect(status(page)).toHaveText(gone); await expect(note).toBeInViewport({ ratio: 1 }); await expect(note).toHaveText(gone);
-  await page.getByRole('button', { name: '병풍 전체' }).click(); await expect(status(page)).toHaveText(new RegExp(`^병풍이 보여요\\. ${gone}`)); await expect(note).toBeHidden();
-  await page.getByRole('button', { name: '한 줄 남기기' }).click(); await page.getByRole('button', { name: /^제안/ }).click(); await expect(page.getByRole('button', { name: '제안 낙관. 바꾸기' })).toBeVisible();
-  await page.getByRole('button', { name: '벽으로 가져가기' }).click(); await page.getByRole('button', { name: '매화와 달항아리', exact: true }).dispatchEvent('click'); await expect(page.locator('.carry-words')).toHaveText('매화와 달항아리 그림은 불러오지 못했어요. 한 줄을 붙인 뒤 페이지를 다시 열면 보일 수 있어요.');
+  await page.getByRole('button', { name: '모두 보기' }).click(); await expect(status(page)).toHaveText(new RegExp(`^그림들이 보여요\\. ${gone}`)); await expect(note).toBeHidden();
+  await page.getByRole('button', { name: '한 줄 남기기' }).click(); await page.getByRole('button', { name: /^제안/ }).click(); await expect(page.getByRole('button', { name: '제안 도장. 바꾸기' })).toBeVisible();
+  await page.getByRole('button', { name: '붙일 자리 보기' }).click(); await page.getByRole('button', { name: '매화와 달항아리', exact: true }).dispatchEvent('click'); await expect(page.locator('.carry-words')).toHaveText('매화와 달항아리 그림은 불러오지 못했어요. 한 줄을 붙인 뒤 페이지를 다시 열면 보일 수 있어요.');
 });
 
 test('without one of its fonts the page works all the same', async ({ page }) => {
   let asked = 0; await page.route('**/*nanum-pen-script-korean*', r => { asked++; return r.abort(); });
-  await page.goto('/'); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible(); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); expect(asked).toBeGreaterThan(0);
+  await page.goto('/demo/'); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible(); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden(); expect(asked).toBeGreaterThan(0);
   expect((await notesInView(page)).length).toBeGreaterThan(8);
 });
 
 test('a font that never answers does not hold the page up', async ({ page }) => {
   await page.route('**/*nanum-pen-script-korean*', () => { /* never answers */ });
-  await page.goto('/', { waitUntil: 'commit' }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible({ timeout: 25_000 }); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden();
+  await page.goto('/demo/', { waitUntil: 'commit' }); await up(page); await expect(page.getByRole('button', { name: '다시 열기' })).toBeHidden();
 });
 
 test('a font that is only slow is waited for, because the papers are written once', async ({ page }) => {
   await page.route('**/*nanum-pen-script-korean*', async r => { await new Promise(done => setTimeout(done, 8000)); await r.continue(); });
-  await page.goto('/', { waitUntil: 'commit' }); await expect(page.getByRole('button', { name: '한 줄 남기기' })).toBeVisible({ timeout: 25_000 });
+  await page.goto('/demo/', { waitUntil: 'commit' }); await up(page);
   expect(await page.evaluate(() => [...document.fonts].filter(f => f.family.includes('Nanum Pen') && f.status === 'loading').length)).toBe(0);
   expect(await page.evaluate(() => [...document.fonts].filter(f => f.family.includes('Nanum Pen') && f.status === 'loaded').length)).toBeGreaterThan(0);
 });

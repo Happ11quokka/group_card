@@ -1,0 +1,10 @@
+/* What only the demo has: the slip below the title that says so and leads to the real thing. It moves away together with the other tools. */
+.demo { display: flex; min-height: 44px; font-size: var(--text); line-height: 1.2; box-shadow: 0 2px 3px #3a241833, 0 6px 14px #3a24182e; }
+.demo b, .demo a { display: grid; place-items: center; padding: 0 12px; }
+.demo b { background: #1f4fa3; color: #fff6e6; white-space: nowrap; }
+.demo a { background: var(--hanji) url('/art/wall.webp') center / 420px; color: var(--brick-ink); text-underline-offset: 4px; }
+.demo a:hover { filter: brightness(1.06); }
+.demo a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+:is(.writing, .reading, .revealing, .lit, .arriving) .demo, .unrolled:has(.settled) .demo { visibility: hidden; }
+@media (max-width: 379.9px) { .demo { place-self: start; } .demo b { padding: 0 6px; } .demo a { padding: 0 7px; } }
+@media (max-height: 480px) and (max-width: 719.9px) { .demo b { padding: 0 8px; } .demo a { padding: 0 9px; } }

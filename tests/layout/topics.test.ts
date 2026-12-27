@@ -7,13 +7,23 @@ import { KNOWN, SAMPLES, TAGS } from '../../src/data/samples';
 import { asScroll } from '../../src/data/scrolls';
 import { refuse } from '../../src/gate';
 import { layoutPanel, paintingFromPixels } from '../../src/layout';
-import { lineFrom, newDraft } from '../../src/line';
+import { lineFrom } from '../../src/finish';
+import { newDraft } from '../../src/line';
 import { inspect } from '../../src/safety';
 import { openTopic, suggest, topicList, topicsIn } from '../../src/topics';
-import { hanging, Sway, tiePlace } from '../../src/wall/ties';
+import { FEW, hanging, Sway, tiePlace, whole } from '../../src/wall/ties';
 import { findRooms, isCovered, shareLines } from '../../src/wall/writing';
 
 const topics = (text: string) => topicList(text, KNOWN);
+
+describe('which threads run from end to end', () => {
+  const others = (n: number) => Array.from({ length: n }, (_, i) => ({ matters: false, away: 10 - i }));
+  it('is all of them while there are few', () => expect(whole(others(FEW), 1)).toEqual(Array(FEW).fill(true)));
+  it('is only what matters and what is nearest once there are many', () => {
+    const all = [{ matters: true, away: 50 }, ...others(8), { matters: true, away: 0 }], seen = whole(all, 20); expect(seen.filter(Boolean)).toHaveLength(FEW + 2); expect(seen[0] && seen[9]).toBe(true); expect(seen.slice(1, 9)).toEqual([...Array(8 - FEW).fill(false), ...Array(FEW).fill(true)]);
+    expect(whole(all, 3.5).slice(1, 9)).toEqual([...Array(7).fill(false), true]);          // none that only passes by
+  });
+});
 
 describe('free topics', () => {
   it('finds what is written behind a #', () => {

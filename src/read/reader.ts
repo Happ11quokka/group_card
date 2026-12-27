@@ -15,6 +15,8 @@ export interface Paper {
   name: string; text: string;
   /** its place on the wall */
   panel: number; x: number; y: number; rot: number; w: number; h: number;
+  /** width : height in the hand, if it is another paper there than on the wall */
+  shape?: number;
   color: Rgb; dark: boolean;
   /** cell of public/art/sheets.webp; -1 = no sheet, `write` brings everything */
   sheet: number;
@@ -49,6 +51,8 @@ class Held {
   /** where a finger has pulled it, and how it leans */
   /** middle of its upper edge on the screen */
   top = { x: 0, y: 0 };
+  /** another place than the hand to start from, and how long the way back takes */
+  from?: { x: number; y: number }; ms = RETURN; landed?: () => void;
   pull = { x: 0, y: 0 }; lean = { x: 0, y: 0 }; leanTo = { x: 0, y: 0 }; gripped = false; then?: () => void;
   constructor(readonly paper: Paper, private onTopic: (topic: string) => void) {
     this.box.className = 'held';
@@ -81,7 +85,7 @@ export class Reader {
   /** the free space above the buttons */
   private room = { w: 1, h: 1, x: 0, y: 0 };
 
-  constructor(private scene: Scene) {
+  constructor(private scene: Pick<Scene, 'app' | 'stage' | 'camera' | 'wall' | 'calm' | 'changed'>) {
     const { app } = scene, { box, shade } = this;
     shade.className = 'hand-shade'; box.className = 'hand'; box.hidden = true; box.innerHTML = HTML;
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-describedby', 'hand-text');
@@ -97,7 +101,7 @@ export class Reader {
     if (this.held?.paper.ref === paper.ref) return;
     this.onTake?.(); this.putBack(false);
     // the same paper may still be on its way back
-    this.leaving = this.leaving.filter(l => l.paper.ref !== paper.ref || (l.box.remove(), false));
+    this.leaving = this.leaving.filter(l => l.paper.ref !== paper.ref || (l.box.remove(), l.landed?.(), false));
     const held = this.held = new Held(paper, topic => this.onTopic?.(topic, paper)), { box } = this, row = el(box, '#hand-row'), links = el(box, '#hand-links');
     this.back = back; box.hidden = false; this.scene.app.classList.add('reading');
     box.setAttribute('aria-label', paper.name); el(box, '#hand-text').textContent = paper.text; this.note();
@@ -113,6 +117,12 @@ export class Reader {
     const { held } = this; if (!held) return;
     this.let(held, 'wall', focus);
     if (this.scene.calm()) held.t = 0;
+  }
+
+  /** A paper that has never hung before flies to its place from where it lies on the screen: middle and width. `landed` when it hangs, or when somebody has caught it on the way. */
+  fly(paper: Paper, from: { x: number; y: number; w: number }, ms: number, landed: () => void) {
+    const held = new Held(paper, topic => this.onTopic?.(topic, paper)); Object.assign(held, { w: from.w, h: from.w / (paper.shape ?? paper.w / paper.h), t: this.scene.calm() ? 0 : 1, goal: 'wall', from, ms, landed });
+    held.write(); held.box.classList.add('leaving'); this.leaving.push(held); paper.off(true); this.scene.app.append(held.box); this.update(this.scene.camera); this.scene.changed();
   }
 
   /** Lets go of the paper: it falls and does not hang on the wall any more. */
@@ -144,7 +154,7 @@ export class Reader {
 
   /** As large as there is room for. Very long papers are held a little shorter, or their words would stay small. */
   private fit(held: Held) {
-    const { w, h } = held.paper, shape = Math.min(1.7, Math.max(0.66, w / h));
+    const { w, h, shape: other = w / h } = held.paper, shape = Math.min(1.7, Math.max(0.66, other));
     const foot = el(this.box, '.hand-foot').offsetHeight, high = innerHeight - foot, low = innerHeight < 520;
     const room = this.room = { w: Math.min(innerWidth - 40, 440), h: Math.min(high - (low ? 28 : 90), 430), x: innerWidth / 2, y: high / 2 + (low ? 0 : 8) };
     held.w = Math.round(Math.min(room.w, room.h * shape)); held.h = Math.round(held.w / shape);
@@ -172,7 +182,7 @@ export class Reader {
     let moving = false; const { wall } = this.scene;
     for (const held of [this.held, ...this.leaving]) {
       if (!held) continue;
-      const before = held.t; held.t = Math.min(1, Math.max(0, held.t + Math.max(0, dt) * (held.goal === 'hand' ? 1 / LEAVE : held.goal === 'wall' ? -1 / RETURN : 0)));
+      const before = held.t; held.t = Math.min(1, Math.max(0, held.t + Math.max(0, dt) * (held.goal === 'hand' ? 1 / LEAVE : held.goal === 'wall' ? -1 / held.ms : 0)));
       if (held.goal === 'floor') held.fallen = Math.min(1, held.fallen + dt / FALL);
       // springs back softly
       const soft = Math.exp(-dt / 70);
@@ -189,7 +199,7 @@ export class Reader {
 
   private landed(held: Held) {
     const { panel, x, y } = held.paper;
-    this.leaving = this.leaving.filter(l => l !== held); held.paper.off(false);
+    this.leaving = this.leaving.filter(l => l !== held); held.paper.off(false); held.landed?.();
     if (this.scene.calm()) { held.box.remove(); return; }
     this.slap = { panel, x, y, t: 0 };
     // its neighbours lie over it again
@@ -198,10 +208,10 @@ export class Reader {
 
   /** Between its place on the wall, wherever that is on the screen now, and the hand. */
   update(c: Camera) {
-    const { room } = this; let dark = 0;
+    let dark = 0;
     for (const held of [this.held, ...this.leaving]) {
       if (!held) continue;
-      const { paper: p } = held, e = ease(held.t), at = project(c.screen, p.panel, p, c.view, c.fold, c.width, c.height), k = c.pxPerUnit;
+      const { paper: p } = held, room = held.from ?? this.room, e = ease(held.t), at = project(c.screen, p.panel, p, c.view, c.fold, c.width, c.height), k = c.pxPerUnit;
       const sx = p.w * k / held.w, sy = p.h * k / held.h, swing = Math.sin(e * Math.PI) * 0.1, f = held.fallen;
       const x = mix(at.x, room.x, e) + held.pull.x + Math.sin(f * 5) * 26, y = mix(at.y, room.y, e) + held.pull.y + f * f * innerHeight * 0.9;
       const turn = mix(-p.rot, -0.02, e) + swing + held.pull.x * 0.0006 + Math.sin(f * 4) * 0.3;

@@ -11,14 +11,14 @@ const shot = async (page: Page) => readPng(await page.screenshot({ scale: 'css' 
 
 /** Writes a line, optionally for another panel, and pins it. */
 async function pin(page: Page, panel?: string, open = true) {
-  if (open) await page.goto('/');
+  if (open) await page.goto('/demo/');
   if (panel) await page.locator('#app[data-panels=ready]').waitFor();
   await button(page, '한 줄 남기기').click(); await button(page, /^제안/).click();
   await button(page, '노랑').click(); await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill('등본 한 장이면 다 되는 새해');
-  await expect(button(page, '제안 낙관. 바꾸기')).toBeVisible();
-  await button(page, '벽으로 가져가기').click(); await expect(live(page)).toContainText('자리예요');
+  await expect(button(page, '제안 도장. 바꾸기')).toBeVisible();
+  await button(page, '붙일 자리 보기').click(); await expect(live(page)).toContainText('자리예요');
   if (panel) { await button(page, panel).click(); await expect(live(page)).toContainText(`${panel} 그림`); }
-  await button(page, '압정 꽂기').click(); await expect(live(page)).toContainText('붙였어요');
+  await button(page, '여기에 붙이기').click(); await expect(live(page)).toContainText('붙였어요');
 }
 /** The ring lies around the visitor's own line. */
 async function ringed(page: Page) {
@@ -32,7 +32,7 @@ test('the camera moves back to the picture, then the tiger moves as paper and co
   await pin(page);
   const small = (await picture(page).boundingBox())!.width;
   await expect(page.getByText('붙였어요.', { exact: true })).toBeVisible();
-  await expect(status(page)).toHaveText('까치와 호랑이 그림 한 폭이 보여요.', { timeout: 15_000 });
+  await expect(status(page)).toHaveText('까치와 호랑이 그림이 다 보여요.', { timeout: 15_000 });
   await ringed(page);
   await expect(live(page)).toContainText('한 조각이 됐어요');
   const b = (await picture(page).boundingBox())!; expect(b.width).toBeLessThan(small * 0.7); await ringed(page);
@@ -62,7 +62,7 @@ test('the camera moves back to the picture, then the tiger moves as paper and co
 
 test('a line on another panel wakes the picture of that panel, and only that one', async ({ page }) => {
   await pin(page, '방패연'); await button(page, '건너뛰기').click();
-  await expect(status(page)).toHaveText('방패연 그림 한 폭이 보여요.');
+  await expect(status(page)).toHaveText('방패연 그림이 다 보여요.');
   await page.waitForTimeout(1700);                                         // the own line has taken on the picture, the kite rests for a second at first
   const b = (await picture(page, /방패연/).boundingBox())!, still = await shot(page);
   const change = async (box: Box) => colorGap(shrink(await shot(page), box, 30, 20), shrink(still, box, 30, 20));
@@ -85,8 +85,8 @@ test('any movement or skipping ends the scene at once and gives the wall back', 
 
   // the scene can be seen again, and skipping leads straight to the picture
   await button(page, '내 한 줄').click(); await button(page, '그림에서 찾기').click(); await button(page, '건너뛰기').click();
-  await expect(status(page)).toHaveText('까치와 호랑이 그림 한 폭이 보여요.', { timeout: 400 });
-  await ringed(page); await button(page, '병풍 전체 보기').click(); await expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두/); await ringed(page);
+  await expect(status(page)).toHaveText('까치와 호랑이 그림이 다 보여요.', { timeout: 400 });
+  await ringed(page); await button(page, '그림 모두 보기').click(); await expect(status(page)).toHaveText(/^여섯 그림이 모두/); await ringed(page);
 });
 
 test('with reduced motion only the result is there, on every panel', async ({ page }) => {
@@ -95,8 +95,8 @@ test('with reduced motion only the result is there, on every panel', async ({ pa
   const all: [string, RegExp][] = [['까치와 호랑이', /까치.*호랑이/], ['새해 해돋이', /봉우리/], ['붉은 양', /붉은 양/], ['복주머니', /복주머니/], ['방패연', /방패연/], ['매화와 달항아리', /달항아리/]];
   for (const [i, [title, alt]] of all.entries()) {
     await pin(page, i ? title : undefined, !i);
-    await expect(status(page)).toHaveText(`${title} 그림 한 폭이 보여요.`, { timeout: 500 });
-    await expect(live(page)).toContainText(`‘${title}’ 그림의 한 조각이 됐어요`); await expect(picture(page, alt)).toBeInViewport({ ratio: 1 });
+    await expect(status(page)).toHaveText(`${title} 그림이 다 보여요.`, { timeout: 500 });
+    await expect(live(page)).toContainText(`‘${title}’ 그림의 한 조각이 됐어요`); await expect(picture(page, alt)).toBeInViewport({ ratio: 0.9999 });          // all of it, but for the rounding of the browser
     await ringed(page); await button(page, '닫기').click();
   }
   expect(clips).toEqual([]);
@@ -123,9 +123,9 @@ test('on the whole screen the six pictures move one after the other, from one vi
     const film = new Set<HTMLVideoElement>(); Object.assign(window, { film });
     HTMLMediaElement.prototype.play = async function () { film.add(this as HTMLVideoElement); };
   });
-  await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor(); expect(clips).toEqual([]);
-  await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
-  await expect(status(page)).toHaveText(/^여섯 폭 병풍이 모두/);
+  await page.goto('/demo/'); await page.locator('#app[data-panels=ready]').waitFor(); expect(clips).toEqual([]);
+  await button(page, '그림 보기').click(); await button(page, '모두 보기').click();
+  await expect(status(page)).toHaveText(/^여섯 그림이 모두/);
   const turnTo = async (second: number) => {
     await page.evaluate(second => new Promise<void>(done => {
       const [v] = (window as unknown as { film: Set<HTMLVideoElement> }).film; let there = false;
@@ -135,7 +135,7 @@ test('on the whole screen the six pictures move one after the other, from one vi
   };
   await page.waitForFunction(() => (window as unknown as { film: Set<unknown> }).film.size > 0);
   await turnTo(0.02); await expect(live(page)).toContainText('차례로 움직여요');
-  const names = ['새해 해돋이', '까치와 호랑이', '붉은 양', '복주머니', '방패연', '매화와 달항아리'], all = page.getByRole('group', { name: '병풍 여섯 폭' });
+  const names = ['새해 해돋이', '까치와 호랑이', '붉은 양', '복주머니', '방패연', '매화와 달항아리'], all = page.getByRole('group', { name: '여섯 그림' });
   const measure = () => Promise.all(names.map(async n => (await all.getByRole('button', { name: n }).boundingBox())!));
   let boxes = await measure(); for (let last = ''; last !== JSON.stringify(boxes); boxes = await measure()) { last = JSON.stringify(boxes); await page.waitForTimeout(60); }
   const part = (b: Box, y: number, h: number): Box => ({ x: b.x + b.width * 0.08, y: b.y + b.height * y, width: b.width * 0.84, height: b.height * h });

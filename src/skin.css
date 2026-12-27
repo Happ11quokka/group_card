@@ -1,0 +1,3 @@
+/* One blank sheet from the same atlas the wall uses (4 x 2 cells, the paper fills the middle 80 % of its cell). */
+.skin { position: absolute; inset: -12.5%; background: url('/art/sheets.webp') var(--sheet, 0% 0%) / 400% 200% var(--paper); background-blend-mode: multiply;
+  -webkit-mask: url('/art/sheets.webp') var(--sheet, 0% 0%) / 400% 200%; mask: url('/art/sheets.webp') var(--sheet, 0% 0%) / 400% 200%; filter: brightness(1.1); }

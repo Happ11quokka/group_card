@@ -1,7 +1,8 @@
 // The one place where a line can be stopped before it goes up. The composer asks here when the paper
-// leaves the desk and once more right before the pin goes in. Add further checks to `CHECKS`.
-import { formOf, letters, tidy, type Draft } from './line';
-import { advise, inspect } from './safety';
+// leaves the desk and once more right before the pin goes in. Add further checks to `CHECKS`;
+// what concerns the words alone belongs into src/shared/check.ts, where the server asks too.
+import { tidy, type Draft } from './line';
+import { wrongWith } from './shared/check';
 
 export interface Refusal {
   /** what to mend; the composer brings the visitor back there */
@@ -15,18 +16,17 @@ export interface Refusal {
 }
 export type Check = (draft: Draft) => Refusal | undefined;
 
+/** What concerns the words. All there is on the public wall, where nobody has to choose a mood. */
+export const refuseWords: Check = d => {
+  const no = d.form === 'photo' && !tidy(d.text) ? undefined : wrongWith(d.text, d.form); if (!no) return undefined;
+  return { field: 'text', message: no.message, ...no.marks[0], marks: no.as === 'unsafe' ? no.marks : undefined };
+};
+
 const CHECKS: Check[] = [
-  d => d.mind ? undefined : { field: 'mind', message: '불편, 제안, 바람 가운데 하나를 골라 낙관을 찍어 주세요.' },
   d => d.form !== 'photo' || d.photo ? undefined : { field: 'photo', message: '붙일 사진을 먼저 골라 주세요.' },
-  d => tidy(d.text) || d.form === 'photo' ? undefined : { field: 'text', message: '종이에 한 줄을 적어 주세요.' },
-  d => {
-    const found = inspect(d.text);
-    return found.length ? { field: 'text', message: advise(d.text, found), from: found[0].from, to: found[0].to, marks: found } : undefined;
-  },
-  d => {
-    const most = formOf(d.form).letters, all = letters(d.text), over = letters(tidy(d.text)).length - most;
-    return over > 0 ? { field: 'text', message: `${over}자만 줄여 주세요. ${most}자까지 적을 수 있어요.`, from: all.slice(0, most).join('').length, to: d.text.length } : undefined;
-  },
+  refuseWords,
+  // last: whoever has written something can say best what it is
+  d => d.mind ? undefined : { field: 'mind', message: '불편, 제안, 바람 가운데 이 글에 맞는 도장을 하나 골라 주세요.' },
 ];
 
 export function refuse(draft: Draft): Refusal | undefined {

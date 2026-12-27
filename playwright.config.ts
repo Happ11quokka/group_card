@@ -1,7 +1,8 @@
 import { cpus } from 'node:os';
 import { defineConfig, devices } from '@playwright/test';
+import { TRYING } from './tests/browser/server';
 
-// Tests run against the built page. PORT can be changed when 4317 is taken.
+// Tests run against the built pages and the real server. PORT can be changed when 4317 is taken.
 const port = Number(process.env.PORT ?? 4317);
 
 export default defineConfig({
@@ -12,11 +13,11 @@ export default defineConfig({
   // room for a busy machine; a page that answers at once is not slowed down by it
   timeout: 90_000, expect: { timeout: 10_000 },
   reporter: [['list']],
-  // everybody has seen the opening already, except in intro.spec.ts
-  use: { storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${port}`, localStorage: [{ name: 'saehae-hanjul:intro', value: '1' }] }] }, baseURL: `http://127.0.0.1:${port}`, locale: 'ko-KR' },     // the browser itself: tests/browser/test.ts
+  use: { baseURL: `http://127.0.0.1:${port}`, locale: 'ko-KR' },     // the browser itself, and who has seen the opening already: tests/browser/test.ts
   projects: [
     { name: 'pc', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 } },
   ],
-  webServer: { command: `npm run build && npx vite preview --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`, url: `http://127.0.0.1:${port}`, reuseExistingServer: false },
+  // one server with an empty database for everybody who only looks; whoever writes takes one of their own (`ownServer`)
+  webServer: { command: 'npm run build && exec node dist-server/main.mjs', env: { ...TRYING, PORT: String(port) }, url: `http://127.0.0.1:${port}/api/health`, reuseExistingServer: false, gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 } },
 });

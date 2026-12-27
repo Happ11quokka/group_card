@@ -2,7 +2,8 @@
 // can be dragged or moved with the arrow keys, always comes to rest where it suits, and is pinned.
 import { formOf, paperOf, type Draft, type Spot } from '../line';
 import { Places, type Point, type Taken } from '../placing';
-import { drawFace, pinOf, planOf } from '../wall/face';
+import { pinOf, planOf } from '../wall/face';
+import { drawFace } from '../wall/faceTexture';
 import { THREADS } from '../wall/threads';
 import { Guide, OwnNote } from '../wall/ownNote';
 import { nearestPanel } from '../screen';
@@ -10,11 +11,11 @@ import { el, sideOf, toPanel, toScreen, type Scene } from './scene';
 
 const HTML = `
   <p class="carry-words" id="carry-words"></p>
-  <div class="which" id="which" role="group" aria-label="어느 폭에 붙일까요"></div>
+  <div class="which" id="which" role="group" aria-label="어느 그림에 붙일까요"></div>
   <div class="carry-buttons">
     <button type="button" class="plain" id="carry-back">다시 쓰기</button>
     <button type="button" class="plain" id="carry-next">다른 자리</button>
-    <button type="button" class="main pin-button" id="carry-pin"><span class="pin-picture"></span>압정 꽂기</button>
+    <button type="button" class="main pin-button" id="carry-pin"><span class="pin-picture"></span>여기에 붙이기</button>
   </div>`;
 
 interface Hooks {
@@ -29,6 +30,7 @@ interface Hooks {
   done(note: OwnNote): void;
 }
 
+const FITS = '이 자리에 잘 어울려요. ‘여기에 붙이기’를 눌러 주세요.';
 const REST = 0.5;                                  // how far a paper floats that nobody holds
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const out = (t: number) => 1 - (1 - t) ** 3;
@@ -85,7 +87,7 @@ export class Carry {
     this.entry = { x: from.left + from.width / 2, y: from.top + from.height / 2, w: from.width, start: -1 };
     this.box.hidden = false; scene.app.classList.add('carrying');
     scene.camera.leash = scene.camera.panelHeight; this.look(900);
-    this.tell(front ? '앞글과 붉은 실로 이어져요. 끌어서 옮겨도 돼요.' : `${paperOf(draft.paper).adjective} 종이가 필요한 자리예요. 끌어서 옮겨도 돼요.`, `${this.where()} 화살표로 옮기고 엔터로 꽂아요.`);
+    this.tell(front ? '앞글과 붉은 실로 이어져요. 끌어서 옮겨도 돼요.' : `${paperOf(draft.paper).adjective} 종이가 필요한 자리예요. 끌어서 옮겨도 돼요.`, `${this.where()} 화살표로 옮기고 엔터로 붙여요.`);
     el(this.box, '#carry-pin').focus({ preventScroll: true });
     if (scene.calm()) { this.entry = undefined; Object.assign(note, { ...this.target, rot: this.turn }); }
     this.tick(performance.now(), 0); scene.changed();
@@ -178,7 +180,7 @@ export class Carry {
     const p = this.held(), to = this.places.settle(p.x, p.y), moved = Math.hypot(to.x - p.x, to.y - p.y);
     this.target = to; this.reveal();
     if (moved > 0.05) this.tell(`${paperOf(this.draft.paper).adjective} 종이가 어울리는 가까운 자리로 옮겼어요.`, this.where());
-    else this.tell('이 자리에 잘 어울려요. 압정을 꽂아 주세요.', this.where());
+    else this.tell(FITS, this.where());
   }
 
   /** where the hand holds the paper, in panel units */
@@ -201,7 +203,7 @@ export class Carry {
       const p = { x: this.target.x + dir[0] * far, y: this.target.y + dir[1] * far }, to = this.places.settle(p.x, p.y);
       const along = (to.x - this.target.x) * dir[0] + (to.y - this.target.y) * dir[1], aside = Math.abs((to.x - this.target.x) * dir[1]) + Math.abs((to.y - this.target.y) * dir[0]);
       if (along < 0.2 || aside > along * 1.5) continue;
-      this.target = to; this.reveal(); this.tell('이 자리에 잘 어울려요. 압정을 꽂아 주세요.', this.where()); this.scene.changed(); return;
+      this.target = to; this.reveal(); this.tell(FITS, this.where()); this.scene.changed(); return;
     }
     this.scene.say('그쪽에는 이 색이 어울리는 자리가 없어요.');
   }

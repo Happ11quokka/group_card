@@ -1,12 +1,13 @@
 // Leads from "한 줄 남기기" to a pinned line: desk -> in the hand -> on the wall.
 import './compose.css';
 import { refuse } from '../gate';
-import { lineFrom, newDraft, type Draft, type Line } from '../line';
+import { lineFrom } from '../finish';
+import { newDraft, type Draft, type Line } from '../line';
 import type { Taken } from '../placing';
 import type { LineRef } from '../ref';
 import { panelAt } from '../screen';
 import type { Look, Loose } from '../tie';
-import type { LineStore } from '../store';
+import type { DraftStore, LineStore } from '../store';
 import type { Reader } from '../read/reader';
 import type { OwnNote } from '../wall/ownNote';
 import { Carry } from './carry';
@@ -22,24 +23,28 @@ export interface Pinned {
   note?: string;
 }
 
+/** where the desk keeps its draft */
+const DESK = 'desk';
+
 export class WritingFlow {
   readonly mine: Mine;
-  private desk: Desk; private carry: Carry; private draft: Draft = newDraft();
+  private desk: Desk; private carry: Carry; private draft: Draft;
   private at = 0; private last?: Pinned; private saving?: Promise<unknown>; private listeners: ((e: Pinned) => void)[] = [];
   /** The paper a line goes on from: how it looks, and where it hangs. Undefined when it is gone. */
   front: (ref: LineRef) => (Look & Taken & { panel: number }) | undefined = () => undefined;
   private toScroll: (topic: number, draft: Draft) => void = () => {};
 
-  constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore, reader: Reader) {
+  constructor(private scene: Scene, private opener: HTMLElement, private store: LineStore, private drafts: DraftStore, reader: Reader) {
+    this.draft = drafts.get(DESK) ?? newDraft();
     this.mine = new Mine(scene, store, reader);
-    this.desk = new Desk(scene.app, scene.art, scene.photos, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), scroll: i => this.leaveFor(i), front: ref => this.front(ref), calm: scene.calm, say: scene.say, sealed: () => this.onNoise?.('seal') });
+    this.desk = new Desk(scene.app, scene.art, scene.photos, { go: () => this.toWall(), ask: () => refuse(this.draft), close: () => this.end(), scroll: i => this.leaveFor(i), front: ref => this.front(ref), calm: scene.calm, say: scene.say, sealed: () => this.onNoise?.('seal'), changed: () => drafts.put(DESK, this.draft) });
     this.carry = new Carry(scene, {
       back: () => { this.carry.stop(); this.write(); },
       allow: () => !this.stopped(),
       press: () => this.onNoise?.('pin'),
       hit: spot => {
         const line = lineFrom(this.draft, spot, this.at);
-        const e: Pinned = this.last = { line, kept: this.store.add(line) };
+        const e: Pinned = this.last = { line, kept: this.store.add(line) }; this.drafts.put(DESK);
         this.saving = this.mine.keepPhotos(line).then(note => { if (note && e.kept) { e.note = note; e.kept = line.form !== 'photo'; } });      // if not even the words are kept, that is what counts
       },
       done: note => this.pinned(note),
@@ -58,7 +63,7 @@ export class WritingFlow {
 
   private leaveFor(topic: number) {
     const words = this.draft; this.draft = { ...newDraft(), paper: words.paper, form: words.form, stickers: words.stickers, replyTo: words.replyTo, photo: words.photo };     // a roll takes words only
-    this.desk.close(); this.finish(); this.toScroll(topic, words);
+    this.drafts.put(DESK, this.draft); this.desk.close(); this.finish(); this.toScroll(topic, words);
   }
 
   /** Starts a line that goes on from another one; both will be tied together. What is already written stays. */
@@ -69,7 +74,8 @@ export class WritingFlow {
 
   /** Lays the paper on the desk; whatever was written before is still on it. */
   write() {
-    if (this.draft.replyTo && !this.front(this.draft.replyTo)) this.draft.replyTo = undefined;       // taken off in the meantime
+    // taken off in the meantime; right after a reload its panel may only not be up yet
+    if (this.draft.replyTo && !this.front(this.draft.replyTo) && this.scene.panels.every((_, i) => this.scene.painting(i) || this.scene.absent(i))) this.draft.replyTo = undefined;
     this.mine.close(); this.mine.asleep = true; this.scene.app.classList.add('writing');
     this.scene.stage.inert = true; this.desk.open(this.draft);
   }

@@ -13,8 +13,8 @@ const live = (page: Page) => page.locator('#say');
 /** From the whole screen; less movement, unless the movement itself is looked at. */
 async function whole(page: Page, calm = true) {
   if (calm) await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/'); await button(page, '그림 보기').click(); await button(page, '병풍 전체').click();
-  await expect(page.getByRole('status')).toHaveText(/^여섯 폭 병풍이 모두 보여요/); await expect(button(page, '축소')).toBeDisabled();
+  await page.goto('/demo/'); await button(page, '그림 보기').click(); await button(page, '모두 보기').click();
+  await expect(page.getByRole('status')).toHaveText(/^여섯 그림이 모두 보여요/); await expect(button(page, '축소')).toBeDisabled();
 }
 const middle = async (page: Page, topic: string) => { const b = (await hanging(page, topic).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height * 0.8 }; };
 async function touch(page: Page, isMobile: boolean, topic: string) {
@@ -40,7 +40,7 @@ test('four rolls can be told apart by picture and words, and read to the end', a
     await expect(lines(page).first()).toBeInViewport(); expect((await paper(page)).out).toBe(await lines(page).count());
     await page.keyboard.press('End');
     await expect(field(page)).toBeInViewport();
-    await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0);
+    await button(page, '닫기').click(); await expect(open(page)).toHaveCount(0);
   }
 });
 
@@ -64,7 +64,7 @@ test('the paper follows the pulling hand and comes to rest between two lines', a
   if (cdp) await finger('touchEnd'); else await page.mouse.up();
 
   // let go, it goes on by itself and then stops
-  await expect(button(page, '말아 두기')).toBeVisible();
+  await expect(button(page, '닫기')).toBeVisible();
   await expect.poll(async () => { const a = await paper(page); await page.waitForTimeout(200); return Math.abs((await paper(page)).end - a.end); }).toBeLessThan(0.5);
   const still = await paper(page);
   expect(still.out).toBeGreaterThanOrEqual(pulled); expect(still.barred).toBe(0);
@@ -80,19 +80,19 @@ test('a line goes on where the others stopped, stays after a reload and can be t
   await button(page, '이어 쓰기').click();
   await expect(field(page)).toBeFocused(); await expect(field(page)).toBeInViewport();
   // the gate: nothing written, too much written
-  await button(page, '바람 낙관 찍고 잇기').click();
+  await button(page, '바람 도장 찍고 잇기').click();
   await expect(open(page).getByRole('alert')).toHaveText(/한 줄을 적어 주세요/);
-  await field(page).fill('가'.repeat(63)); await button(page, '바람 낙관 찍고 잇기').click();
+  await field(page).fill('가'.repeat(63)); await button(page, '바람 도장 찍고 잇기').click();
   await expect(open(page).getByRole('alert')).toHaveText(/3자만 줄여 주세요/);
   expect(await field(page).evaluate((t: HTMLTextAreaElement) => [t.selectionStart, t.selectionEnd])).toEqual([60, 63]);
   // contact data is marked where it stands, and the marks go when it is gone
-  await field(page).fill('저도 갈게요. 010-1234-5678로 전화 주세요'); await button(page, '바람 낙관 찍고 잇기').click();
+  await field(page).fill('저도 갈게요. 010-1234-5678로 전화 주세요'); await button(page, '바람 도장 찍고 잇기').click();
   await expect(open(page).getByRole('alert')).toHaveText(/전화번호/); await expect(open(page).locator('mark')).toHaveText('010-1234-5678');
   await expect(lines(page)).toHaveCount(before);
   await field(page).fill('저도 갈게요'); await expect(open(page).getByRole('alert')).toBeEmpty(); await expect(open(page).locator('mark')).toHaveCount(0);
 
   await field(page).fill(MINE); await expect(open(page).getByText('40자 남았어요')).toBeVisible();
-  await button(page, '바람 낙관 찍고 잇기').click();
+  await button(page, '바람 도장 찍고 잇기').click();
   await expect(live(page)).toHaveText(/^이었어요/); await expect(lines(page)).toHaveCount(before + 1);
   await expect(lines(page).last()).toContainText(MINE); await expect(lines(page).last()).toBeInViewport();
   await expect(lines(page).last().getByRole('img', { name: '바람' })).toBeVisible();
@@ -110,17 +110,17 @@ test('a line goes on where the others stopped, stays after a reload and can be t
 });
 
 test('choosing the scroll at the desk leads to the same place, with the words already written', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/demo/');
   await button(page, '한 줄 남기기').click(); await button(page, /^제안/).click();
   await page.getByRole('textbox', { name: '한 줄 쓰기' }).fill(MINE);
   await button(page, /꾸미기$/).click(); await button(page, '복주머니').click();
   await button(page, /종이$/).click(); await button(page, /^두루마리, 60자까지/).click(); await expect(page.getByText('두루마리에는 글만 옮겨요.')).toBeVisible();
   await button(page, /^물/).click();
   await expect(open(page)).toHaveAccessibleName(/물/); await expect(field(page)).toHaveValue(MINE); await expect(field(page)).toBeInViewport();
-  await button(page, '제안 낙관 찍고 잇기').click(); await expect(lines(page).last()).toContainText(MINE);
+  await button(page, '제안 도장 찍고 잇기').click(); await expect(lines(page).last()).toContainText(MINE);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saehae-hanjul:lines')!).lines[0].stickers)).toEqual([]);
   // no words on the desk any more; the sticker is still on its note
-  await button(page, '말아 두기').click(); await expect(button(page, '한 줄 남기기')).toBeFocused();
+  await button(page, '닫기').click(); await expect(button(page, '한 줄 남기기')).toBeFocused();
   await button(page, '한 줄 남기기').click(); await expect(page.getByRole('textbox', { name: '한 줄 쓰기' })).toHaveValue('');
   await expect(button(page, /^복주머니, /)).toHaveCount(1);
 });
@@ -129,7 +129,7 @@ test('a seal can be pressed when there is only little room, as above a phone key
   await whole(page); await touch(page, isMobile, '하늘');
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 440 });
   await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await expect(field(page)).toBeInViewport();
-  await button(page, '제안 낙관 찍고 잇기').click(); await expect(lines(page).last()).toContainText(MINE);
+  await button(page, '제안 도장 찍고 잇기').click(); await expect(lines(page).last()).toContainText(MINE);
 });
 
 test('works with the keyboard alone', async ({ page }) => {
@@ -142,13 +142,13 @@ test('works with the keyboard alone', async ({ page }) => {
   // on to the blank end; what is outside the scroll cannot be reached
   await page.keyboard.press('Tab'); await expect(field(page)).toBeFocused(); await expect(field(page)).toBeInViewport();
   await page.keyboard.type(MINE); await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab'); await expect(button(page, '제안 낙관 찍고 잇기')).toBeFocused(); await page.keyboard.press('Enter');
-  await expect(lines(page).last()).toContainText(MINE); await expect(button(page, '말아 두기')).toBeFocused();
+  await page.keyboard.press('Tab'); await expect(button(page, '제안 도장 찍고 잇기')).toBeFocused(); await page.keyboard.press('Enter');
+  await expect(lines(page).last()).toContainText(MINE); await expect(button(page, '닫기')).toBeFocused();
   await page.keyboard.press('Enter'); await expect(hanging(page, '불')).toBeFocused();
 });
 
 test('those who read notes find the rolls with one touch', async ({ page, isMobile }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/demo/');
   const way = button(page, '두루마리 네 개 보러 가기'), b = (await way.boundingBox())!;
   // it hangs from the upper edge and touches neither the title nor the buttons
   expect(b.y).toBeLessThan(5); expect(b.y + b.height).toBeLessThan(140);
@@ -165,7 +165,7 @@ test('two fingers on a scroll still zoom the wall', async ({ page, isMobile }) =
   await send('touchStart', 0, true); await send('touchStart', 50);
   for (let i = 1; i <= 10; i++) await send('touchMove', 50 + i * 20);
   await send('touchEnd');
-  await expect(page.getByRole('status')).not.toHaveText(/^여섯 폭 병풍이 모두/); await expect(open(page)).toHaveCount(0);
+  await expect(page.getByRole('status')).not.toHaveText(/^여섯 그림이 모두/); await expect(open(page)).toHaveCount(0);
 });
 
 test('words that wait on a roll stay when others arrive from the desk', async ({ page, isMobile }) => {
@@ -181,22 +181,22 @@ test('words that wait on a roll stay when others arrive from the desk', async ({
 test('a roll does not call the visitor’s own line an example', async ({ page, isMobile }) => {
   await whole(page); await touch(page, isMobile, '땅'); const bar = page.locator('.scroll-word');
   await expect(bar).toHaveText('당기면 앞의 글이 나와요. 모두 가상의 예시예요'); await expect(open(page)).toHaveAccessibleDescription(/이어 쓴 글이에요\. 모두 가상의 예시예요/);
-  await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await button(page, '바람 낙관 찍고 잇기').click();
+  await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await button(page, '바람 도장 찍고 잇기').click();
   // for screen readers at once, also when it is taken away again
   const heard = (own: boolean) => expect(open(page)).toHaveAccessibleDescription(own ? /이어 쓴 글이에요\. 내 글 말고는 모두/ : /이어 쓴 글이에요\. 모두 가상의/);
   await heard(true); await button(page, `내 글 지우기: ${MINE}`).click(); await heard(false); await button(page, '되돌리기').click(); await heard(true); await expect(bar).toHaveText('다시 이어 두었어요.');
-  await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0);
+  await button(page, '닫기').click(); await expect(open(page)).toHaveCount(0);
   await touch(page, isMobile, '땅'); await expect(bar).toHaveText('내 글 말고는 모두 가상의 예시예요'); await expect(open(page)).toHaveAccessibleDescription(/내 글 말고는 모두 가상의 예시예요/);
-  await button(page, '말아 두기').click(); await expect(open(page)).toHaveCount(0); await touch(page, isMobile, '물'); await expect(bar).toHaveText('당기면 앞의 글이 나와요. 모두 가상의 예시예요');
+  await button(page, '닫기').click(); await expect(open(page)).toHaveCount(0); await touch(page, isMobile, '물'); await expect(bar).toHaveText('당기면 앞의 글이 나와요. 모두 가상의 예시예요');
 });
 
 test('one press rolls the paper up, also while one is still writing', async ({ page, isMobile }) => {
-  await whole(page); await touch(page, isMobile, '불'); await button(page, '이어 쓰기').click(); await field(page).fill('저도 그래요'); const away = button(page, '말아 두기');
+  await whole(page); await touch(page, isMobile, '불'); await button(page, '이어 쓰기').click(); await field(page).fill('저도 그래요'); const away = button(page, '닫기');
   await (isMobile ? away.tap() : away.click()); await expect(open(page)).toHaveCount(0);
 });
 
 test('taking back a deletion says when the browser keeps nothing any more', async ({ page, isMobile }) => {
-  await whole(page); await touch(page, isMobile, '물'); await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await button(page, '바람 낙관 찍고 잇기').click();
+  await whole(page); await touch(page, isMobile, '물'); await button(page, '이어 쓰기').click(); await field(page).fill(MINE); await button(page, '바람 도장 찍고 잇기').click();
   await button(page, `내 글 지우기: ${MINE}`).click(); await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
   await button(page, '되돌리기').click(); await expect(page.locator('.scroll-word')).toHaveText('다시 이어 두었어요. 이 브라우저는 저장을 막아 두어서 지금만 보여요.'); await expect(lines(page).last()).toContainText(MINE);
 });

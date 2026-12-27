@@ -18,7 +18,17 @@
 
 - 글꼴은 재배포할 수 있다. 단독으로 팔 수는 없고, 파일을 고치면 예약된 이름(Nanum 등)을 쓸 수 없다. 우리는 고치지 않았다.
 - 이모지 스티커는 방문자 기기의 글꼴로 그린다. 우리가 내보내는 파일이 아니다.
-- 빌드와 테스트에만 쓰는 것(vite, typescript, vitest, playwright, pngjs)은 페이지에 들어가지 않는다. 모두 `package.json`에 있고 MIT, Apache-2.0, BSD 계열이다.
+- 빌드와 테스트에만 쓰는 것(vite, typescript, vitest, playwright, pngjs, PGlite)은 페이지에도 서버에도 들어가지 않는다. 모두 `package.json`에 있고 MIT, Apache-2.0, BSD 계열이다.
+
+## 서버에서만 쓰는 것
+
+방문자에게 내보내지 않으므로 `public/licenses.html`에는 없다. 새로 넣으면 여기와 `tools/licenses.mjs`의 `SERVER`에 적는다.
+
+| 이름 | 쓰임 | 출처 | 라이선스 |
+|---|---|---|---|
+| Hono 5.0.6 | 주소 나누기와 응답 | npm `hono` | MIT |
+| Hono Node 서버 2.2.0 | Hono를 Node에서 실행 | npm `@hono/node-server` | MIT |
+| node-postgres 8.23.1 | Postgres 연결 | npm `pg` | MIT |
 
 ## 사진 배경 지우기
 
@@ -40,8 +50,10 @@ Dreamina(글로벌)에서 만들었다. 지시문은 `assets-src/prompts/`, 웹�
 |---|---|
 | 밑그림 여섯 장, 스티커, 낙관과 도장, 두루마리 그림 | dreamina_gpt_image_2_6_sunburst |
 | 종이, 비단, 압정, 엽서의 우표와 띠, 두루마리 틀 같은 재료 | seedream_5.5 |
+| 첫 화면의 한옥 대문과 청사초롱 | seedream_5.5 |
 | 여섯 폭의 움직임, 문이 열리는 장면 | seedance_2.6_flash |
 | 음악과 효과음 | seedaudio_1.5 |
+| 마을의 그림: 붉은 양, 소나무, 장독, 문짝, 창, 담, 하늘(`public/village`) | seedream_5.5 |
 
 원본 파일은 용량이 커서 저장소에 없다(`assets-src/raw`, 제작자 컴퓨터). 소스를 넘길 때 이 폴더도 함께 넘긴다.
 생성물의 이용 범위는 Dreamina 약관을 따른다. 공식 캠페인으로 넘기기 전에 제작자 계정의 약관을 한 번 더 확인한다.

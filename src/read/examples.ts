@@ -8,11 +8,14 @@ import type { StampStore } from '../store';
 import type { Hung, TextLayer } from '../textLayer';
 import { cellStyle, DRAWN } from '../pieces';
 import type { Stuck } from '../wall/sticking';
-import { HANDS, wrap } from '../wall/ink';
-import { INK, isDark, printPlace, type Prints } from '../wall/prints';
+import { HANDS } from '../wall/hands';
+import { wrap } from '../wall/ink';
+import { isDark, printPlace, type Prints } from '../wall/prints';
 import type { Note } from '../wall/wall';
 import { tiePlace, type Tie } from '../wall/ties';
-import type { Paper, Reader, Tag } from './reader';
+import type { InHand, Paper, Reader, Tag } from './reader';
+import { stampOn } from './stamp';
+import { contains, noteAt } from './touch';
 
 /** An example as it hangs. */
 interface Found { panel: number; note: Note; sheet: Sheet }
@@ -83,18 +86,10 @@ export class Examples {
   /** The example under a point of the screen. Fingers are not exact: words close by count when there is only a scrap. */
   private under(at: { x: number; y: number }): Found | undefined {
     const { camera } = this.scene, panel = this.scene.here(), h = this.hung[panel]; if (!h || camera.wide > 0.02) return undefined;
-    const p = toPanel(camera, panel, at.x, at.y), near = 16 / camera.pxPerUnit;
-    /** distance to a box that is turned with its sheet, 0 = inside */
-    const away = (s: Sheet, b: { x: number; y: number; w: number; h: number }) => {
-      const dx = p.x - s.x, dy = p.y - s.y, c = Math.cos(s.rot), q = Math.sin(s.rot);
-      return Math.hypot(Math.max(0, Math.abs(dx * c + dy * q - b.x) - b.w / 2), Math.max(0, Math.abs(dy * c - dx * q - b.y) - b.h / 2));
-    };
-    const notes = h.written.map(note => ({ panel, note, sheet: h.sheets[note.sheet] })), inside = (s: Sheet) => !away(s, { x: 0, y: 0, w: s.w, h: s.h });
+    const p = toPanel(camera, panel, at.x, at.y), found = (note?: Note) => note && { panel, note, sheet: h.sheets[note.sheet] };
     // papers that are lit lie on top of all others
-    if (this.dim) { const lit = notes.filter(n => inside(n.sheet) && !this.dim!(panel, n.note)).sort((a, b) => b.note.sheet - a.note.sheet)[0]; if (lit) return lit; }
-    const top = h.sheets.findLastIndex(inside); if (top < 0) return undefined;
-    const hit = notes.find(n => n.note.sheet === top);
-    return hit ?? notes.map(n => ({ n, d: away(n.sheet, n.note.room) })).filter(o => o.d < near).sort((a, b) => a.d - b.d)[0]?.n;
+    if (this.dim) { const lit = h.written.filter(n => contains(h.sheets[n.sheet], p) && !this.dim!(panel, n)).sort((a, b) => b.sheet - a.sheet)[0]; if (lit) return found(lit); }
+    return found(noteAt(h, p, 16 / camera.pxPerUnit));
   }
 
   /** A short touch on the wall. True if it took a paper or put one back. */
@@ -159,50 +154,15 @@ export class Examples {
     return this.store.stamps.map(s => s.to).filter(to => to === ref || (f && this.find(to)?.note === f.note));
   }
 
-  /** The stamp beside the paper: the wooden block comes over, presses, and leaves its print. The same button takes it back. */
-  private offer({ ref, dark, panel }: Paper, { sheet, row }: { sheet: HTMLElement; row: HTMLElement }) {
-    const print = document.createElement('i'), button = document.createElement('button'), tool = document.createElement('i'), label = document.createElement('span');
-    print.className = 'print'; print.style.setProperty('--ink', dark ? INK.white : INK.indigo); tool.className = 'metoo-tool'; tool.classList.toggle('white', dark);
-    button.type = 'button'; button.className = 'main metoo'; button.append(tool, label); sheet.append(print); row.append(button);
-    let there = this.stamped(ref).length > 0, busy = false;
-    const show = () => {
-      print.hidden = !there; button.classList.toggle('done', there);
-      label.textContent = there ? '도장 취소' : '나도요'; button.setAttribute('aria-label', there ? '나도요 도장 취소' : '나도요 도장 찍기');
-    };
-    const calm = this.scene.calm;
-    show();
-    button.onclick = () => {
-      if (busy) return;
-      there = !there;
-      const kept = there ? this.store.add(ref) : this.store.remove(this.stamped(ref));
-      this.show(panel);
-      const done = () => {
-        show(); this.onStamp?.(there); this.scene.say(there ? '나도요 도장을 찍었어요.' : '나도요 도장을 취소했어요.');
+  private offer(paper: Paper, held: InHand) {
+    const { ref, panel } = paper;
+    stampOn(this.scene, this.reader, paper, held, this.stamped(ref).length > 0, there => {
+      const kept = there ? this.store.add(ref) : this.store.remove(this.stamped(ref)); this.show(panel);
+      return () => {
+        this.onStamp?.(there); this.scene.say(there ? '나도요 도장을 찍었어요.' : '나도요 도장을 취소했어요.');
         if (this.reader.ref === ref) this.reader.note(there && !kept ? '이 브라우저는 저장을 막아 두어서, 도장이 지금만 보여요.' : '');
       };
-      if (calm()) { done(); return; }
-      busy = true;
-      if (!there) { print.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], 220).onfinish = () => { busy = false; done(); }; return; }
-      this.reader.whenHeld(() => this.press(tool, print, () => {
-        done(); navigator.vibrate?.(18); if (this.reader.ref === ref) this.reader.jolt();
-        // the ink is still wet
-        print.animate([{ filter: 'brightness(.72) saturate(1.4)' }, { filter: 'none' }], { duration: 1500, easing: 'ease-out' });
-      }, () => { busy = false; }));
-    };
-  }
-
-  /** The wooden stamp goes from its button to the place of the print and back. `hit` = it is down. */
-  private press(tool: HTMLElement, print: HTMLElement, hit: () => void, over: () => void) {
-    print.hidden = false; const a = tool.getBoundingClientRect(), b = print.getBoundingClientRect(); print.hidden = true;
-    const flying = tool.cloneNode() as HTMLElement; flying.classList.add('flying'); flying.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
-    this.scene.app.append(flying); tool.style.visibility = 'hidden';
-    const k = b.width * 1.02 / a.width, dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.bottom - a.bottom + b.height * 0.06;
-    const above = `translate(${dx}px, ${dy - 90}px) scale(${k * 1.06}) rotate(-7deg)`, down = `translate(${dx}px, ${dy}px) scale(${k})`, ms = 880, at = 0.54;
-    flying.animate([
-      { transform: 'none', easing: 'cubic-bezier(.3,0,.2,1)' }, { transform: above, offset: 0.42, easing: 'cubic-bezier(.8,0,1,.8)' }, { transform: down, offset: at },
-      { transform: `${down} scale(1.03, .96)`, offset: 0.6 }, { transform: down, offset: 0.7, easing: 'cubic-bezier(.3,0,.3,1)' }, { transform: 'none' },
-    ], { duration: ms }).onfinish = () => { flying.remove(); tool.style.visibility = ''; over(); };
-    setTimeout(hit, ms * at);
+    });
   }
 
   /** Brings the prints on a panel up to date. Call it when its paper is up. */

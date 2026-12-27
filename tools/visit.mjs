@@ -1,5 +1,5 @@
-// Visits a deployed page like a first-time visitor on a phone and a desktop: write, pin, reveal, reload.
-// usage: node tools/visit.mjs https://saehae-hanjul.up.railway.app <out dir>
+// Visits the demo of a deployed server like a first-time visitor on a phone and a desktop: write, pin, reveal, reload.
+// usage: node tools/visit.mjs https://saehae-hanjul.up.railway.app/demo/ <out dir>
 import { chromium } from '@playwright/test';
 const [url, dir] = process.argv.slice(2), host = new URL(url).host;
 const browser = await chromium.launch({ channel: 'chrome' });

@@ -14,7 +14,7 @@ async function visit(page: Page, { agent, sheet }: { agent?: string; sheet: bool
     const { toBlob } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.toBlob = function (...a) { w.made++; toBlob.apply(this, a); };
     Object.assign(navigator, { canShare: () => sheet, share: async (d: ShareData) => { w.sent.push(...d.files!); } });
   }, [LINES, agent, sheet] as const);
-  await page.goto('/'); await page.locator('#app[data-panels=ready]').waitFor();
+  await page.goto('/demo/'); await page.locator('#app[data-panels=ready]').waitFor();
 }
 const made = (page: Page) => page.evaluate(() => (window as unknown as { made: number }).made);
 const image = (page: Page) => page.getByRole('img', { name: /한 줄로 그리는 새해\. ‘/ });
@@ -23,7 +23,7 @@ test('the picture is made only when asked for, holds line, painting and name, an
   const others: string[] = []; page.on('request', r => { if (!r.url().startsWith('http://127.0.0.1') && !/^(blob|data):/.test(r.url()) || r.method() !== 'GET') others.push(r.url()); });
   await visit(page, { agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/150', sheet: false });
   // straight from the scene that shows the line in the painting
-  await button(page, '내 한 줄').click(); await button(page, '그림에서 찾기').click(); await button(page, '건너뛰기').click(); await expect(button(page, '병풍 전체 보기')).toBeInViewport({ ratio: 1 });
+  await button(page, '내 한 줄').click(); await button(page, '그림에서 찾기').click(); await button(page, '건너뛰기').click(); await expect(button(page, '그림 모두 보기')).toBeInViewport({ ratio: 1 });
   expect(await made(page)).toBe(0);
   await button(page, '이미지 저장').click(); await expect(image(page)).toHaveAccessibleName(/점심시간에도 열린 창구.*붉은 양/); expect(await made(page)).toBe(1); await expect(image(page)).toBeInViewport({ ratio: 1 }); await expect(page.getByText(/내 사진이 들어 있어요/)).toBeHidden();
   const [file] = await Promise.all([page.waitForEvent('download'), button(page, '저장').click()]);

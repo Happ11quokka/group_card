@@ -4,12 +4,13 @@ import type { Camera } from '../camera';
 import { formOf, paperOf, titleOf, type Line } from '../line';
 import type { Taken } from '../placing';
 import type { LineStore } from '../store';
+import { drawn, stuckOn } from '../read/drawn';
 import type { Reader } from '../read/reader';
-import { MARGIN, tall } from '../pieces';
 import { photosOf } from '../photo/photos';
 import { THREADS } from '../wall/threads';
 import type { Tie } from '../wall/ties';
-import { drawFace, paintFace, pinOf, planOf, tagBoxes } from '../wall/face';
+import { pinOf, planOf } from '../wall/face';
+import { drawFace } from '../wall/faceTexture';
 import { OwnNote } from '../wall/ownNote';
 import { project } from '../screen';
 import { el, toPanel, type Scene } from './scene';
@@ -22,7 +23,6 @@ const HTML = `
 /** That many of the newest lines are as sharp on the wall as they can be; whoever writes a hundred must not fill the memory of a phone. */
 const SHARP = 20;
 export const ONLY_NOW = '이 브라우저는 저장을 막아 두어서 지금만 보여요.';
-const pen = document.createElement('canvas').getContext('2d')!;
 /** the same paper looks the same after every reload */
 export const seedOf = (line: { at: number }) => (line.at % 9973) / 9973;
 
@@ -50,7 +50,7 @@ export class Mine {
     this.list.className = 'mine'; this.list.setAttribute('aria-label', '내가 붙인 한 줄');
     this.card.className = 'card'; this.card.hidden = true; this.card.innerHTML = HTML; this.card.setAttribute('aria-label', '내가 붙인 한 줄');
     this.chip.type = 'button'; this.chip.className = 'chip'; this.chip.textContent = '내 한 줄'; this.chip.hidden = true;
-    stage.append(this.list); app.append(this.chip, this.card);
+    stage.append(this.list); app.append(this.card); (app.querySelector('#side') ?? app).append(this.chip);
     el(this.card, '#card-close').onclick = () => this.close();
     this.card.addEventListener('keydown', e => { if (e.key === 'Escape') this.close(); });
     // one after the other, newest first
@@ -121,7 +121,7 @@ export class Mine {
   adopt(line: Line, note: OwnNote) {
     const li = document.createElement('li'), button = document.createElement('button');
     button.type = 'button'; button.textContent = titleOf(line); button.setAttribute('aria-label', `${line.mind}: ${titleOf(line)}`);
-    const stuck = line.stickers.map(p => this.scene.art.pictures.of(p.kind)?.name).filter(Boolean); const told = stuck.length ? `꾸민 것: ${stuck.join(', ')}` : ''; if (told) button.setAttribute('aria-description', told);
+    const told = stuckOn(line, this.scene.art); if (told) button.setAttribute('aria-description', told);
     button.onclick = () => this.show(line, button);
     li.append(button); this.list.append(li);
     this.notes.set(line.id, { line, note, button, stuck: told }); this.stack(); this.chip.hidden = false; this.round = -1; this.onChange?.();
@@ -139,11 +139,7 @@ export class Mine {
     if (back) approach(panel, { x, y }, Math.min(camera.view.h, camera.nearHeight * 1.3), 900);
     this.reader.take({
       ref: line.id, name: '내가 붙인 한 줄', text: `${line.mind}: ${titleOf(line)}`, panel, x, y, rot, w: size.w, h: size.h, color: paper.color, dark: paper.dark, sheet: planOf(line.form).sheet,
-      tags: w => tagBoxes(line, pen).map(b => { const high = Math.max(44, b.h * w); return { topic: b.topic, x: b.x * w - 4, y: (b.y + b.h / 2) * w - high / 2, w: b.w * w + 8, h: high }; }),
-      write: (on, w) => {
-        const face = paintFace(line, art, Math.round(w * Math.min(3, Math.max(2, devicePixelRatio))));      // larger than the paper, pieces may stick out
-        face.style.cssText = `position:absolute;left:${-MARGIN * w}px;top:${-MARGIN * w}px;width:${(1 + 2 * MARGIN) * w}px;height:${(tall(line.form) + 2 * MARGIN) * w}px`; on.append(face);
-      },
+      ...drawn(line, art),
       off: gone => { const n = this.notes.get(line.id)?.note; if (n) n.fade = gone ? 0 : 1; },
     }, back);
   }

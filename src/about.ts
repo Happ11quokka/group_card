@@ -1,33 +1,44 @@
-// The slip about this work: what is invented, where the visitor's lines stay, what was made with generative AI, and the
-// switch that keeps the pictures still. It opens from the note about the examples, so the first screen has nothing more on it.
+// The slip about this work: whose it is, what is invented or real, where the visitor's lines stay, what was made with generative AI, and the
+// switch that keeps the pictures still. One press opens it, so the first screen has nothing more on it.
 import './about.css';
+import { beside } from './beside';
 import type { Calm } from './calm';
 import { el } from './compose/scene';
 
-const HTML = `
-  <h2>작품 안내</h2>
+const LICENSES = `<a href="${import.meta.env.BASE_URL}licenses.html" target="_blank" rel="noopener">글꼴과 라이선스 보기</a>`;
+/** what there is to say in the demo */
+const DEMO = `
   <h3>벽에 붙은 글</h3>
-  <p>내 글 말고는 모두 지어낸 예시예요. 실제 민원이나 실제 기관 이야기가 아니에요.</p>
+  <p>내 글 말고는 모두 지어낸 예시예요. 실제 민원이나 기관 이야기가 아니에요.</p>
   <h3>내가 쓴 글과 사진</h3>
-  <p>이 브라우저에만 저장돼요. 서버로 보내지 않아서 다른 사람은 볼 수 없고, 민원으로 접수되지도 않아요. 벽에서는 내 종이를 눌러 ‘떼어 내기’로, 두루마리에서는 ‘지우기’로 지워요.</p>
+  <p>쓰던 글까지 이 브라우저에만 저장돼요. 다른 사람은 볼 수 없고, 민원으로 접수되지도 않아요. 벽에서는 ‘떼어 내기’로, 두루마리에서는 ‘지우기’로 지워요.</p>
   <h3>만든 방법</h3>
-  <p>그림과 영상, 스티커와 도장, 종이와 압정, 두루마리, 음악과 효과음, 예시 글까지 모두 <b>생성형 AI로 만들었어요.</b></p>
-  <p><a href="${import.meta.env.BASE_URL}licenses.html" target="_blank" rel="noopener">글꼴과 라이브러리 라이선스 보기</a></p>
+  <p>그림과 영상, 스티커와 도장, 종이와 압정, 두루마리, 음악과 효과음, 예시 글까지 <b>생성형 AI로 만들었어요.</b> ${LICENSES}</p>`;
+/** and on the public wall */
+export const PUBLIC = `
+  <h3>여기는 어떤 곳인가요?</h3>
+  <p>개인이 만든 공모전 출품작이에요. <b>민원을 접수하는 곳이 아니에요.</b></p>
+  <h3>벽에 붙은 글</h3>
+  <p>모두 방문자가 쓴 글이에요. 운영자가 확인한 글만 보여요. 확인 중인 내 글은 나에게만 보여요. <a href="/privacy/">개인정보 안내</a></p>
+  <h3>만든 방법</h3>
+  <p>그림과 영상, 스티커와 도장, 종이는 <b>생성형 AI로 만들었어요.</b> ${LICENSES}</p>`;
+const html = (words: string) => `
+  <h2>작품 안내</h2>${words}
   <label class="about-still"><input type="checkbox" role="switch" id="still"><i aria-hidden="true"></i><span>움직임 줄이기</span></label>
   <button type="button" class="main" id="about-close">닫기</button>`;
 
 export class About {
   private box = document.createElement('dialog');
 
-  constructor(app: HTMLElement, opener: HTMLElement, calm: Calm) {
+  constructor(app: HTMLElement, opener: HTMLElement, calm: Calm, words = DEMO) {
     const { box } = this;
-    box.className = 'about'; box.innerHTML = HTML; box.setAttribute('aria-label', '작품 안내'); app.append(box);
+    box.className = 'about'; box.innerHTML = html(words); box.setAttribute('aria-label', '작품 안내'); app.append(box);
     const check = el<HTMLInputElement>(box, '#still');
     opener.onclick = () => { check.checked = calm.on; check.disabled = calm.given; box.showModal(); box.scrollTop = 0; el(box, '#about-close').focus({ preventScroll: true }); };
     check.onchange = () => calm.turn(check.checked);
     el(box, '#about-close').onclick = () => box.close();
     // a touch beside the slip closes it as well; Escape is meant for the slip alone, not for a paper in the hand behind it
-    box.onclick = e => { if (e.target === box) box.close(); };
+    box.onclick = e => { if (beside(box, e)) box.close(); };
     box.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
   }
 }

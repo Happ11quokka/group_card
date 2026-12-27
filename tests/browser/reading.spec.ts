@@ -12,7 +12,7 @@ const OWN = { form: 'memo', paper: 'yellow', topics: [], stickers: [], mind: '�
 
 async function open(page: Page, lines: object[] = []) {
   await page.addInitScript(lines => { if (lines.length && !localStorage.getItem('saehae-hanjul:lines')) localStorage.setItem('saehae-hanjul:lines', JSON.stringify({ version: 1, lines })); }, lines);
-  await page.goto('/'); await expect(button(page, '한 줄 남기기')).toBeVisible();
+  await page.goto('/demo/'); await expect(button(page, '한 줄 남기기')).toBeVisible();
 }
 async function rest(page: Page) {
   let last = await page.screenshot({ scale: 'css' });
@@ -136,7 +136,7 @@ test('works without movement, and tells when the browser does not keep the stamp
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
   await open(page); const { text, box } = await pick(page), at = middle(box);
   await page.mouse.click(at.x, at.y); await said(hand(page), text);
-  const written = async () => (await page.locator('#app').evaluate(a => [...a.querySelectorAll('.hand button, .hand-note, .held-mark, .tools, .title, .example, #say')].map(e => `${e.textContent} ${e.getAttribute('aria-label') ?? ''}`).join(' ')));
+  const written = async () => (await page.locator('#app').evaluate(a => [...a.querySelectorAll('.hand button, .hand-note, .held-mark, .tools, .title, .example, #say')].map(e => `${e.textContent} ${e.getAttribute('aria-label') ?? ''}`).join(' '))).replace('실제로 참여하기', '');          // the way out of the demo is no number of people
   expect(await written()).not.toMatch(/\d/);
   await button(page, '나도요 도장 찍기').click(); await expect(page.getByText(/도장이 지금만 보여요/)).toBeVisible();
   expect(await written()).not.toMatch(/\d|명이|참여/);

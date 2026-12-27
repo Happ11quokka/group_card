@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>글 확인하기 | 한 줄로 그리는 새해</title>
+  <meta name="description" content="운영자가 새 글을 확인하는 화면이에요.">
+  <meta name="theme-color" content="#e6dbc8">
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="stylesheet" href="/src/admin/admin.css">
+  <script type="module" src="/src/admin/main.ts"></script>
+</head>
+<body>
+  <main class="sheet wide">
+    <h1 id="title" tabindex="-1">글 확인하기</h1>
+    <p class="wrong" id="wrong" role="alert"></p>
+    <button type="button" class="wide" id="retry" hidden>다시 불러오기</button>
+    <form id="login" hidden>
+      <label for="password">관리자 비밀번호</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="wrong">
+      <button class="main">들어가기</button>
+    </form>
+    <div id="desk" hidden>
+      <section class="taking" id="writing" aria-label="글 받기" hidden>
+        <p id="taking" role="status"></p>
+        <button type="button" class="wide" id="switch"></button>
+        <details>
+          <summary>마지막 날 바꾸기</summary>
+          <form id="season">
+            <label for="day">이 날 밤 12시까지 받아요</label>
+            <input id="day" name="day" type="date" required aria-describedby="wrong">
+            <button class="wide">이 날로 바꾸기</button>
+          </form>
+        </details>
+      </section>
+      <div class="row lists" role="group" aria-label="어떤 글을 볼까요">
+        <button type="button" data-list="reported" aria-pressed="false">신고된 글<span id="reported"></span></button>
+        <button type="button" data-list="waiting" aria-pressed="true">확인할 글<span id="waiting"></span></button>
+        <button type="button" data-list="shown" aria-pressed="false">보이는 글</button>
+        <button type="button" data-list="hidden" aria-pressed="false">가린 글</button>
+      </div>
+      <button type="button" class="wide" id="look">새 글이 있는지 보기</button>
+      <p class="unseen" id="say" role="status"></p>
+      <p id="nothing" role="status"></p>
+      <div id="trouble" hidden>
+        <p class="wrong" id="lines-wrong" role="alert"></p>
+        <button type="button" class="wide" id="lines-retry">다시 불러오기</button>
+      </div>
+      <ul class="cards" id="lines" aria-label="글 목록"></ul>
+      <button type="button" class="wide" id="more" hidden>더 보기</button>
+      <button type="button" class="wide" id="leave">나가기</button>
+      <p class="wrong" id="leave-wrong" role="alert" hidden></p>
+    </div>
+    <nav aria-label="어디로 갈까요">
+      <a class="small" href="/">처음으로</a>
+    </nav>
+  </main>
+</body>
+</html>
