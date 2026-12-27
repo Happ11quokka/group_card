@@ -6,6 +6,7 @@
 .about h2 { font-size: 1.4375rem; line-height: 1.3; }
 .about h3 { margin-top: 10px; font-size: 1.0625rem; color: var(--brick-ink); }
 .about p { font-size: 1.0625rem; text-wrap: pretty; }
+.about .six { font-size: 1.0625rem; } .about .six dt { margin-top: 8px; } .about .six b { margin-left: 6px; color: var(--brick-ink); }
 .about a { display: inline-block; padding: 10px 0; color: inherit; text-underline-offset: 4px; }
 .about-still { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1.0625rem; cursor: pointer; }
 .about-still input { position: absolute; opacity: 0; width: 1px; height: 1px; }

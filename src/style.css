@@ -99,6 +99,12 @@ canvas { display: block; width: 100%; height: 100%; }
 .walk :is(#prev, #next) { font-size: min(1.625rem, 9vw); line-height: 1; padding-bottom: 4px; }
 .walk span { flex: 0 20 auto; width: 7.6em; min-width: min-content; text-align: center; text-wrap: balance; }
 .walk #whole { flex: 0 1 auto; padding: 0 14px; border-left: 1px solid #2a242826; color: var(--brick-ink); }
+/* what the picture stands for: a slip that lies over its lower edge, right above its name. Where it would cover too much of it, the slip about this work has it */
+.walk { position: relative; }
+.walk .means { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; width: max-content; max-width: min(calc(100vw - 2 * var(--edge)), 34rem); padding: 6px 14px 7px; background: #fbf3e4f2; box-shadow: 0 2px 8px #3a241840;
+  font-size: var(--text, 1.0625rem); line-height: 1.35; text-align: center; text-wrap: balance; word-break: keep-all; pointer-events: none; }
+.walk .means b { color: var(--brick-ink); } .walk .means span { all: unset; }
+:is(.cramped, .nameless) .means { display: none; } @media (max-width: 359.9px), (max-height: 600px) { .means { display: none; } }
 .hint, .tip { max-width: min(100%, 29rem); padding: 7px 16px 8px; font-size: var(--text); line-height: 1.35; text-align: center; text-wrap: balance; }
 
 @media (min-width: 840px) and (min-height: 480.1px) { .title h1 { font-size: 1.4375rem; } }

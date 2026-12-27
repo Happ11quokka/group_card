@@ -167,7 +167,7 @@ async function start() {
     zoomIn.disabled = view.h <= camera.closestHeight * 1.001; zoomOut.disabled = view.h >= camera.fitHeight * 0.999;
     $('app').classList.toggle('far', far >= 0.6); $('app').classList.toggle('whole', whole);
     $('walk').hidden = far < 0.6 || whole; $('hint').hidden = !whole; drawn ||= far > 0.8; advise(far, wide); stage.classList.toggle('whole', whole);
-    $('here').textContent = PANELS[at].title;
+    $('here').textContent = PANELS[at].title; const { word, says } = PANELS[at].means, means = $('means'); means.hidden = texts.absent.has(at); if (means.firstElementChild!.textContent !== word) { means.firstElementChild!.textContent = word; means.lastElementChild!.textContent = says; }
     // not `disabled`, that would take the keyboard focus away at the ends of the row
     const first = at === 0, last = at === PANELS.length - 1;
     prev.setAttribute('aria-disabled', String(first)); next.setAttribute('aria-disabled', String(last));
