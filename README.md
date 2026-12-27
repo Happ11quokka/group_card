@@ -109,20 +109,7 @@
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  V([방문자]) --> G["/ 한옥 대문"]
-  G --> W["/write/ 쉬운 글쓰기"]
-  G --> M["/village/ 한옥마을"]
-  G --> D["/demo/ 예시 글"]
-  M --> P["/wall/ 함께 쓰는 병풍"]
-  W --> P
-  W & P -- "/api/lines" --> C{"자동 검사"}
-  C -- "고칠 곳 안내" --> W
-  C -- "통과" --> L["자리 배정<br/>server/lines.ts"]
-  L --> DB[("PostgreSQL")]
-  A([운영자]) --> AD["/admin/"] --> L
-```
+<img src="docs/diagrams/architecture.png" alt="구조: 방문자가 한옥 대문에서 한 줄 쓰기로 가고, 글은 자동 검사를 통과하면 자리를 받아 PostgreSQL에 저장되고 함께 쓰는 병풍에 모두의 글로 보인다. 운영자는 관리 화면에서 글을 숨기거나 글 받기를 멈춘다" width="100%" />
 
 서버 하나(Node.js + Hono)가 페이지와 API를 함께 내보냅니다. 화면은 프레임워크 없이 TypeScript와 three.js로 만들었습니다.
 
@@ -187,6 +174,7 @@ docs/             설계, 배포, 운영, 라이선스
 | [`docs/phase2.md`](docs/phase2.md) | 정한 것, 구조, 페이지와 API를 더하는 법 |
 | [`docs/operating.md`](docs/operating.md) | 글을 받는 동안 할 일, 기관에 넘길 때 |
 | [`docs/deploy.md`](docs/deploy.md) | 배포와 되돌리기 |
+| [`docs/diagrams/`](docs/diagrams/) | 구조 그림의 draw.io 원본과 PNG |
 | [`docs/licenses.md`](docs/licenses.md) | 글꼴, 라이브러리, AI로 만든 것의 목록 |
 | [이슈 #17](https://github.com/Happ11quokka/group_card/issues/17) | 2단계 명세 |
 
