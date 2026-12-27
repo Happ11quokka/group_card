@@ -55,5 +55,5 @@ Dreamina(글로벌)에서 만들었다. 지시문은 `assets-src/prompts/`, 웹�
 | 음악과 효과음 | seedaudio_1.5 |
 | 마을의 그림: 붉은 양, 소나무, 장독, 문짝, 창, 담, 하늘(`public/village`) | seedream_5.5 |
 
-원본 파일은 용량이 커서 저장소에 없다(`assets-src/raw`, 제작자 컴퓨터). 소스를 넘길 때 이 폴더도 함께 넘긴다.
+원본 파일은 용량이 커서 저장소 대신 릴리스 `art-originals`에 있다(https://github.com/Happ11quokka/group_card/releases/tag/art-originals). 풀어서 `assets-src/raw`에 두면 `assets-src/pack*.py`가 쓴다.
 생성물의 이용 범위는 Dreamina 약관을 따른다. 공식 캠페인으로 넘기기 전에 제작자 계정의 약관을 한 번 더 확인한다.
