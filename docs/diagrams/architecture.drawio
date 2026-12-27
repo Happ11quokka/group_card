@@ -1,0 +1,138 @@
+<mxfile host="localhost">
+  <diagram id="hjcaat61-l263" name="Page-1">
+    <mxGraphModel dx="1694" dy="784" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="bg" parent="1" style="fillColor=#f6f0e4;strokeColor=none;whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry height="650" width="1100" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" parent="1" style="fillColor=#a8321f;strokeColor=none;whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry height="8" width="220" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" parent="1" style="fillColor=#eab33a;strokeColor=none;whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry height="8" width="220" x="220" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" parent="1" style="fillColor=#1f4e9e;strokeColor=none;whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry height="8" width="220" x="440" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" parent="1" style="fillColor=#2f7a55;strokeColor=none;whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry height="8" width="220" x="660" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" parent="1" style="fillColor=#ec95a8;strokeColor=none;whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry height="8" width="220" x="880" as="geometry" />
+        </mxCell>
+        <mxCell id="title" parent="1" style="text;align=center;verticalAlign=middle;fontSize=21;fontStyle=1;fontColor=#2a2420;whiteSpace=wrap;html=1;" value="한 줄로 그리는 새해: 글 한 줄이 병풍에 붙기까지" vertex="1">
+          <mxGeometry height="40" width="1060" x="20" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="lane1" parent="1" style="rounded=1;arcSize=3;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;fontSize=15;fontStyle=1;fillColor=#fffaf0;strokeColor=#a8321f;fontColor=#a8321f;whiteSpace=wrap;html=1;" value="방문자의 화면 (TypeScript, three.js)" vertex="1">
+          <mxGeometry height="250" width="1060" x="20" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="lane2" parent="1" style="rounded=1;arcSize=3;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;fontSize=15;fontStyle=1;fillColor=#fffaf0;strokeColor=#1f4e9e;fontColor=#1f4e9e;whiteSpace=wrap;html=1;" value="서버 하나 (Node.js, Hono / Railway 싱가포르)" vertex="1">
+          <mxGeometry height="260" width="1060" x="20" y="372" as="geometry" />
+        </mxCell>
+        <mxCell id="visitor" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;fontSize=14;fontStyle=1;fillColor=#fffaf0;strokeColor=#2a2420;fontColor=#2a2420;html=1;" value="방문자" vertex="1">
+          <mxGeometry height="56" width="34" x="65" y="118" as="geometry" />
+        </mxCell>
+        <mxCell id="gate" parent="1" style="rounded=1;arcSize=12;fillColor=#fbe3dc;strokeColor=#a8321f;fontColor=#2a2420;fontSize=14;whiteSpace=wrap;html=1;" value="&lt;b&gt;한옥 대문&lt;/b&gt;&lt;br&gt;첫 화면 /" vertex="1">
+          <mxGeometry height="64" width="150" x="170" y="116" as="geometry" />
+        </mxCell>
+        <mxCell id="village" parent="1" style="rounded=1;arcSize=12;fillColor=#fbe3dc;strokeColor=#a8321f;fontColor=#2a2420;fontSize=14;whiteSpace=wrap;html=1;" value="&lt;b&gt;한옥마을&lt;/b&gt;&lt;br&gt;/village/" vertex="1">
+          <mxGeometry height="64" width="170" x="400" y="116" as="geometry" />
+        </mxCell>
+        <mxCell id="changes" parent="1" style="rounded=1;arcSize=12;fillColor=#fbe3dc;strokeColor=#a8321f;fontColor=#2a2420;fontSize=14;whiteSpace=wrap;html=1;" value="&lt;b&gt;의견을 내서 바뀐 일&lt;/b&gt;&lt;br&gt;/changes/" vertex="1">
+          <mxGeometry height="64" width="170" x="650" y="116" as="geometry" />
+        </mxCell>
+        <mxCell id="demo" parent="1" style="rounded=1;arcSize=12;fontColor=#2a2420;fontSize=14;fillColor=#fdf3d6;strokeColor=#eab33a;whiteSpace=wrap;html=1;" value="&lt;b&gt;데모&lt;/b&gt;&lt;br&gt;/demo/ (가상의 예시 글)" vertex="1">
+          <mxGeometry height="64" width="150" x="170" y="234" as="geometry" />
+        </mxCell>
+        <mxCell id="write" parent="1" style="rounded=1;arcSize=12;fillColor=#fbe3dc;strokeColor=#a8321f;fontColor=#2a2420;fontSize=14;strokeWidth=2.5;whiteSpace=wrap;html=1;" value="&lt;b&gt;바로 한 줄 쓰기&lt;/b&gt;&lt;br&gt;/write/ (3D 없음)" vertex="1">
+          <mxGeometry height="64" width="170" x="400" y="234" as="geometry" />
+        </mxCell>
+        <mxCell id="wall" parent="1" style="rounded=1;arcSize=12;fillColor=#fbe3dc;strokeColor=#a8321f;fontColor=#2a2420;fontSize=14;strokeWidth=2.5;whiteSpace=wrap;html=1;" value="&lt;b&gt;함께 쓰는 병풍&lt;/b&gt;&lt;br&gt;/wall/" vertex="1">
+          <mxGeometry height="64" width="170" x="650" y="234" as="geometry" />
+        </mxCell>
+        <mxCell id="device" parent="1" style="rounded=1;arcSize=12;fontColor=#2a2420;fontSize=14;fillColor=#fdeef1;strokeColor=#ec95a8;dashed=1;whiteSpace=wrap;html=1;" value="&lt;b&gt;기기에만 남는 것&lt;/b&gt;&lt;br&gt;사진 스티커, 쓰던 글" vertex="1">
+          <mxGeometry height="64" width="165" x="895" y="234" as="geometry" />
+        </mxCell>
+        <mxCell id="check" parent="1" style="rounded=1;arcSize=12;fontColor=#2a2420;fontSize=14;fillColor=#fdf3d6;strokeColor=#eab33a;whiteSpace=wrap;html=1;" value="&lt;b&gt;자동 검사&lt;/b&gt;&lt;br&gt;개인정보 형태, 욕설" vertex="1">
+          <mxGeometry height="66" width="170" x="400" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="lines" parent="1" style="rounded=1;arcSize=12;fillColor=#dfe8f6;strokeColor=#1f4e9e;fontColor=#2a2420;fontSize=14;whiteSpace=wrap;html=1;" value="&lt;b&gt;글과 자리&lt;/b&gt;&lt;br&gt;738곳 중 빈자리 배정" vertex="1">
+          <mxGeometry height="66" width="170" x="650" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="db" parent="1" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#dcefe4;strokeColor=#2f7a55;fontSize=14;fontColor=#2a2420;whiteSpace=wrap;html=1;" value="&lt;b&gt;PostgreSQL&lt;/b&gt;" vertex="1">
+          <mxGeometry height="86" width="145" x="905" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="admin" parent="1" style="rounded=1;arcSize=12;fillColor=#dfe8f6;strokeColor=#1f4e9e;fontColor=#2a2420;fontSize=14;whiteSpace=wrap;html=1;" value="&lt;b&gt;관리 화면&lt;/b&gt;&lt;br&gt;/admin/" vertex="1">
+          <mxGeometry height="64" width="150" x="170" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="operator" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;fontSize=14;fontStyle=1;fillColor=#fffaf0;strokeColor=#2a2420;fontColor=#2a2420;html=1;" value="운영자" vertex="1">
+          <mxGeometry height="56" width="34" x="65" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="visitor" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#5d5248;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;exitX=1;exitY=0.5;entryX=0;entryY=0.47;exitPerimeter=0;html=1;" target="gate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="gate" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#5d5248;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;exitX=1;exitY=0.3;entryX=0;entryY=0.3;html=1;" target="village" value="둘러보기">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="gate" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;strokeColor=#a8321f;strokeWidth=2.5;exitX=1;exitY=0.75;entryX=0;entryY=0.5;html=1;" target="write">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="360" y="164" />
+              <mxPoint x="360" y="266" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="gate" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#5d5248;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="demo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="village" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#5d5248;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="changes" value="사랑방">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="village" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#5d5248;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="wall" value="마당">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="485" y="207" />
+              <mxPoint x="735" y="207" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="write" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#5d5248;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="wall" value="내 글 찾기">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="wall" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;dashed=1;strokeColor=#ec95a8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="device">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="write" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;fontSize=13;fontColor=#2a2420;strokeColor=#a8321f;strokeWidth=2.5;labelBackgroundColor=#f6f0e4;exitX=0.3;exitY=1;entryX=0.3;entryY=0;html=1;" target="check" value="붙이기">
+          <mxGeometry relative="1" x="-0.34" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="check" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;fontSize=13;fontColor=#2a2420;strokeColor=#5d5248;strokeWidth=1.5;dashed=1;labelBackgroundColor=#f6f0e4;exitX=0.7;exitY=0;entryX=0.7;entryY=1;html=1;" target="write" value="고칠 곳 안내">
+          <mxGeometry relative="1" x="0.34" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="check" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;strokeColor=#a8321f;strokeWidth=2.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" target="lines" value="통과">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="lines" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;fontSize=13;fontColor=#2a2420;strokeColor=#a8321f;strokeWidth=2.5;labelBackgroundColor=#f6f0e4;exitX=0.3;exitY=0;entryX=0.3;entryY=1;html=1;" target="wall" value="모두의 글">
+          <mxGeometry relative="1" x="0.34" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" source="wall" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;fontSize=13;fontColor=#2a2420;strokeColor=#5d5248;strokeWidth=1.5;labelBackgroundColor=#f6f0e4;exitX=0.7;exitY=1;entryX=0.7;entryY=0;html=1;" target="lines" value="나도요, 신고">
+          <mxGeometry relative="1" x="-0.34" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="1" source="lines" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#5d5248;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;startArrow=block;startFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;entryPerimeter=0;html=1;" target="db" value="저장, 읽기">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" edge="1" parent="1" source="operator" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#5d5248;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;exitX=1;exitY=0.57;entryX=0;entryY=0.5;exitPerimeter=0;html=1;" target="admin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" edge="1" parent="1" source="admin" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeColor=#5d5248;strokeWidth=1.5;fontSize=13;fontColor=#2a2420;labelBackgroundColor=#fffaf0;exitX=1;exitY=0.5;entryX=0.5;entryY=1;html=1;" target="lines" value="글 숨기기, 글 받기 멈추기, 마감일 바꾸기">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="735" y="572" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
